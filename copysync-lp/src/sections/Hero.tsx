@@ -2,7 +2,7 @@ import type { Ref } from 'react'
 import { BrandMark } from '../components/BrandMark'
 import { MarketLogo, type Marketplace } from '../components/Marketplaces'
 import { CtaButton, ShieldIcon } from '../components/ui'
-import { ANCHOR } from '../config'
+import { ANCHOR, IS_META_CHANNEL, PRICE_ANNUAL, PRICE_MONTHLY } from '../config'
 import { track } from '../lib/track'
 import { SwapStage } from './hero/SwapStage'
 
@@ -70,9 +70,20 @@ export function Hero({ ref }: { ref?: Ref<HTMLElement> }) {
               className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-[0.78rem] text-muted max-[359px]:whitespace-normal underline-offset-4 transition hover:text-ink hover:underline sm:justify-start sm:text-sm"
             >
               <ShieldIcon className="size-4 shrink-0 text-brand max-[400px]:hidden" />
-              <span>
-                Planos a partir de <strong className="font-semibold text-ink">R$&nbsp;77/mês</strong> no anual · 7 dias de garantia
-              </span>
+              {IS_META_CHANNEL ? (
+                <span className="flex flex-col gap-0.5">
+                  <span>
+                    <strong className="font-semibold text-ink">{PRICE_MONTHLY}</strong> · sem fidelidade · 7 dias de garantia
+                  </span>
+                  <span>
+                    <strong className="font-semibold text-ink">{PRICE_ANNUAL}</strong> no plano anual
+                  </span>
+                </span>
+              ) : (
+                <span>
+                  Planos a partir de <strong className="font-semibold text-ink">R$&nbsp;77/mês</strong> no anual · 7 dias de garantia
+                </span>
+              )}
             </a>
             <a
               href={ANCHOR.demo}

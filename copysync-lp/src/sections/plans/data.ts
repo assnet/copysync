@@ -1,5 +1,6 @@
 // Dados copiados do componente de Planos do app (app.copysync.app/affiliates/plans, v0.122.1),
 // incluindo os textos dos tooltips. Manter em sincronia com o app.
+import { IS_META_CHANNEL } from '../../config'
 import type { Marketplace } from '../../components/Marketplaces'
 
 export type Period = 'monthly' | 'annual'
@@ -89,7 +90,7 @@ const telegramLinks = (links: number, groups: number): Benefit => ({
  * com VITE_CHECKOUT_CHANNEL=meta): usa as ofertas [M] da Cakto, assim toda venda delas vem dessa página.
  * Sem a variável (Hostinger) ficam as ofertas padrão. Nunca misturar os dois conjuntos no mesmo build.
  */
-const CHECKOUT_CHANNEL = import.meta.env.VITE_CHECKOUT_CHANNEL === 'meta' ? 'meta' : 'default'
+const CHECKOUT_CHANNEL = IS_META_CHANNEL ? 'meta' : 'default'
 const META_ADS_CHECKOUT: Record<string, Record<Period, string>> = {
   lite: { monthly: 'https://pay.cakto.com.br/6ots8ww', annual: 'https://pay.cakto.com.br/pao225i' },
   pro: { monthly: 'https://pay.cakto.com.br/33cw69s', annual: 'https://pay.cakto.com.br/34g2gz4' },

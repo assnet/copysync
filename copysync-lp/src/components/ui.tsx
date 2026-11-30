@@ -1,4 +1,5 @@
 import type { ComponentProps, MouseEvent, ReactNode } from 'react'
+import { IS_META_CHANNEL, PRICE_ANNUAL, PRICE_MONTHLY } from '../config'
 import { track } from '../lib/track'
 
 /** Botão principal (gradiente da marca, igual ao "Assinar PRO" do app). */
@@ -69,7 +70,16 @@ export function PriceLine({ block, className = '' }: { block: string; className?
     >
       {/* escudo dentro do texto: se a linha quebrar no celular, ele acompanha a primeira palavra */}
       <ShieldIcon className="mr-1.5 inline-block size-4 align-[-3px] text-brand" />
-      Planos a partir de R$&nbsp;77/mês no anual · 7&nbsp;dias de garantia
+      {IS_META_CHANNEL ? (
+        <>
+          <strong className="font-semibold text-ink">{PRICE_MONTHLY}</strong> · sem fidelidade · 7&nbsp;dias de garantia
+          <span className="block">
+            <strong className="font-semibold text-ink">{PRICE_ANNUAL}</strong> no plano anual
+          </span>
+        </>
+      ) : (
+        <>Planos a partir de R$&nbsp;77/mês no anual · 7&nbsp;dias de garantia</>
+      )}
     </a>
   )
 }

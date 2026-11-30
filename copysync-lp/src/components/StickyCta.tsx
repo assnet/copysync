@@ -1,4 +1,4 @@
-import { ANCHOR, PRICE_FROM } from '../config'
+import { ANCHOR, IS_META_CHANNEL, PRICE_FROM, PRICE_MONTHLY } from '../config'
 import { track } from '../lib/track'
 
 /** Barra de CTA fixa no rodapé do celular, depois que o hero sai da tela. */
@@ -12,7 +12,15 @@ export function StickyCta({ visible }: { visible: boolean }) {
       <div className="flex items-center gap-3 border-t border-white/60 bg-white/80 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_30px_-12px_rgba(41,48,110,.25)] backdrop-blur-xl backdrop-saturate-150">
         <p className="shrink-0 whitespace-nowrap text-[11px] leading-tight text-muted">
           {/* "a partir de R$ 77/mês no anual" caberia em 360px, mas espremeria o botão sem folga */}
-          <strong className="font-display text-sm text-ink">{PRICE_FROM}</strong> no anual
+          {IS_META_CHANNEL ? (
+            <>
+              <strong className="block font-display text-sm text-ink">{PRICE_MONTHLY}</strong> sem fidelidade
+            </>
+          ) : (
+            <>
+              <strong className="font-display text-sm text-ink">{PRICE_FROM}</strong> no anual
+            </>
+          )}
         </p>
         <a
           href={ANCHOR.planos}
