@@ -83,7 +83,7 @@ describe('prévia com a marca d\'água do tenant', () => {
   it('marca ativa do hook chega à foto da prévia', () => {
     previewWatermark.mockReturnValue({
       enabled: true, kind: 'TEXT', text: 'Loja X', position: 'CENTER', size: 'SMALL', opacity: 50,
-      imageUrl: null, canEdit: true, updatedAt: null,
+      imageUrl: null, canEdit: true, updatedAt: null, layout: 'TAG',
     });
     render(panel(offer({ imageUrl: 'https://cdn.example.com/p.jpg', imageMode: 'LINK_PREVIEW' })));
     const img = screen.getByAltText(/Foto do produto/) as HTMLImageElement;

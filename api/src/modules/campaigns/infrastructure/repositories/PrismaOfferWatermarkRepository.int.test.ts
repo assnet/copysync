@@ -25,7 +25,7 @@ describe('PrismaOfferWatermarkRepository', () => {
   it('save cria com os padrões do schema; outro tenant não enxerga', async () => {
     const w = await repo.save(tenantA, { imageKey: 'offer-watermarks/a/logo.png' });
     expect(w).toMatchObject({
-      tenantId: tenantA, kind: 'IMAGE', imageKey: 'offer-watermarks/a/logo.png', text: null,
+      tenantId: tenantA, kind: 'IMAGE', imageKey: 'offer-watermarks/a/logo.png', text: null, layout: 'TAG',
       enabled: false, position: 'BOTTOM_RIGHT', size: 'MEDIUM', opacity: 80,
     });
     expect(await repo.findByTenant(tenantB)).toBeNull();
@@ -45,6 +45,10 @@ describe('PrismaOfferWatermarkRepository', () => {
     expect(asText).toMatchObject({ kind: 'TEXT', imageKey: 'offer-watermarks/a/logo.png', text: 'Loja da Ana' });
     const back = await repo.save(tenantA, { kind: 'IMAGE' });
     expect(back).toMatchObject({ kind: 'IMAGE', imageKey: 'offer-watermarks/a/logo.png', text: 'Loja da Ana' });
+    const combined = await repo.save(tenantA, { kind: 'COMBINED', layout: 'PILL' });
+    expect(combined).toMatchObject({ kind: 'COMBINED', layout: 'PILL', imageKey: 'offer-watermarks/a/logo.png', text: 'Loja da Ana' });
+    const again = await repo.save(tenantA, { kind: 'IMAGE' });
+    expect(again).toMatchObject({ kind: 'IMAGE', layout: 'PILL', imageKey: 'offer-watermarks/a/logo.png', text: 'Loja da Ana' });
   });
 
   it('null limpa só o campo pedido; o do outro tenant fica intacto', async () => {

@@ -1,5 +1,6 @@
 import type { OfferWatermarkPatch } from '../../domain/contracts/IOfferWatermarkRepository';
 import {
+  isWatermarkCombinedLayout,
   isWatermarkKind,
   isWatermarkPosition,
   isWatermarkSize,
@@ -23,6 +24,7 @@ export interface UpdateOfferWatermarkSettingsInput {
   enabled?: unknown;
   kind?: unknown;
   text?: unknown;
+  layout?: unknown;
   position?: unknown;
   size?: unknown;
   opacity?: unknown;
@@ -61,6 +63,10 @@ function toPatch(input: UpdateOfferWatermarkSettingsInput): OfferWatermarkPatch 
       if (text.kind !== 'ok') throw new OfferWatermarkInvalidInputError('text');
       patch.text = text.value;
     }
+  }
+  if (input.layout !== undefined) {
+    if (!isWatermarkCombinedLayout(input.layout)) throw new OfferWatermarkInvalidInputError('layout');
+    patch.layout = input.layout;
   }
   if (input.position !== undefined) {
     if (!isWatermarkPosition(input.position)) throw new OfferWatermarkInvalidInputError('position');

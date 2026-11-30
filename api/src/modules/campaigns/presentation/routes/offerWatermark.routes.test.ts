@@ -59,7 +59,7 @@ vi.mock('../../infrastructure/offersContainer', async () => {
       findByTenant: async () => s.record as OfferWatermark | null,
       save: async (_t: string, patch: OfferWatermarkPatch) => {
         const prev = (s.record as OfferWatermark | null) ?? {
-          id: 'w1', tenantId: 'tenant-a', kind: 'IMAGE', imageKey: null, text: null, enabled: false,
+          id: 'w1', tenantId: 'tenant-a', kind: 'IMAGE', imageKey: null, text: null, layout: 'TAG', enabled: false,
           position: 'BOTTOM_RIGHT', size: 'MEDIUM', opacity: 80, createdAt: T0, updatedAt: T0,
         };
         s.record = { ...prev, ...patch };
@@ -212,10 +212,24 @@ describe('PUT /offer-watermark', () => {
     [{ text: 'linha\noutra' }, 'text'],
     [{ opacity: 5 }, 'opacity'],
     [{ opacity: 150 }, 'opacity'],
+    [{ layout: 'BADGE' }, 'layout'],
+    [{ layout: '' }, 'layout'],
+    [{ kind: 'BOTH' }, 'kind'],
   ])('%o → 422 com field %s', async (payload, field) => {
     const res = await app.inject({ method: 'PUT', url: PREFIX, headers: AUTH, payload });
     expect(res.statusCode).toBe(422);
     expect(res.json().error).toMatchObject({ code: 'OFFER_WATERMARK_INVALID_INPUT', meta: { field } });
+  });
+
+  it('COMBINED + layout: salva, devolve layout; trocar o tipo não apaga logo nem texto', async () => {
+    await app.inject({ method: 'PUT', url: PREFIX, headers: AUTH, payload: { kind: 'TEXT', text: 'Loja da Ana' } });
+    const res = await app.inject({ method: 'PUT', url: PREFIX, headers: AUTH, payload: { kind: 'COMBINED', layout: 'CREST' } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toMatchObject({ kind: 'COMBINED', layout: 'CREST', text: 'Loja da Ana' });
+    const back = await app.inject({ method: 'PUT', url: PREFIX, headers: AUTH, payload: { kind: 'IMAGE' } });
+    expect(back.json().data).toMatchObject({ kind: 'IMAGE', layout: 'CREST', text: 'Loja da Ana' });
+    const get = await app.inject({ method: 'GET', url: PREFIX, headers: AUTH });
+    expect(get.json().data.layout).toBe('CREST');
   });
 
   it('operador → 403 FORBIDDEN', async () => {
@@ -228,7 +242,7 @@ describe('GET /offer-watermark', () => {
   it('operador lê (canEdit false)', async () => {
     const res = await app.inject({ method: 'GET', url: PREFIX, headers: OPERATOR });
     expect(res.statusCode).toBe(200);
-    expect(res.json().data).toMatchObject({ enabled: false, kind: 'IMAGE', imageUrl: null, canEdit: false, updatedAt: null });
+    expect(res.json().data).toMatchObject({ enabled: false, kind: 'IMAGE', layout: 'TAG', imageUrl: null, canEdit: false, updatedAt: null });
   });
 
   it('sem auth → 401', async () => {

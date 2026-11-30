@@ -1,4 +1,5 @@
 import {
+  OFFER_WATERMARK_COMBINED_LAYOUTS,
   OFFER_WATERMARK_KINDS,
   OFFER_WATERMARK_POSITIONS,
   OFFER_WATERMARK_SIZES,
@@ -25,6 +26,7 @@ export const updateOfferWatermarkBodySchema = {
     enabled: { type: 'boolean' },
     kind: { type: 'string', maxLength: 32 },
     text: { type: ['string', 'null'], maxLength: 256 },
+    layout: { type: 'string', maxLength: 32 },
     position: { type: 'string', maxLength: 32 },
     size: { type: 'string', maxLength: 32 },
     opacity: { type: 'number' },
@@ -45,6 +47,7 @@ const watermarkItem = {
     enabled: { type: 'boolean' },
     kind: { type: 'string', enum: [...OFFER_WATERMARK_KINDS] },
     text: { type: ['string', 'null'] },
+    layout: { type: 'string', enum: [...OFFER_WATERMARK_COMBINED_LAYOUTS] },
     position: { type: 'string', enum: [...OFFER_WATERMARK_POSITIONS] },
     size: { type: 'string', enum: [...OFFER_WATERMARK_SIZES] },
     opacity: { type: 'integer' },

@@ -13,7 +13,7 @@ afterEach(() => { media.on = false; });
 
 const watermark: OfferWatermark = {
   enabled: true, kind: 'TEXT', text: 'Minha Loja', position: 'BOTTOM_RIGHT', size: 'MEDIUM', opacity: 70,
-  imageUrl: null, canEdit: true, updatedAt: null,
+  imageUrl: null, canEdit: true, updatedAt: null, layout: 'TAG',
 };
 
 /** Simula a foto carregada com o tamanho natural dado. */

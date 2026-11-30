@@ -2335,6 +2335,14 @@ model SaverSessionState {
 enum OfferWatermarkKind {
   IMAGE
   TEXT
+  COMBINED
+}
+
+/// Estilo do bloco logo + nome (`kind = COMBINED`): brasão, etiqueta ou cápsula.
+enum OfferWatermarkLayout {
+  CREST
+  TAG
+  PILL
 }
 
 enum OfferWatermarkPosition {
@@ -2359,6 +2367,8 @@ model OfferWatermark {
   imageKey  String?
   /// Nome da marca (1–32 caracteres, uma linha); null = sem texto.
   text      String?                @db.VarChar(32)
+  /// Estilo do bloco `COMBINED`; guardado nos outros tipos sem efeito.
+  layout    OfferWatermarkLayout   @default(TAG)
   enabled   Boolean                @default(false)
   position  OfferWatermarkPosition @default(BOTTOM_RIGHT)
   size      OfferWatermarkSize     @default(MEDIUM)

@@ -12,7 +12,7 @@ vi.mock('@/contexts/TenantContext', () => ({ useTenant: () => ({ activeTenantId:
 
 const base: OfferWatermark = {
   enabled: false, kind: 'IMAGE', text: null, position: 'BOTTOM_RIGHT', size: 'MEDIUM', opacity: 80,
-  imageUrl: null, canEdit: true, updatedAt: null,
+  imageUrl: null, canEdit: true, updatedAt: null, layout: 'TAG',
 };
 const DRAFT_KEY = 'ui.offerWatermark.draft.t1';
 
@@ -37,16 +37,57 @@ describe('OfferWatermarkPage', () => {
   it.each(['light', 'dark'] as const)('%s: tipo exclusivo Logo | Texto; o outro dado não some', async (mode) => {
     svc.get.mockResolvedValue({ ...base, text: 'Achados' });
     renderPage(mode);
-    const logo = await screen.findByRole('button', { name: /Logo/ });
+    const logo = await screen.findByRole('button', { name: 'Logo' });
     expect(logo).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Enviar logo' })).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /Texto da marca/ })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Texto/ }));
-    expect(screen.getByRole('button', { name: /Texto/ })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Texto' }));
+    expect(screen.getByRole('button', { name: 'Texto' })).toHaveAttribute('aria-pressed', 'true');
     expect(logo).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('textbox', { name: /Texto da marca/ })).toHaveValue('Achados');
     expect(screen.queryByRole('button', { name: 'Enviar logo' })).not.toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)('%s: Logo + nome mostra logo, texto e estilos; salvar envia kind e layout', async (mode) => {
+    svc.get.mockResolvedValue({ ...base, text: 'Achados', imageUrl: 'https://cdn/logo.png' });
+    svc.update.mockImplementation(async (input) => ({ ...base, imageUrl: 'https://cdn/logo.png', ...input }));
+    renderPage(mode);
+    fireEvent.click(await screen.findByRole('button', { name: 'Logo + nome' }));
+    expect(screen.getByRole('button', { name: 'Logo + nome' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Trocar logo' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Texto da marca/ })).toHaveValue('Achados');
+
+    const styles = screen.getByRole('radiogroup', { name: /Estilo/ });
+    const radios = within(styles).getAllByRole('radio');
+    expect(radios.map((r) => r.getAttribute('aria-label')?.split(':')[0])).toEqual(['Brasão', 'Etiqueta', 'Cápsula']);
+    expect(within(styles).getByRole('radio', { name: /Etiqueta/ })).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(within(styles).getByRole('radio', { name: /Cápsula/ }));
+    expect(within(styles).getByRole('radio', { name: /Cápsula/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('watermark-mark')).toHaveAttribute('data-kind', 'COMBINED');
+    expect(screen.getByTestId('watermark-mark').querySelector('[data-layout="PILL"]')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(svc.update).toHaveBeenCalledWith(expect.objectContaining({ kind: 'COMBINED', layout: 'PILL', text: 'Achados' })));
+  });
+
+  it('Logo + nome: nome vazio bloqueia o salvar; sem logo avisa que precisa dos dois', async () => {
+    svc.get.mockResolvedValue({ ...base, enabled: true, kind: 'COMBINED', layout: 'CREST', text: null });
+    renderPage();
+    expect(await screen.findByText(/Logo \+ nome precisa dos dois/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enviar logo' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Brasão/ })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('radio', { name: /Etiqueta/ }));
+    expect(screen.getByText('Digite o texto da marca.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled();
+  });
+
+  it('rascunho antigo sem estilo cai em Etiqueta', async () => {
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ v: 1, d: { enabled: true, kind: 'COMBINED', text: 'Loja', position: 'CENTER', size: 'LARGE', opacity: 40 } }));
+    svc.get.mockResolvedValue({ ...base, layout: 'PILL' });
+    renderPage();
+    expect(await screen.findByRole('radio', { name: /Etiqueta/ })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('texto: vazio e acima de 32 bloqueiam o salvar com a mensagem no campo; contador', async () => {

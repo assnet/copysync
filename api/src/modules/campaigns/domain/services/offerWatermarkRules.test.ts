@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isWatermarkCombinedLayout,
   isWatermarkKind,
   isWatermarkPosition,
   isWatermarkSize,
+  OFFER_WATERMARK_DEFAULTS,
+  OFFER_WATERMARK_KINDS,
   OFFER_WATERMARK_LOGO_MAX_BYTES,
   validateWatermarkOpacity,
   validateWatermarkText,
@@ -48,11 +51,11 @@ describe('enums e limites', () => {
 });
 
 describe('tipo da marca', () => {
-  const mark = { kind: 'IMAGE' as const, imageKey: 'wm/t1/logo.png', text: 'Loja da Ana' };
+  const mark = { kind: 'IMAGE' as const, imageKey: 'wm/t1/logo.png', text: 'Loja da Ana', layout: 'TAG' as const };
 
   it('trocar o tipo preserva logo e texto; só o tipo escolhido vale', () => {
     const asText = changeWatermarkKind(mark, 'TEXT');
-    expect(asText).toEqual({ kind: 'TEXT', imageKey: 'wm/t1/logo.png', text: 'Loja da Ana' });
+    expect(asText).toEqual({ kind: 'TEXT', imageKey: 'wm/t1/logo.png', text: 'Loja da Ana', layout: 'TAG' });
     expect(activeWatermarkSource(asText)).toEqual({ kind: 'TEXT', text: 'Loja da Ana' });
     const back = changeWatermarkKind(asText, 'IMAGE');
     expect(back).toEqual(mark);
@@ -60,7 +63,22 @@ describe('tipo da marca', () => {
   });
 
   it('tipo sem dado guardado → sem fonte (não cai no outro)', () => {
-    expect(activeWatermarkSource({ kind: 'IMAGE', imageKey: null, text: 'Loja' })).toBeNull();
-    expect(activeWatermarkSource({ kind: 'TEXT', imageKey: 'k', text: null })).toBeNull();
+    expect(activeWatermarkSource({ kind: 'IMAGE', imageKey: null, text: 'Loja', layout: 'TAG' })).toBeNull();
+    expect(activeWatermarkSource({ kind: 'TEXT', imageKey: 'k', text: null, layout: 'TAG' })).toBeNull();
+  });
+
+  it('COMBINED exige logo E texto não vazio; leva o estilo', () => {
+    expect(activeWatermarkSource({ ...mark, kind: 'COMBINED', layout: 'CREST' }))
+      .toEqual({ kind: 'COMBINED', imageKey: 'wm/t1/logo.png', text: 'Loja da Ana', layout: 'CREST' });
+    expect(activeWatermarkSource({ ...mark, kind: 'COMBINED', imageKey: null })).toBeNull();
+    expect(activeWatermarkSource({ ...mark, kind: 'COMBINED', text: null })).toBeNull();
+    expect(activeWatermarkSource({ ...mark, kind: 'COMBINED', text: '  ' })).toBeNull();
+  });
+
+  it('layouts e kinds do COMBINED', () => {
+    expect(OFFER_WATERMARK_KINDS).toEqual(['IMAGE', 'TEXT', 'COMBINED']);
+    expect(isWatermarkCombinedLayout('PILL')).toBe(true);
+    expect(isWatermarkCombinedLayout('BADGE')).toBe(false);
+    expect(OFFER_WATERMARK_DEFAULTS.layout).toBe('TAG');
   });
 });

@@ -1,8 +1,11 @@
 /**
  * Marca d'água própria das ofertas (contrato em `api/src/modules/campaigns/presentation/schemas/offerWatermark.schema.ts`).
- * `IMAGE` usa o logo, `TEXT` usa o texto: um ou outro; trocar o tipo não apaga o outro dado.
+ * `IMAGE` usa o logo, `TEXT` usa o texto, `COMBINED` usa os dois (logo + nome, no estilo `layout`);
+ * trocar o tipo não apaga nenhum dado.
  */
-export type WatermarkKind = 'IMAGE' | 'TEXT';
+export type WatermarkKind = 'IMAGE' | 'TEXT' | 'COMBINED';
+/** Estilo do tipo `COMBINED`: `CREST` logo em cima e nome abaixo; `TAG` logo redondo e nome ao lado; `PILL` cápsula escura. */
+export type WatermarkLayout = 'CREST' | 'TAG' | 'PILL';
 export type WatermarkPosition = 'TOP_LEFT' | 'TOP_RIGHT' | 'BOTTOM_LEFT' | 'BOTTOM_RIGHT' | 'CENTER';
 export type WatermarkSize = 'SMALL' | 'MEDIUM' | 'LARGE';
 
@@ -14,6 +17,8 @@ export interface OfferWatermark {
   size: WatermarkSize;
   /** 20–100 (%). */
   opacity: number;
+  /** Estilo do tipo `COMBINED` (a API devolve sempre; padrão `TAG`). */
+  layout: WatermarkLayout;
   /** URL do logo já normalizado pela API; null = sem logo. */
   imageUrl: string | null;
   /** false = operador: só lê. */
@@ -29,6 +34,7 @@ export interface UpdateOfferWatermarkInput {
   position?: WatermarkPosition;
   size?: WatermarkSize;
   opacity?: number;
+  layout?: WatermarkLayout;
 }
 
 /** Ajustes editáveis na tela (o rascunho salvo no `sessionStorage`). Nunca leva o logo. */
@@ -39,4 +45,5 @@ export interface WatermarkDraft {
   position: WatermarkPosition;
   size: WatermarkSize;
   opacity: number;
+  layout: WatermarkLayout;
 }

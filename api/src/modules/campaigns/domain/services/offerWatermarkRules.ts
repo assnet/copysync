@@ -5,9 +5,17 @@
  * domínio não depende de erro HTTP; o use case traduz.
  */
 
-export const OFFER_WATERMARK_KINDS = ['IMAGE', 'TEXT'] as const;
-/** `IMAGE` usa o logo, `TEXT` usa o texto: uma fonte só, nunca as duas. */
+export const OFFER_WATERMARK_KINDS = ['IMAGE', 'TEXT', 'COMBINED'] as const;
+/** `IMAGE` usa o logo, `TEXT` usa o texto, `COMBINED` desenha logo + nome num bloco só (estilo em `layout`). */
 export type OfferWatermarkKind = (typeof OFFER_WATERMARK_KINDS)[number];
+
+/**
+ * Estilo do bloco `COMBINED` (coluna `layout`; ignorada nos outros tipos):
+ * `CREST` brasão (logo em cima, nome centralizado abaixo), `TAG` etiqueta (logo em círculo com anel
+ * branco + nome à direita), `PILL` cápsula (fundo escuro arredondado, logo em círculo + nome).
+ */
+export const OFFER_WATERMARK_COMBINED_LAYOUTS = ['CREST', 'TAG', 'PILL'] as const;
+export type OfferWatermarkCombinedLayout = (typeof OFFER_WATERMARK_COMBINED_LAYOUTS)[number];
 
 export const OFFER_WATERMARK_POSITIONS = ['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_LEFT', 'BOTTOM_RIGHT', 'CENTER'] as const;
 export type OfferWatermarkPosition = (typeof OFFER_WATERMARK_POSITIONS)[number];
@@ -18,6 +26,7 @@ export type OfferWatermarkSize = (typeof OFFER_WATERMARK_SIZES)[number];
 /** Padrões do schema (`OfferWatermark` no Prisma). */
 export const OFFER_WATERMARK_DEFAULTS = {
   kind: 'IMAGE' as OfferWatermarkKind,
+  layout: 'TAG' as OfferWatermarkCombinedLayout,
   enabled: false,
   position: 'BOTTOM_RIGHT' as OfferWatermarkPosition,
   size: 'MEDIUM' as OfferWatermarkSize,
@@ -53,6 +62,33 @@ export const OFFER_WATERMARK_TEXT_HEIGHT_RATIO: Readonly<Record<OfferWatermarkSi
   MEDIUM: 0.07,
   LARGE: 0.09,
 };
+/**
+ * Bloco `COMBINED` (logo + nome): ALTURA do bloco (sem sombra) como fração do lado menor da foto, por
+ * estilo. A largura sai da composição e é limitada pela área útil (foto − 2 margens), como as outras.
+ * O painel espelha estes números na prévia.
+ */
+export const OFFER_WATERMARK_COMBINED_HEIGHT_RATIO: Readonly<
+  Record<OfferWatermarkCombinedLayout, Readonly<Record<OfferWatermarkSize, number>>>
+> = {
+  CREST: { SMALL: 0.12, MEDIUM: 0.16, LARGE: 0.2 },
+  TAG: { SMALL: 0.07, MEDIUM: 0.09, LARGE: 0.11 },
+  PILL: { SMALL: 0.07, MEDIUM: 0.09, LARGE: 0.11 },
+};
+
+/**
+ * Proporções internas do bloco `COMBINED`, frações da ALTURA do bloco (H). "Texto" = altura das letras
+ * desenhadas (tinta, sem sombra), como na marca `TEXT`. Ver `computeCombinedWatermarkGeometry`.
+ * - CREST: logo num quadrado de 0.62·H (logo inteiro, `contain`), espaço 0.06·H, texto 0.32·H, ambos centralizados.
+ * - TAG: logo em círculo de diâmetro H (recorte `cover`) com anel branco de 0.04·H, espaço 0.25·H, texto 0.55·H centralizado na vertical.
+ * - PILL: pílula de altura H, raio H/2, fundo preto 55 %; logo em círculo de 0.76·H a 0.12·H da borda
+ *   esquerda, espaço 0.2·H, texto 0.45·H centralizado na vertical, 0.5·H de folga à direita; sem sombra.
+ */
+export const OFFER_WATERMARK_COMBINED_PROPORTIONS = {
+  CREST: { logo: 0.62, gap: 0.06, text: 0.32 },
+  TAG: { logo: 1, ring: 0.04, gap: 0.25, text: 0.55 },
+  PILL: { logo: 0.76, inset: 0.12, gap: 0.2, text: 0.45, paddingRight: 0.5, backgroundAlpha: 0.55 },
+} as const;
+
 /** Margem até a borda, fração do lado menor da foto. */
 export const OFFER_WATERMARK_MARGIN_RATIO = 0.04;
 
@@ -83,6 +119,10 @@ export function validateWatermarkText(raw: string): RuleResult<string> {
 
 export function isWatermarkKind(raw: unknown): raw is OfferWatermarkKind {
   return (OFFER_WATERMARK_KINDS as readonly unknown[]).includes(raw);
+}
+
+export function isWatermarkCombinedLayout(raw: unknown): raw is OfferWatermarkCombinedLayout {
+  return (OFFER_WATERMARK_COMBINED_LAYOUTS as readonly unknown[]).includes(raw);
 }
 
 export function isWatermarkPosition(raw: unknown): raw is OfferWatermarkPosition {

@@ -249,7 +249,7 @@ export const subscriptionStrings = {
     },
     offer_watermark_enabled: {
       label: "Marca d'água própria",
-      hint: 'Seu logo ou o nome da sua marca sobre a foto de toda oferta enviada aos grupos.',
+      hint: 'Seu logo, o nome da sua marca ou os dois sobre a foto de toda oferta enviada aos grupos.',
     },
     mercado_livre_affiliate_tags: {
       label: 'Etiquetas do Mercado Livre',

@@ -1,5 +1,6 @@
 import type { OfferWatermark } from '../entities/OfferWatermark';
 import type {
+  OfferWatermarkCombinedLayout,
   OfferWatermarkKind,
   OfferWatermarkPosition,
   OfferWatermarkSize,
@@ -14,6 +15,7 @@ export interface OfferWatermarkPatch {
   kind?: OfferWatermarkKind;
   imageKey?: string | null;
   text?: string | null;
+  layout?: OfferWatermarkCombinedLayout;
   enabled?: boolean;
   position?: OfferWatermarkPosition;
   size?: OfferWatermarkSize;

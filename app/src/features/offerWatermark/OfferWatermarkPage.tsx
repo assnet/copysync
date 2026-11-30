@@ -5,25 +5,31 @@ import {
   ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { Image as ImageIcon, Info, Lock, Type } from 'lucide-react';
+import { IdCard, Image as ImageIcon, Info, Lock, Type } from 'lucide-react';
 import { AppIcon, PageHeader, ToggleOption } from '@/components';
 import { Blurred, useBlur } from '@/features/privacy';
 import { PlanAvailabilityBadges } from '@/features/plans/components/PlanAvailabilityBadges';
 import { PRODUCT_PLANS_PATH } from '@/features/products/productAccess';
 import { ChannelLogo } from '@/features/sessions/components/ChannelLogo';
+import { LayoutPicker } from './components/LayoutPicker';
 import { LogoUploader } from './components/LogoUploader';
 import { PositionPicker } from './components/PositionPicker';
 import { WatermarkPreview } from './components/WatermarkPreview';
 import { useOfferWatermarkPage, type OfferWatermarkPageState } from './hooks/useOfferWatermarkPage';
-import { WATERMARK_OPACITY_MAX, WATERMARK_OPACITY_MIN, WATERMARK_SIZES, WATERMARK_TEXT_MAX_LENGTH, textLength } from './rules';
+import {
+  WATERMARK_OPACITY_MAX, WATERMARK_OPACITY_MIN, WATERMARK_SIZES, WATERMARK_TEXT_MAX_LENGTH, textLength, usesWatermarkLogo, usesWatermarkText,
+} from './rules';
 import { offerWatermarkStrings } from './strings';
 import type { WatermarkKind, WatermarkSize } from './types';
 
 const t = offerWatermarkStrings;
-const KIND_ICONS = { IMAGE: ImageIcon, TEXT: Type } as const;
+const KIND_ICONS = { IMAGE: ImageIcon, TEXT: Type, COMBINED: IdCard } as const;
+const KINDS = ['IMAGE', 'TEXT', 'COMBINED'] as const;
 export const OFFER_WATERMARK_UPGRADE_PATH = `${PRODUCT_PLANS_PATH.AFFILIATES}?feature=offerWatermark`;
 
 const segmentSx = { flex: '1 1 0', minWidth: 0, minHeight: 44, gap: 0.75, textTransform: 'none', fontWeight: 600 } as const;
+/** Tipo da marca: o rótulo pode quebrar em duas linhas no celular ("Logo + nome"), sem cortar. */
+const kindSegmentSx = { ...segmentSx, px: 1, lineHeight: 1.2, flexWrap: 'wrap', textAlign: 'center' } as const;
 
 /** Rótulo de campo com tooltip de ajuda (ícone de informação com nome acessível). */
 function FieldTitle({ id, label, help }: { id: string; label: string; help: string }) {
@@ -58,6 +64,7 @@ function SettingsCard({ s }: { s: OfferWatermarkPageState }) {
   const kindId = useId();
   const positionId = useId();
   const sizeId = useId();
+  const layoutId = useId();
   const opacityId = useId();
   const textHelpId = useId();
   const blur = useBlur('offerWatermark.logo');
@@ -65,7 +72,9 @@ function SettingsCard({ s }: { s: OfferWatermarkPageState }) {
   const disabled = !canEdit;
   const imageUrl = saved?.imageUrl ?? null;
   const textCount = textLength(value.text.trim());
-  const textError = value.kind === 'TEXT' && s.problem ? t.text.errors[s.problem] : null;
+  const showLogo = usesWatermarkLogo(value.kind);
+  const showText = usesWatermarkText(value.kind);
+  const textError = showText && s.problem ? t.text.errors[s.problem] : null;
 
   const textField = (
     <TextField
@@ -105,7 +114,9 @@ function SettingsCard({ s }: { s: OfferWatermarkPageState }) {
             description={value.enabled ? t.enabled.on : t.enabled.off}
             disabled={disabled}
           />
-          {value.enabled && value.kind === 'IMAGE' && !imageUrl && <Alert severity="warning">{t.enabled.missingLogo}</Alert>}
+          {value.enabled && showLogo && !imageUrl && (
+            <Alert severity="warning">{value.kind === 'COMBINED' ? t.enabled.missingCombined : t.enabled.missingLogo}</Alert>
+          )}
 
           <Box>
             <FieldTitle id={kindId} label={t.kind.label} help={t.kind.help} />
@@ -119,21 +130,27 @@ function SettingsCard({ s }: { s: OfferWatermarkPageState }) {
               aria-labelledby={kindId}
               onChange={(_, next: WatermarkKind | null) => { if (next) s.patch({ kind: next }); }}
             >
-              {(['IMAGE', 'TEXT'] as const).map((kind) => (
-                <ToggleButton key={kind} value={kind} sx={segmentSx}>
-                  <AppIcon icon={KIND_ICONS[kind]} />
-                  {t.kind.options[kind].label}
-                </ToggleButton>
+              {KINDS.map((kind) => (
+                <Tooltip key={kind} title={disabled ? '' : t.kind.options[kind].hint} arrow describeChild enterTouchDelay={700}>
+                  <ToggleButton value={kind} sx={kindSegmentSx}>
+                    <AppIcon icon={KIND_ICONS[kind]} />
+                    {t.kind.options[kind].label}
+                  </ToggleButton>
+                </Tooltip>
               ))}
             </ToggleButtonGroup>
             <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.75 }}>{t.kind.options[value.kind].hint}</Typography>
           </Box>
 
-          {value.kind === 'IMAGE' ? (
-            <LogoUploader imageUrl={imageUrl} onUploaded={s.applyLogo} onRemove={s.removeLogo} disabled={disabled} />
-          ) : disabled ? (
-            <Blurred when={blur}>{textField}</Blurred>
-          ) : textField}
+          {showLogo && <LogoUploader imageUrl={imageUrl} onUploaded={s.applyLogo} onRemove={s.removeLogo} disabled={disabled} />}
+          {showText && (disabled ? <Blurred when={blur}>{textField}</Blurred> : textField)}
+
+          {value.kind === 'COMBINED' && (
+            <Box>
+              <FieldTitle id={layoutId} label={t.layout.label} help={t.layout.help} />
+              <LayoutPicker value={value.layout} onChange={(layout) => s.patch({ layout })} disabled={disabled} labelledBy={layoutId} />
+            </Box>
+          )}
 
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3}>
             <Box>

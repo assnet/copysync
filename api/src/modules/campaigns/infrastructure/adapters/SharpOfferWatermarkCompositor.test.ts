@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
-import { SharpOfferWatermarkCompositor, renderWatermarkText, type WatermarkTextFont } from './SharpOfferWatermarkCompositor';
+import { SharpOfferWatermarkCompositor, renderCombinedBlock, renderWatermarkText, type WatermarkTextFont } from './SharpOfferWatermarkCompositor';
+import { computeCombinedWatermarkGeometry } from '../../domain/services/computeCombinedWatermarkGeometry';
 import { OFFER_STORY_FONTS_DIR } from '../../../offer-story/infrastructure/adapters/offerStoryFonts';
 import { computeWatermarkPlacement } from '../../domain/services/computeWatermarkPlacement';
 import type { OfferWatermarkLayout } from '../../domain/contracts/IOfferWatermarkCompositor';
@@ -164,5 +165,78 @@ describe('SharpOfferWatermarkCompositor — texto', () => {
       expect(Math.abs(last - first + 1 - expected)).toBeLessThanOrEqual(3);
       expect(last).toBeLessThanOrEqual(h - Math.floor(Math.min(w, h) * 0.04));
     }
+  });
+});
+
+describe('SharpOfferWatermarkCompositor — logo + nome (COMBINED)', () => {
+  const NAME = 'Loja da Ana';
+  const LAYOUTS = ['CREST', 'TAG', 'PILL'] as const;
+  const HEIGHT = { CREST: 0.16, TAG: 0.09, PILL: 0.09 } as const;
+  const S = 1000;
+  const gray = () => sharp({ create: { width: S, height: S, channels: 3, background: GRAY } }).png().toBuffer();
+
+  it.each(LAYOUTS)('%s: bloco PNG não vazio com a altura do estilo; caixa do bloco dentro da tela', async (layout) => {
+    const inter: WatermarkTextFont = { name: 'Inter', weight: 800, data: await readFile(path.join(OFFER_STORY_FONTS_DIR, 'inter-latin-800-normal.woff')) };
+    const text = await renderWatermarkText(NAME, inter, layout !== 'PILL');
+    const block = await renderCombinedBlock(await redLogo(), text, layout, 160);
+    const meta = await sharp(block.png).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(['png', block.width, block.height]);
+    const g = computeCombinedWatermarkGeometry(layout, 160, text.ink.width / text.ink.height);
+    expect(block.coreLeft + Math.round(g.width)).toBeLessThanOrEqual(block.width);
+    expect(block.coreTop + 160).toBeLessThanOrEqual(block.height);
+    const stats = await sharp(block.png).stats();
+    expect(stats.channels[3]!.max).toBe(255); // algo opaco desenhado
+  });
+
+  it.each(LAYOUTS)('%s: foto marcada no canto, altura do bloco = lado menor × razão (MEDIUM), canto oposto intacto', async (layout) => {
+    const out = await compositor.compose(await gray(), { kind: 'COMBINED', logo: await redLogo(), text: NAME, layout }, { position: 'BOTTOM_RIGHT', size: 'MEDIUM', opacity: 100 });
+    const meta = await sharp(out).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(['jpeg', S, S]);
+    const { at } = await raw(out);
+    // Linhas com pixel vermelho (logo) ≤ altura do bloco; logo dentro da faixa do bloco
+    let first = -1;
+    let last = -1;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const p = at(x, y);
+        if (p.r > 200 && p.g < 80 && p.b < 80) { if (first < 0) first = y; last = y; break; }
+      }
+    }
+    const blockH = Math.round(S * HEIGHT[layout]);
+    const margin = S * 0.04;
+    expect(first).toBeGreaterThanOrEqual(S - margin - blockH - 1);
+    expect(last).toBeLessThanOrEqual(S - margin);
+    // TAG: o anel branco (4 % de cada lado) cobre a borda do logo
+    const logoShare = layout === 'CREST' ? 0.62 : layout === 'TAG' ? 1 - 2 * 0.04 : 0.76;
+    expect(Math.abs(last - first + 1 - blockH * logoShare)).toBeLessThanOrEqual(4);
+    const opposite = at(10, 10);
+    expect([near(opposite.r, 128), near(opposite.g, 128), near(opposite.b, 128)]).toEqual([true, true, true]);
+  });
+
+  it('PILL escurece o fundo atrás do bloco; TAG não', async () => {
+    const white = await sharp({ create: { width: S, height: S, channels: 3, background: { r: 255, g: 255, b: 255 } } }).png().toBuffer();
+    const pill = await raw(await compositor.compose(white, { kind: 'COMBINED', logo: await redLogo(), text: NAME, layout: 'PILL' }, { position: 'TOP_LEFT', size: 'MEDIUM', opacity: 100 }));
+    const tag = await raw(await compositor.compose(white, { kind: 'COMBINED', logo: await redLogo(), text: NAME, layout: 'TAG' }, { position: 'TOP_LEFT', size: 'MEDIUM', opacity: 100 }));
+    // Ponto do bloco entre o logo e o texto, no alto da pílula: fundo 55 % preto ≈ 115
+    const blockH = Math.round(S * 0.09);
+    const x = 40 + Math.round(blockH * (0.12 + 0.76 + 0.1));
+    const y = 40 + Math.round(blockH * 0.08);
+    expect(pill.at(x, y).r).toBeLessThan(140);
+    expect(pill.at(x, y).r).toBeGreaterThan(90);
+    expect(tag.at(x, y).r).toBeGreaterThan(200);
+  });
+
+  it('opacidade vale para o bloco inteiro (20 % fica perto da foto)', async () => {
+    const src = await gray();
+    const mark = { kind: 'COMBINED' as const, logo: await redLogo(), text: NAME, layout: 'TAG' as const };
+    const full = await raw(await compositor.compose(src, mark, topLeft));
+    const faint = await raw(await compositor.compose(src, mark, { ...topLeft, opacity: 20 }));
+    const c = Math.round(S * 0.04 + (S * 0.09) / 2);
+    expect(full.at(c, c).r).toBeGreaterThan(200);
+    expect(faint.at(c, c).r).toBeLessThan(170);
+  });
+
+  it('logo corrompido: lança (quem decora envia sem a marca)', async () => {
+    await expect(compositor.compose(await gray(), { kind: 'COMBINED', logo: Buffer.from('xx'), text: NAME, layout: 'PILL' }, topLeft)).rejects.toThrow();
   });
 });

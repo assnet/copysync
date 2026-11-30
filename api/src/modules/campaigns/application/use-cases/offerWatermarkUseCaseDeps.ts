@@ -8,6 +8,7 @@ import type { OfferWatermark } from '../../domain/entities/OfferWatermark';
 import {
   OFFER_WATERMARK_DEFAULTS,
   canEditOfferWatermark,
+  type OfferWatermarkCombinedLayout,
   type OfferWatermarkKind,
   type OfferWatermarkPosition,
   type OfferWatermarkSize,
@@ -41,6 +42,7 @@ export interface OfferWatermarkView {
   enabled: boolean;
   kind: OfferWatermarkKind;
   text: string | null;
+  layout: OfferWatermarkCombinedLayout;
   position: OfferWatermarkPosition;
   size: OfferWatermarkSize;
   opacity: number;
@@ -74,6 +76,7 @@ export function toOfferWatermarkView(
     enabled: mark?.enabled ?? OFFER_WATERMARK_DEFAULTS.enabled,
     kind: mark?.kind ?? OFFER_WATERMARK_DEFAULTS.kind,
     text: mark?.text ?? null,
+    layout: mark?.layout ?? OFFER_WATERMARK_DEFAULTS.layout,
     position: mark?.position ?? OFFER_WATERMARK_DEFAULTS.position,
     size: mark?.size ?? OFFER_WATERMARK_DEFAULTS.size,
     opacity: mark?.opacity ?? OFFER_WATERMARK_DEFAULTS.opacity,

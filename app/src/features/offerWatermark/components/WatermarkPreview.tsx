@@ -18,7 +18,7 @@ interface Props {
 
 /**
  * Prévia ao vivo: foto de exemplo gerada (fundo neutro + produto em ícone) e a marca por cima (`WatermarkOverlay`,
- * a mesma camada da prévia da oferta no gerador). Sem logo/texto: contorno tracejado no lugar da marca.
+ * a mesma camada da prévia da oferta no gerador). Sem logo/texto (logo + nome: faltando um dos dois): contorno tracejado no lugar da marca.
  */
 export function WatermarkPreview({ value, imageUrl }: Props) {
   return (
@@ -51,7 +51,7 @@ export function WatermarkPreview({ value, imageUrl }: Props) {
               }}
             >
               <Typography component="span" sx={{ fontSize: 10, lineHeight: 1.1, textAlign: 'center', color: '#3b4252', fontWeight: 600 }}>
-                {value.kind === 'IMAGE' ? t.emptyLogo : t.emptyText}
+                {value.kind === 'TEXT' || (value.kind === 'COMBINED' && imageUrl) ? t.emptyText : t.emptyLogo}
               </Typography>
             </Box>
           )}

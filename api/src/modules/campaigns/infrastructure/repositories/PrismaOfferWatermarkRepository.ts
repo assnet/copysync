@@ -18,6 +18,7 @@ export class PrismaOfferWatermarkRepository implements IOfferWatermarkRepository
       kind: patch.kind,
       imageKey: patch.imageKey,
       text: patch.text,
+      layout: patch.layout,
       enabled: patch.enabled,
       position: patch.position,
       size: patch.size,

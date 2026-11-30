@@ -5,11 +5,14 @@ import { offerWatermarkService } from '../offerWatermark.service';
 import type { OfferWatermark } from '../types';
 import { useOfferWatermarkAccess } from './useOfferWatermarkAccess';
 
-/** Mesma condição do `applies(tenantId)` da API: ligada e com o dado do tipo escolhido. */
+/** Mesma condição do `applies(tenantId)` da API: ligada e com o dado do tipo escolhido (logo + nome exige os dois). */
 export function previewWatermarkOf(w: OfferWatermark): OfferWatermark | null {
   if (!w.enabled) return null;
-  if (w.kind === 'IMAGE') return w.imageUrl ? w : null;
-  return (w.text ?? '').trim() !== '' ? w : null;
+  const hasLogo = Boolean(w.imageUrl);
+  const hasText = (w.text ?? '').trim() !== '';
+  if (w.kind === 'IMAGE') return hasLogo ? w : null;
+  if (w.kind === 'COMBINED') return hasLogo && hasText ? w : null;
+  return hasText ? w : null;
 }
 
 /**

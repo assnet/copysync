@@ -45,7 +45,7 @@ async function realDecorator(over: { plan?: boolean | null; record?: Partial<Off
   const logo = over.logo !== undefined ? over.logo
     : await sharp({ create: { width: 200, height: 200, channels: 4, background: { r: 255, g: 0, b: 0, alpha: 1 } } }).png().toBuffer();
   const record: OfferWatermark | null = over.record === null ? null : {
-    id: 'w', tenantId: 't1', kind: 'IMAGE', imageKey: 'offer-watermark-x.png', text: 'Loja', enabled: true,
+    id: 'w', tenantId: 't1', kind: 'IMAGE', imageKey: 'offer-watermark-x.png', text: 'Loja', layout: 'TAG', enabled: true,
     position: 'TOP_LEFT', size: 'LARGE', opacity: 100, createdAt: new Date(), updatedAt: new Date(), ...over.record,
   };
   return new TenantOfferImageDecorator({

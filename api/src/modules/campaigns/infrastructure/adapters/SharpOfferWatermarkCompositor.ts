@@ -7,6 +7,11 @@ import type {
   OfferWatermarkMark,
 } from '../../domain/contracts/IOfferWatermarkCompositor';
 import { computeWatermarkPlacement } from '../../domain/services/computeWatermarkPlacement';
+import { computeCombinedWatermarkGeometry, type Box } from '../../domain/services/computeCombinedWatermarkGeometry';
+import {
+  OFFER_WATERMARK_COMBINED_PROPORTIONS,
+  type OfferWatermarkCombinedLayout,
+} from '../../domain/services/offerWatermarkRules';
 import { loadOfferStoryFonts } from '../../../offer-story/infrastructure/adapters/offerStoryFonts';
 
 /** Fonte do texto da marca (bytes `.woff`/`.ttf` que o satori lê). */
@@ -90,8 +95,13 @@ async function trimWithOffset(png: Buffer): Promise<{ data: Buffer; left: number
  * sombra. Satori converte os glifos em contornos a partir dos bytes da fonte recebida e o resvg rasteriza:
  * não existe fonte do sistema nesse caminho (o `text` do sharp com `.woff` caía no fallback do sistema).
  */
-export async function renderWatermarkText(text: string, font: WatermarkTextFont): Promise<RenderedWatermarkText> {
-  const [withShadow, inkOnly] = await Promise.all([rasterizeText(text, font, true), rasterizeText(text, font, false)]);
+export async function renderWatermarkText(text: string, font: WatermarkTextFont, shadow = true): Promise<RenderedWatermarkText> {
+  const inkOnly = await rasterizeText(text, font, false);
+  if (!shadow) {
+    const ink = await trimWithOffset(inkOnly);
+    return { png: ink.data, ink: { left: 0, top: 0, width: ink.width, height: ink.height } };
+  }
+  const withShadow = await rasterizeText(text, font, true);
   const [full, ink] = await Promise.all([trimWithOffset(withShadow), trimWithOffset(inkOnly)]);
   return {
     png: full.data,
@@ -125,7 +135,9 @@ export class SharpOfferWatermarkCompositor implements IOfferWatermarkCompositor 
 
     const placed = mark.kind === 'IMAGE'
       ? await this.placeLogo(mark.logo, dims, layout)
-      : await this.placeText(mark.text, dims, layout);
+      : mark.kind === 'TEXT'
+        ? await this.placeText(mark.text, dims, layout)
+        : await this.placeCombined(mark, dims, layout);
     const overlay = await withOpacity(placed.png, layout.opacity);
 
     return sharp(photo, { limitInputPixels: PHOTO_MAX_PIXELS })
@@ -160,14 +172,128 @@ export class SharpOfferWatermarkCompositor implements IOfferWatermarkCompositor 
     const h = Math.max(1, Math.round(meta.height * sy));
     const left = place.left - Math.round(ink.left * sx);
     const top = place.top - Math.round(ink.top * sy);
-    const resized = sharp(await sharp(png).ensureAlpha().resize(w, h, { fit: 'fill' }).png().toBuffer());
-
-    const cut = { l: Math.max(0, -left), t: Math.max(0, -top), r: Math.max(0, left + w - dims.width), b: Math.max(0, top + h - dims.height) };
-    if (cut.l || cut.t || cut.r || cut.b) {
-      resized.extract({ left: cut.l, top: cut.t, width: w - cut.l - cut.r, height: h - cut.t - cut.b });
-    }
-    return { png: await resized.png().toBuffer(), left: Math.max(0, left), top: Math.max(0, top) };
+    const resized = await sharp(png).ensureAlpha().resize(w, h, { fit: 'fill' }).png().toBuffer();
+    return clipToPhoto(resized, w, h, left, top, dims);
   }
+
+  /**
+   * Logo + nome (`COMBINED`): o bloco é medido pela altura sem sombra (`computeWatermarkPlacement` modo
+   * `{ combined }`), desenhado já no tamanho final (um só redimensionamento do texto) e a sombra de
+   * CREST/TAG sai da caixa como no texto, cortada na borda da foto se passar.
+   */
+  private async placeCombined(
+    mark: { logo: Buffer; text: string; layout: OfferWatermarkCombinedLayout },
+    dims: Dimensions,
+    layout: OfferWatermarkLayout,
+  ): Promise<PlacedMark> {
+    const font = await (this.deps.textFont ?? packagedTextFont)();
+    const text = await renderWatermarkText(mark.text, font, mark.layout !== 'PILL');
+    const aspect = text.ink.width / text.ink.height;
+    const unit = computeCombinedWatermarkGeometry(mark.layout, 1000, aspect);
+    const place = computeWatermarkPlacement(dims, unit, layout.position, layout.size, { combined: mark.layout });
+    const block = await renderCombinedBlock(mark.logo, text, mark.layout, place.height);
+    return clipToPhoto(block.png, block.width, block.height, place.left - block.coreLeft, place.top - block.coreTop, dims);
+  }
+}
+
+/** Corta o que passa da borda da foto (só sombra, na prática) e devolve o recorte já posicionado. */
+async function clipToPhoto(png: Buffer, w: number, h: number, left: number, top: number, dims: Dimensions): Promise<PlacedMark> {
+  const cut = { l: Math.max(0, -left), t: Math.max(0, -top), r: Math.max(0, left + w - dims.width), b: Math.max(0, top + h - dims.height) };
+  if (!cut.l && !cut.t && !cut.r && !cut.b) return { png, left, top };
+  const out = await sharp(png)
+    .extract({ left: cut.l, top: cut.t, width: Math.max(1, w - cut.l - cut.r), height: Math.max(1, h - cut.t - cut.b) })
+    .png()
+    .toBuffer();
+  return { png: out, left: Math.max(0, left), top: Math.max(0, top) };
+}
+
+export interface RenderedCombinedBlock {
+  png: Buffer;
+  width: number;
+  height: number;
+  /** Canto da caixa do bloco sem sombra dentro de `png` (a sombra pode passar para fora). */
+  coreLeft: number;
+  coreTop: number;
+}
+
+const roundBox = (b: Box): Box => ({
+  left: Math.round(b.left),
+  top: Math.round(b.top),
+  width: Math.max(1, Math.round(b.width)),
+  height: Math.max(1, Math.round(b.height)),
+});
+
+/** Logo recortado em círculo (`cover`), com anel branco opcional por dentro da borda. */
+async function circleLogo(logo: Buffer, d: number, ring: number): Promise<Buffer> {
+  const r = d / 2;
+  const mask = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${d}" height="${d}"><circle cx="${r}" cy="${r}" r="${r}" fill="#fff"/></svg>`);
+  const layers: sharp.OverlayOptions[] = [{ input: mask, blend: 'dest-in' }];
+  if (ring > 0) {
+    const ringSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${d}" height="${d}"><circle cx="${r}" cy="${r}" r="${r - ring / 2}" fill="none" stroke="#fff" stroke-width="${ring}"/></svg>`;
+    layers.push({ input: Buffer.from(ringSvg) });
+  }
+  return sharp(logo, { limitInputPixels: PHOTO_MAX_PIXELS })
+    .ensureAlpha()
+    .resize(d, d, { fit: 'cover' })
+    .composite(layers)
+    .png()
+    .toBuffer();
+}
+
+/**
+ * Bloco logo + nome com altura `height` (px) no estilo pedido (`computeCombinedWatermarkGeometry`), em PNG
+ * transparente. Texto Inter 800 branco: com sombra em CREST/TAG, sem sombra em PILL (fundo escuro).
+ */
+export async function renderCombinedBlock(
+  logo: Buffer,
+  text: RenderedWatermarkText,
+  layout: OfferWatermarkCombinedLayout,
+  height: number,
+): Promise<RenderedCombinedBlock> {
+  const g = computeCombinedWatermarkGeometry(layout, Math.max(1, Math.round(height)), text.ink.width / text.ink.height);
+  const core = { width: Math.max(1, Math.round(g.width)), height: Math.max(1, Math.round(g.height)) };
+  const logoBox = roundBox(g.logo);
+  const inkBox = roundBox(g.text);
+
+  const sx = inkBox.width / text.ink.width;
+  const sy = inkBox.height / text.ink.height;
+  const textMeta = await sharp(text.png).metadata();
+  const textW = Math.max(1, Math.round((textMeta.width ?? 1) * sx));
+  const textH = Math.max(1, Math.round((textMeta.height ?? 1) * sy));
+  const textLeft = inkBox.left - Math.round(text.ink.left * sx);
+  const textTop = inkBox.top - Math.round(text.ink.top * sy);
+  const textPng = await sharp(text.png).ensureAlpha().resize(textW, textH, { fit: 'fill' }).png().toBuffer();
+
+  const d = Math.min(logoBox.width, logoBox.height);
+  const logoPng = layout === 'CREST'
+    ? await sharp(logo, { limitInputPixels: PHOTO_MAX_PIXELS })
+      .ensureAlpha()
+      .resize(d, d, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+      .png()
+      .toBuffer()
+    : await circleLogo(logo, d, Math.round(g.ring));
+
+  // Tela cobre o bloco e a sombra do texto, que pode passar da caixa
+  const offX = Math.max(0, -textLeft);
+  const offY = Math.max(0, -textTop);
+  const width = Math.max(core.width, textLeft + textW) + offX;
+  const canvasH = Math.max(core.height, textTop + textH) + offY;
+
+  const layers: sharp.OverlayOptions[] = [];
+  if (g.pill) {
+    const rad = core.height / 2;
+    const alpha = OFFER_WATERMARK_COMBINED_PROPORTIONS.PILL.backgroundAlpha;
+    const pill = `<svg xmlns="http://www.w3.org/2000/svg" width="${core.width}" height="${core.height}"><rect width="${core.width}" height="${core.height}" rx="${rad}" ry="${rad}" fill="#000" fill-opacity="${alpha}"/></svg>`;
+    layers.push({ input: Buffer.from(pill), left: offX, top: offY });
+  }
+  layers.push({ input: logoPng, left: offX + logoBox.left, top: offY + logoBox.top });
+  layers.push({ input: textPng, left: offX + textLeft, top: offY + textTop });
+
+  const png = await sharp({ create: { width, height: canvasH, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite(layers)
+    .png()
+    .toBuffer();
+  return { png, width, height: canvasH, coreLeft: offX, coreTop: offY };
 }
 
 interface Dimensions {

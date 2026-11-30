@@ -1,7 +1,9 @@
 import {
+  OFFER_WATERMARK_COMBINED_HEIGHT_RATIO,
   OFFER_WATERMARK_MARGIN_RATIO,
   OFFER_WATERMARK_SIZE_RATIO,
   OFFER_WATERMARK_TEXT_HEIGHT_RATIO,
+  type OfferWatermarkCombinedLayout,
   type OfferWatermarkPosition,
   type OfferWatermarkSize,
 } from './offerWatermarkRules';
@@ -11,8 +13,11 @@ export interface Dimensions {
   height: number;
 }
 
-/** `width`: logo (largura fixa pelo tamanho). `height`: texto (altura das letras fixa pelo tamanho). */
-export type WatermarkSizing = 'width' | 'height';
+/**
+ * `width`: logo (largura fixa pelo tamanho). `height`: texto (altura das letras fixa pelo tamanho).
+ * `{ combined }`: bloco logo + nome (altura do bloco fixa pelo tamanho e pelo estilo).
+ */
+export type WatermarkSizing = 'width' | 'height' | { combined: OfferWatermarkCombinedLayout };
 
 export interface WatermarkPlacement {
   width: number;
@@ -26,7 +31,8 @@ export interface WatermarkPlacement {
  *
  * `width` (logo): largura = lado menor da foto × 15/22/30 % (SMALL/MEDIUM/LARGE), altura proporcional.
  * `height` (texto; `mark` = caixa das letras, sem sombra): altura = lado menor × 5/7/9 %, largura
- * proporcional. Margem de 4 % do lado menor até a borda. Marca que passa da área útil (foto − 2 margens)
+ * proporcional. `{ combined }` (`mark` = bloco sem sombra): altura = lado menor ×
+ * `OFFER_WATERMARK_COMBINED_HEIGHT_RATIO[estilo][tamanho]`, largura proporcional. Margem de 4 % do lado menor até a borda. Marca que passa da área útil (foto − 2 margens)
  * é reduzida mantendo a proporção: o resultado fica sempre dentro da foto, com a margem.
  */
 export function computeWatermarkPlacement(
@@ -46,8 +52,9 @@ export function computeWatermarkPlacement(
   const maxH = Math.max(1, photoH - 2 * margin);
   let width: number;
   let height: number;
-  if (sizing === 'height') {
-    height = Math.min(maxH, Math.max(1, Math.round(minSide * OFFER_WATERMARK_TEXT_HEIGHT_RATIO[size])));
+  if (sizing !== 'width') {
+    const ratio = sizing === 'height' ? OFFER_WATERMARK_TEXT_HEIGHT_RATIO[size] : OFFER_WATERMARK_COMBINED_HEIGHT_RATIO[sizing.combined][size];
+    height = Math.min(maxH, Math.max(1, Math.round(minSide * ratio)));
     width = Math.max(1, Math.round(height / aspect));
     if (width > maxW) {
       width = maxW;

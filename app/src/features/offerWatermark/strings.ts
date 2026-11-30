@@ -1,4 +1,4 @@
-import type { WatermarkKind, WatermarkPosition, WatermarkSize } from './types';
+import type { WatermarkKind, WatermarkLayout, WatermarkPosition, WatermarkSize } from './types';
 import type { WatermarkLogoProblem, WatermarkTextProblem } from './rules';
 
 /**
@@ -8,7 +8,7 @@ import type { WatermarkLogoProblem, WatermarkTextProblem } from './rules';
 export const offerWatermarkStrings = {
   page: {
     title: 'Marca d\'água',
-    subtitle: 'Seu logo ou o nome da sua marca em cada oferta enviada aos grupos.',
+    subtitle: 'Seu logo, o nome da sua marca ou os dois juntos em cada oferta enviada aos grupos.',
     loading: 'Carregando a marca d\'água',
     loadError: 'Não foi possível carregar a marca d\'água.',
     retry: 'Tentar de novo',
@@ -28,15 +28,27 @@ export const offerWatermarkStrings = {
     off: 'Desligada: as ofertas saem com a foto como está.',
     missingLogo: 'Envie um logo para a marca sair nas ofertas.',
     missingText: 'Digite o texto da marca para ela sair nas ofertas.',
+    missingCombined: 'Logo + nome precisa dos dois: envie o logo para a marca sair nas ofertas.',
   },
 
   kind: {
     label: 'Tipo de marca',
-    help: 'Escolha um. Trocar não apaga o outro: o logo enviado e o texto digitado ficam guardados.',
+    help: 'Escolha um. Trocar não apaga nada: o logo enviado e o texto digitado ficam guardados.',
     options: {
       IMAGE: { label: 'Logo', hint: 'Imagem com fundo transparente' },
       TEXT: { label: 'Texto', hint: 'O nome da sua marca' },
+      COMBINED: { label: 'Logo + nome', hint: 'Seu logo e o nome da marca juntos, no estilo que você escolher' },
     } satisfies Record<WatermarkKind, { label: string; hint: string }>,
+  },
+
+  layout: {
+    label: 'Estilo',
+    help: 'Como o logo e o nome aparecem juntos na foto. O tamanho e a posição valem para o conjunto.',
+    options: {
+      CREST: { label: 'Brasão', description: 'Logo em cima, nome centralizado embaixo.' },
+      TAG: { label: 'Etiqueta', description: 'Logo redondo com o nome ao lado.' },
+      PILL: { label: 'Cápsula', description: 'Logo e nome numa faixa escura arredondada.' },
+    } satisfies Record<WatermarkLayout, { label: string; description: string }>,
   },
 
   logo: {
@@ -70,7 +82,7 @@ export const offerWatermarkStrings = {
   text: {
     label: 'Texto da marca',
     placeholder: 'Ex.: Achados da Ana',
-    help: 'Uma linha, até 32 caracteres. Sai em branco com sombra, legível em qualquer foto.',
+    help: 'Uma linha, até 32 caracteres. Sai em branco, legível em qualquer foto.',
     counter: (n: number, max: number) => `${n}/${max}`,
     errors: {
       empty: 'Digite o texto da marca.',
@@ -93,7 +105,7 @@ export const offerWatermarkStrings = {
 
   size: {
     label: 'Tamanho',
-    help: 'Largura da marca em relação ao lado menor da foto.',
+    help: 'Tamanho da marca em relação ao lado menor da foto.',
     options: {
       SMALL: 'Pequeno',
       MEDIUM: 'Médio',
@@ -134,7 +146,8 @@ export const offerWatermarkStrings = {
     forbidden: 'Só os administradores da conta alteram a marca d\'água.',
     invalidField: {
       enabled: 'Valor inválido em "Aplicar a marca".',
-      kind: 'Escolha Logo ou Texto.',
+      kind: 'Escolha Logo, Texto ou Logo + nome.',
+      layout: 'Escolha um estilo: Brasão, Etiqueta ou Cápsula.',
       text: 'Confira o texto da marca: uma linha, de 1 a 32 caracteres.',
       position: 'Escolha uma posição.',
       size: 'Escolha um tamanho.',

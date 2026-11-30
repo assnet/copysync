@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PRIVACY_SCREENS } from '@/features/privacy';
 import { plansStrings } from '@/features/plans/strings';
 import { navigationStrings } from '@/features/navigation/strings';
-import { WATERMARK_POSITIONS, WATERMARK_SIZES } from './rules';
+import { WATERMARK_LAYOUTS, WATERMARK_POSITIONS, WATERMARK_SIZES } from './rules';
 import { offerWatermarkStrings as t } from './strings';
 
 /** Folhas de texto (funções chamadas com valores de exemplo). */
@@ -26,7 +26,9 @@ describe('offerWatermarkStrings', () => {
   it('cobre todas as posições, tamanhos, problemas de texto e campos do 422', () => {
     for (const p of WATERMARK_POSITIONS) expect(t.position.options[p]).toBeTruthy();
     for (const s of WATERMARK_SIZES) expect(t.size.options[s]).toBeTruthy();
-    for (const f of ['enabled', 'kind', 'text', 'position', 'size', 'opacity']) expect(t.errors.invalidField[f]).toBeTruthy();
+    for (const l of WATERMARK_LAYOUTS) expect(t.layout.options[l].description).toBeTruthy();
+    for (const k of ['IMAGE', 'TEXT', 'COMBINED'] as const) expect(t.kind.options[k].label).toBeTruthy();
+    for (const f of ['enabled', 'kind', 'text', 'position', 'size', 'opacity', 'layout']) expect(t.errors.invalidField[f]).toBeTruthy();
   });
 
   it('menu, aviso de planos e flag de privacidade existem', () => {

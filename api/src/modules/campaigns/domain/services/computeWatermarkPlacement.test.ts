@@ -99,3 +99,32 @@ describe('computeWatermarkPlacement — texto (altura das letras)', () => {
     expect(longa.width).toBeGreaterThan(curta.width);
   });
 });
+
+describe('computeWatermarkPlacement · bloco COMBINED (altura por estilo)', () => {
+  const COMBINED = {
+    CREST: { SMALL: 0.12, MEDIUM: 0.16, LARGE: 0.2 },
+    TAG: { SMALL: 0.07, MEDIUM: 0.09, LARGE: 0.11 },
+    PILL: { SMALL: 0.07, MEDIUM: 0.09, LARGE: 0.11 },
+  } as const;
+  const block = { width: 3000, height: 1000 };
+
+  for (const layout of ['CREST', 'TAG', 'PILL'] as const) {
+    for (const size of OFFER_WATERMARK_SIZES) {
+      it(`${layout} × ${size}: altura = lado menor × ${COMBINED[layout][size]}, largura proporcional, com margem`, () => {
+        const photo = { width: 1000, height: 1400 };
+        const p = computeWatermarkPlacement(photo, block, 'BOTTOM_RIGHT', size, { combined: layout });
+        expect(p.height).toBe(Math.round(1000 * COMBINED[layout][size]));
+        expect(p.width).toBe(Math.round(p.height * 3));
+        expect(p.left + p.width).toBe(1000 - 40);
+        expect(p.top + p.height).toBe(1400 - 40);
+      });
+    }
+  }
+
+  it('bloco largo demais é limitado à largura útil (margem 4 %), altura reduzida na proporção', () => {
+    const p = computeWatermarkPlacement({ width: 800, height: 800 }, { width: 12000, height: 1000 }, 'TOP_LEFT', 'LARGE', { combined: 'CREST' });
+    expect(p.width).toBe(800 - 2 * 32);
+    expect(p.height).toBe(Math.round(p.width / 12));
+    expect(p.left).toBe(32);
+  });
+});

@@ -22,7 +22,7 @@ let begun: BeginConsumeResult['outcome'];
 let deps: OfferWatermarkUseCaseDeps;
 
 const base = (over: Partial<OfferWatermark> = {}): OfferWatermark => ({
-  id: 'w1', tenantId: 't1', kind: 'IMAGE', imageKey: null, text: null, enabled: false, position: 'BOTTOM_RIGHT',
+  id: 'w1', tenantId: 't1', kind: 'IMAGE', imageKey: null, text: null, layout: 'TAG', enabled: false, position: 'BOTTOM_RIGHT',
   size: 'MEDIUM', opacity: 80, createdAt: T0, updatedAt: T0, ...over,
 });
 
@@ -56,7 +56,7 @@ beforeEach(() => {
 describe('GetOfferWatermarkUseCase', () => {
   it('sem registro: padrões, sem logo; operador lê com canEdit false', async () => {
     const view = await new GetOfferWatermarkUseCase(deps).execute(OPERATOR);
-    expect(view).toMatchObject({ enabled: false, kind: 'IMAGE', position: 'BOTTOM_RIGHT', opacity: 80, imageUrl: null, canEdit: false, updatedAt: null });
+    expect(view).toMatchObject({ enabled: false, kind: 'IMAGE', layout: 'TAG', position: 'BOTTOM_RIGHT', opacity: 80, imageUrl: null, canEdit: false, updatedAt: null });
   });
 
   it('com logo: URL, nunca a chave crua como campo', async () => {
@@ -81,6 +81,13 @@ describe('UpdateOfferWatermarkSettingsUseCase', () => {
     expect(view).toMatchObject({ enabled: true, kind: 'TEXT', text: 'Loja da Ana', opacity: 40 });
   });
 
+  it('COMBINED + layout: grava; trocar o tipo não apaga logo nem texto', async () => {
+    record = base({ imageKey: OLD, text: 'Loja' });
+    const view = await run({ kind: 'COMBINED', layout: 'PILL' });
+    expect(deps.watermarks.save).toHaveBeenCalledWith('t1', { kind: 'COMBINED', layout: 'PILL' });
+    expect(view).toMatchObject({ kind: 'COMBINED', layout: 'PILL', text: 'Loja', imageUrl: `/api/storage/media/${OLD}` });
+  });
+
   it('text null apaga só o texto', async () => {
     await run({ text: null });
     expect(deps.watermarks.save).toHaveBeenCalledWith('t1', { text: null });
@@ -90,6 +97,7 @@ describe('UpdateOfferWatermarkSettingsUseCase', () => {
     [{ opacity: 10 }, 'opacity'], [{ opacity: 101 }, 'opacity'], [{ opacity: 50.5 }, 'opacity'],
     [{ text: '' }, 'text'], [{ text: 'x'.repeat(33) }, 'text'], [{ text: 'a\nb' }, 'text'],
     [{ kind: 'BOTH' }, 'kind'], [{ position: 'TOP' }, 'position'], [{ size: 'HUGE' }, 'size'],
+    [{ layout: 'BADGE' }, 'layout'], [{ layout: 'tag' }, 'layout'], [{ layout: 3 }, 'layout'], [{ layout: null }, 'layout'],
   ])('%o → 422 com field %s, nada gravado', async (input, field) => {
     await expect(run(input)).rejects.toMatchObject({ code: 'OFFER_WATERMARK_INVALID_INPUT', statusCode: 422, meta: { field } });
     expect(deps.watermarks.save).not.toHaveBeenCalled();

@@ -7,6 +7,7 @@ export const OfferWatermarkPresenter = {
       enabled: v.enabled,
       kind: v.kind,
       text: v.text,
+      layout: v.layout,
       position: v.position,
       size: v.size,
       opacity: v.opacity,

@@ -11,7 +11,7 @@ const LOGO = Buffer.from('logo');
 const MARKED = Buffer.from('marcada');
 
 const record = (over: Partial<OfferWatermark> = {}): OfferWatermark => ({
-  id: 'w1', tenantId: 't1', kind: 'IMAGE', imageKey: 'offer-watermark-x.png', text: 'Minha Loja', enabled: true,
+  id: 'w1', tenantId: 't1', kind: 'IMAGE', imageKey: 'offer-watermark-x.png', text: 'Minha Loja', layout: 'TAG', enabled: true,
   position: 'BOTTOM_RIGHT', size: 'MEDIUM', opacity: 80, createdAt: new Date(), updatedAt: new Date(), ...over,
 });
 
@@ -55,6 +55,25 @@ describe('TenantOfferImageDecorator', () => {
     expect(compose.mock.calls[0]![1]).toEqual({ kind: 'TEXT', text: 'Minha Loja' });
   });
 
+  it.each(['CREST', 'TAG', 'PILL'] as const)('COMBINED %s: lê o logo e compõe logo + nome com o estilo', async (layout) => {
+    rec = record({ kind: 'COMBINED', layout });
+    await expect(decorator().applies('t1')).resolves.toBe(true);
+    await expect(decorator().decorate('t1', PHOTO)).resolves.toBe(MARKED);
+    expect(read).toHaveBeenCalledWith('offer-watermark-x.png');
+    expect(compose).toHaveBeenCalledWith(
+      PHOTO,
+      { kind: 'COMBINED', logo: LOGO, text: 'Minha Loja', layout },
+      { position: 'BOTTOM_RIGHT', size: 'MEDIUM', opacity: 80 },
+    );
+  });
+
+  it('COMBINED com logo sumido do storage: foto intacta (não cai para só texto)', async () => {
+    rec = record({ kind: 'COMBINED' });
+    read.mockResolvedValue(null);
+    await expect(decorator().decorate('t1', PHOTO)).resolves.toBe(PHOTO);
+    expect(compose).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['sem plano (ausente)', () => { plan = null; }],
     ['plano false', () => { plan = false; }],
@@ -62,6 +81,9 @@ describe('TenantOfferImageDecorator', () => {
     ['desligada', () => { rec = record({ enabled: false }); }],
     ['IMAGE sem logo', () => { rec = record({ imageKey: null }); }],
     ['TEXT sem texto', () => { rec = record({ kind: 'TEXT', text: null }); }],
+    ['COMBINED sem logo', () => { rec = record({ kind: 'COMBINED', imageKey: null }); }],
+    ['COMBINED sem texto', () => { rec = record({ kind: 'COMBINED', text: null }); }],
+    ['COMBINED com texto só de espaços', () => { rec = record({ kind: 'COMBINED', text: '   ' }); }],
   ])('%s: foto intacta (mesmos bytes) e applies = false', async (_n, arrange) => {
     arrange();
     await expect(decorator().decorate('t1', PHOTO)).resolves.toBe(PHOTO);

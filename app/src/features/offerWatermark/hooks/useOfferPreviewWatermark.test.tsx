@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { OfferWatermark } from '../types';
-import { useOfferPreviewWatermark } from './useOfferPreviewWatermark';
+import { previewWatermarkOf, useOfferPreviewWatermark } from './useOfferPreviewWatermark';
 
 const access = vi.hoisted(() => ({ visible: true }));
 const svc = vi.hoisted(() => ({ get: vi.fn() }));
@@ -12,7 +12,7 @@ vi.mock('@/contexts/TenantContext', () => ({ useTenant: () => ({ activeTenantId:
 
 const wm = (over: Partial<OfferWatermark> = {}): OfferWatermark => ({
   enabled: true, kind: 'IMAGE', text: null, position: 'BOTTOM_RIGHT', size: 'MEDIUM', opacity: 80,
-  imageUrl: '/api/storage/logo.png', canEdit: true, updatedAt: null, ...over,
+  imageUrl: '/api/storage/logo.png', canEdit: true, updatedAt: null, layout: 'TAG', ...over,
 });
 
 beforeEach(() => {
@@ -44,6 +44,19 @@ describe('useOfferPreviewWatermark', () => {
     const b = renderHook(() => useOfferPreviewWatermark());
     await waitFor(() => expect(svc.get).toHaveBeenCalledTimes(2));
     expect(b.result.current).toBeNull();
+  });
+
+  it('COMBINED só com logo e nome: sem logo → null; sem nome → null; com os dois → marca', () => {
+    expect(previewWatermarkOf(wm({ kind: 'COMBINED', imageUrl: null, text: 'Loja' }))).toBeNull();
+    expect(previewWatermarkOf(wm({ kind: 'COMBINED', text: '  ' }))).toBeNull();
+    expect(previewWatermarkOf(wm({ kind: 'COMBINED', text: 'Loja', layout: 'PILL' }))?.layout).toBe('PILL');
+  });
+
+  it('COMBINED sem logo pela API → null', async () => {
+    svc.get.mockResolvedValue(wm({ kind: 'COMBINED', imageUrl: null, text: 'Loja' }));
+    const { result } = renderHook(() => useOfferPreviewWatermark());
+    await waitFor(() => expect(svc.get).toHaveBeenCalled());
+    expect(result.current).toBeNull();
   });
 
   it('403 de plano → null', async () => {

@@ -4,10 +4,13 @@ import { useTenant } from '@/contexts/TenantContext';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import { offerWatermarkService } from '../offerWatermark.service';
 import { isWatermarkHidden, isWatermarkPlanLocked, saveErrorMessage } from '../errors';
-import { WATERMARK_DEFAULTS, draftProblem, draftToUpdate, isDraftDirty, toDraft } from '../rules';
+import { WATERMARK_DEFAULTS, draftProblem, draftToUpdate, isDraftDirty, normalizeDraft, toDraft } from '../rules';
 import type { OfferWatermark, WatermarkDraft } from '../types';
 
-/** Mude ao alterar `WatermarkDraft`: rascunho salvo em outro formato é descartado. */
+/**
+ * Mude ao alterar `WatermarkDraft` de forma incompatível: rascunho salvo em outro formato é descartado.
+ * Campo novo com padrão (ex.: `layout`) não muda a versão: `normalizeDraft` completa o rascunho antigo.
+ */
 export const WATERMARK_DRAFT_VERSION = 1;
 
 export type WatermarkPageStatus = 'loading' | 'ready' | 'locked' | 'error';
@@ -23,13 +26,14 @@ export function useOfferWatermarkPage() {
   const { activeTenantId } = useTenant();
   const [status, setStatus] = useState<WatermarkPageStatus>('loading');
   const [saved, setSaved] = useState<OfferWatermark | null>(null);
-  const [draft, setDraft, clearDraft] = usePersistedState<WatermarkDraft | null>(
+  const [storedDraft, setDraft, clearDraft] = usePersistedState<WatermarkDraft | null>(
     `offerWatermark.draft.${activeTenantId ?? ''}`,
     null,
     { version: WATERMARK_DRAFT_VERSION },
   );
-  const draftRef = useRef(draft);
-  draftRef.current = draft;
+  const draft = storedDraft ? normalizeDraft(storedDraft) : null;
+  const draftRef = useRef(storedDraft);
+  draftRef.current = storedDraft;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedToast, setSavedToast] = useState(false);
@@ -68,7 +72,7 @@ export function useOfferWatermarkPage() {
 
   const patch = useCallback((p: Partial<WatermarkDraft>) => {
     if (!canEdit) return;
-    setDraft((prev) => ({ ...(prev ?? (saved ? toDraft(saved) : WATERMARK_DEFAULTS)), ...p }));
+    setDraft((prev) => ({ ...(prev ? normalizeDraft(prev) : (saved ? toDraft(saved) : WATERMARK_DEFAULTS)), ...p }));
   }, [canEdit, saved, setDraft]);
 
   const save = useCallback(async () => {

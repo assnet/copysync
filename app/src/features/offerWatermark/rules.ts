@@ -1,4 +1,4 @@
-import type { OfferWatermark, WatermarkDraft, WatermarkPosition, WatermarkSize } from './types';
+import type { OfferWatermark, WatermarkDraft, WatermarkLayout, WatermarkPosition, WatermarkSize } from './types';
 
 /*
  * Espelho das regras da API (`api/src/modules/campaigns/domain/services/offerWatermarkRules.ts` e
@@ -8,6 +8,8 @@ import type { OfferWatermark, WatermarkDraft, WatermarkPosition, WatermarkSize }
 
 export const WATERMARK_POSITIONS: readonly WatermarkPosition[] = ['TOP_LEFT', 'TOP_RIGHT', 'CENTER', 'BOTTOM_LEFT', 'BOTTOM_RIGHT'];
 export const WATERMARK_SIZES: readonly WatermarkSize[] = ['SMALL', 'MEDIUM', 'LARGE'];
+export const WATERMARK_LAYOUTS: readonly WatermarkLayout[] = ['CREST', 'TAG', 'PILL'];
+export const WATERMARK_DEFAULT_LAYOUT: WatermarkLayout = 'TAG';
 
 export const WATERMARK_OPACITY_MIN = 20;
 export const WATERMARK_OPACITY_MAX = 100;
@@ -21,18 +23,40 @@ export const WATERMARK_LOGO_MAX_BYTES = 1024 * 1024;
 export const WATERMARK_SIZE_RATIO: Readonly<Record<WatermarkSize, number>> = { SMALL: 0.15, MEDIUM: 0.22, LARGE: 0.3 };
 /** Marca de texto: altura das letras (sem sombra) como fração do lado menor da foto. */
 export const WATERMARK_TEXT_HEIGHT_RATIO: Readonly<Record<WatermarkSize, number>> = { SMALL: 0.05, MEDIUM: 0.07, LARGE: 0.09 };
+/** Marca logo + nome: altura do bloco inteiro como fração do lado menor da foto, por estilo. */
+export const WATERMARK_COMBINED_HEIGHT_RATIO: Readonly<Record<WatermarkLayout, Readonly<Record<WatermarkSize, number>>>> = {
+  CREST: { SMALL: 0.12, MEDIUM: 0.16, LARGE: 0.2 },
+  TAG: { SMALL: 0.07, MEDIUM: 0.09, LARGE: 0.11 },
+  PILL: { SMALL: 0.07, MEDIUM: 0.09, LARGE: 0.11 },
+};
+
+/**
+ * Proporções internas do bloco logo + nome, todas em fração da ALTURA do bloco (único lugar desses números).
+ * - CREST: logo quadrado (`contain`) em cima, vão, letras do nome centralizadas embaixo.
+ * - TAG: logo em círculo (`cover`, transparente segue transparente) com anel branco por dentro da borda, vão, letras à direita.
+ * - PILL: cápsula escura do tamanho do bloco; logo em círculo com margem interna, vão, letras, folga à direita.
+ */
+export const WATERMARK_COMBINED_GEOMETRY = {
+  CREST: { logo: 0.62, gap: 0.06, letters: 0.32 },
+  TAG: { ring: 0.04, gap: 0.25, letters: 0.55 },
+  PILL: { logo: 0.76, inset: 0.12, gap: 0.2, letters: 0.45, paddingRight: 0.5, background: 'rgba(0,0,0,0.55)' },
+} as const;
+
 /** Margem até a borda, fração do lado menor da foto. */
 export const WATERMARK_MARGIN_RATIO = 0.04;
 
 /** Padrões da API (sem registro salvo). */
 export const WATERMARK_DEFAULTS: WatermarkDraft = {
-  enabled: false, kind: 'IMAGE', text: '', position: 'BOTTOM_RIGHT', size: 'MEDIUM', opacity: 80,
+  enabled: false, kind: 'IMAGE', text: '', position: 'BOTTOM_RIGHT', size: 'MEDIUM', opacity: 80, layout: WATERMARK_DEFAULT_LAYOUT,
 };
 
 export interface Dimensions { width: number; height: number }
 export interface WatermarkPlacement { width: number; height: number; left: number; top: number }
-/** `width`: logo (largura pelo tamanho). `height`: texto (altura das letras pelo tamanho). */
-export type WatermarkSizing = 'width' | 'height';
+/**
+ * `width`: logo (largura pelo tamanho). `height`: texto (altura das letras pelo tamanho).
+ * `{ combined }` (logo + nome): altura do bloco por `WATERMARK_COMBINED_HEIGHT_RATIO[estilo]`, como a API.
+ */
+export type WatermarkSizing = 'width' | 'height' | { combined: WatermarkLayout };
 
 /** Cópia fiel de `computeWatermarkPlacement` da API (pixels inteiros, marca sempre dentro da foto). */
 export function computeWatermarkPlacement(
@@ -48,8 +72,9 @@ export function computeWatermarkPlacement(
   const maxH = Math.max(1, photoH - 2 * margin);
   let width: number;
   let height: number;
-  if (sizing === 'height') {
-    height = Math.min(maxH, Math.max(1, Math.round(minSide * WATERMARK_TEXT_HEIGHT_RATIO[size])));
+  if (sizing !== 'width') {
+    const ratio = sizing === 'height' ? WATERMARK_TEXT_HEIGHT_RATIO[size] : WATERMARK_COMBINED_HEIGHT_RATIO[sizing.combined][size];
+    height = Math.min(maxH, Math.max(1, Math.round(minSide * ratio)));
     width = Math.max(1, Math.round(height / aspect));
     if (width > maxW) {
       width = maxW;
@@ -113,6 +138,48 @@ export function measureWatermarkText(text: string): TextInk | null {
   }
 }
 
+export interface MarkRect { x: number; y: number; width: number; height: number }
+
+/** Partes do bloco logo + nome em unidades da altura do bloco (altura = 1). `text`: caixa das letras (tinta). */
+export interface CombinedMarkGeometry { width: number; logo: MarkRect; text: MarkRect }
+
+/**
+ * Desenho do bloco logo + nome a partir da caixa das letras do nome (mesma medida do tipo texto). A largura
+ * (em alturas) dá a proporção do bloco para `computeWatermarkPlacement`; logo e letras em frações dele.
+ */
+export function combinedMarkGeometry(layout: WatermarkLayout, ink: Pick<TextInk, 'width' | 'height'>): CombinedMarkGeometry {
+  const aspect = ink.width > 0 && ink.height > 0 ? ink.width / ink.height : 1;
+  if (layout === 'CREST') {
+    const g = WATERMARK_COMBINED_GEOMETRY.CREST;
+    const textW = g.letters * aspect;
+    const width = Math.max(g.logo, textW);
+    return {
+      width,
+      logo: { x: (width - g.logo) / 2, y: 0, width: g.logo, height: g.logo },
+      text: { x: (width - textW) / 2, y: 1 - g.letters, width: textW, height: g.letters },
+    };
+  }
+  if (layout === 'TAG') {
+    const g = WATERMARK_COMBINED_GEOMETRY.TAG;
+    const textW = g.letters * aspect;
+    return {
+      width: 1 + g.gap + textW,
+      logo: { x: 0, y: 0, width: 1, height: 1 },
+      text: { x: 1 + g.gap, y: (1 - g.letters) / 2, width: textW, height: g.letters },
+    };
+  }
+  const g = WATERMARK_COMBINED_GEOMETRY.PILL;
+  const textW = g.letters * aspect;
+  const textX = g.inset + g.logo + g.gap;
+  return {
+    width: textX + textW + g.paddingRight,
+    logo: { x: g.inset, y: g.inset, width: g.logo, height: g.logo },
+    text: { x: textX, y: (1 - g.letters) / 2, width: textW, height: g.letters },
+  };
+}
+
+export const isWatermarkLayout = (v: unknown): v is WatermarkLayout => (WATERMARK_LAYOUTS as readonly unknown[]).includes(v);
+
 export type WatermarkTextProblem = 'empty' | 'tooLong' | 'lineBreak';
 
 /** Mesma regra da API: trim, uma linha, 1–32 caracteres (code points). null = válido. */
@@ -135,7 +202,15 @@ export function checkWatermarkLogo(file: Pick<File, 'type' | 'size'>): Watermark
 
 /** Ajustes do servidor no formato do rascunho. */
 export function toDraft(w: OfferWatermark): WatermarkDraft {
-  return { enabled: w.enabled, kind: w.kind, text: w.text ?? '', position: w.position, size: w.size, opacity: w.opacity };
+  return {
+    enabled: w.enabled, kind: w.kind, text: w.text ?? '', position: w.position, size: w.size, opacity: w.opacity,
+    layout: isWatermarkLayout(w.layout) ? w.layout : WATERMARK_DEFAULT_LAYOUT,
+  };
+}
+
+/** Rascunho guardado antes do estilo existir (sem `layout`, ou inválido) cai no padrão `TAG`. */
+export function normalizeDraft(d: WatermarkDraft): WatermarkDraft {
+  return isWatermarkLayout(d.layout) ? d : { ...d, layout: WATERMARK_DEFAULT_LAYOUT };
 }
 
 export function isDraftDirty(draft: WatermarkDraft | null, saved: OfferWatermark | null): boolean {
@@ -147,11 +222,18 @@ export function isDraftDirty(draft: WatermarkDraft | null, saved: OfferWatermark
 /** Rascunho → `PUT` (texto vazio apaga; o outro tipo nunca é apagado ao trocar). */
 export function draftToUpdate(d: WatermarkDraft) {
   const text = d.text.trim();
-  return { enabled: d.enabled, kind: d.kind, text: text === '' ? null : text, position: d.position, size: d.size, opacity: d.opacity };
+  return {
+    enabled: d.enabled, kind: d.kind, text: text === '' ? null : text, position: d.position, size: d.size, opacity: d.opacity, layout: d.layout,
+  };
 }
 
-/** Rascunho válido para salvar: no tipo texto, o texto tem de passar na regra. */
+/** Tipo que usa o texto (nome da marca). */
+export const usesWatermarkText = (kind: WatermarkDraft['kind']): boolean => kind === 'TEXT' || kind === 'COMBINED';
+/** Tipo que usa o logo. */
+export const usesWatermarkLogo = (kind: WatermarkDraft['kind']): boolean => kind === 'IMAGE' || kind === 'COMBINED';
+
+/** Rascunho válido para salvar: nos tipos com texto (texto e logo + nome), o texto tem de passar na regra. */
 export function draftProblem(d: WatermarkDraft): WatermarkTextProblem | null {
-  if (d.kind === 'TEXT') return checkWatermarkText(d.text);
+  if (usesWatermarkText(d.kind)) return checkWatermarkText(d.text);
   return d.text.trim() === '' ? null : checkWatermarkText(d.text);
 }

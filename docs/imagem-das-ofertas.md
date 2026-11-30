@@ -25,16 +25,39 @@ liberação. Specs: `.specs/features/affiliate-marketplaces-expansion/` (IMG-01.
 
 - Chave `offer_watermark_enabled`: só MAX `true`; rótulo "Marca d'água própria"; flag "Só super admin" ligada de
   início.
-- Tabela `offer_watermarks` (uma linha por tenant): `kind` `IMAGE` | `TEXT`, `imageKey`, `text` (1–32 caracteres, uma
-  linha, sem controle), `enabled`, `position` (4 cantos ou `CENTER`), `size` `SMALL`/`MEDIUM`/`LARGE`, `opacity`
-  20–100. Padrão: desligada, `IMAGE`, `BOTTOM_RIGHT`, `MEDIUM`, 80.
+- Tabela `offer_watermarks` (uma linha por tenant): `kind` `IMAGE` | `TEXT` | `COMBINED`, `imageKey`, `text` (1–32
+  caracteres, uma linha, sem controle), `layout` `CREST` | `TAG` | `PILL` (enum `OfferWatermarkLayout`, NOT NULL,
+  padrão `TAG`; só vale no `COMBINED`), `enabled`, `position` (4 cantos ou `CENTER`), `size` `SMALL`/`MEDIUM`/`LARGE`,
+  `opacity` 20–100. Padrão: desligada, `IMAGE`, `TAG`, `BOTTOM_RIGHT`, `MEDIUM`, 80.
 - **Tamanho** (`computeWatermarkPlacement`, margem 4 % do lado menor nos dois tipos):
   - Logo (`IMAGE`, modo `width`): largura = lado menor da foto × 15/22/30 %, altura proporcional.
   - Texto (`TEXT`, modo `height`): **altura das letras desenhadas, sem sombra** = lado menor × 5/7/9 %, largura
     proporcional; passou da largura útil (foto − 2 margens) → reduz mantendo a proporção. A sombra acompanha na mesma
     escala em volta das letras. Não medir o texto pela largura: frase longa ficava minúscula. A caixa das letras é a
     tinta real do texto (acento e cedilha contam), medida no render sem sombra (`renderWatermarkText` → `ink`).
-- **Logo OU texto, nunca os dois**: `kind` escolhe a fonte; trocar o tipo guarda o outro dado sem aplicá-lo.
+  - Logo + nome (`COMBINED`, modo `{ combined: layout }`): **altura do bloco, sem sombra** = lado menor ×
+    `OFFER_WATERMARK_COMBINED_HEIGHT_RATIO` — CREST 12/16/20 %, TAG e PILL 7/9/11 % (SMALL/MEDIUM/LARGE); largura
+    proporcional, limitada à largura útil como o texto.
+- **Logo, texto ou logo + nome**: `kind` escolhe o que entra; trocar o tipo guarda logo, texto e `layout` sem
+  aplicá-los. `COMBINED` só aplica com logo **e** texto não vazio; faltando um → sem marca (nunca cai para "só
+  texto"/"só logo", nunca bloqueia).
+
+### Logo + nome (`COMBINED`): estilos e proporções
+
+Bloco composto como uma imagem (`renderCombinedBlock`) e posto por `computeWatermarkPlacement`. Geometria em
+`computeCombinedWatermarkGeometry` (função pura); números em `OFFER_WATERMARK_COMBINED_PROPORTIONS`
+(`offerWatermarkRules.ts`), todos frações da altura H do bloco. "Texto" = altura das letras desenhadas (tinta, sem
+sombra), como no `TEXT`. Texto sempre Inter 800 branco; opacidade vale para o bloco inteiro. **O painel espelha estes
+números na prévia: mudou aqui, muda lá.**
+
+| Estilo | Desenho |
+|---|---|
+| `CREST` (brasão) | Logo inteiro (`contain`) num quadrado de 0,62·H no topo, centralizado; espaço 0,06·H; nome com 0,32·H centralizado abaixo. Largura = maior entre logo e nome. Sombra do `TEXT` no nome |
+| `TAG` (etiqueta) | Logo em círculo de diâmetro H (recorte `cover`) com anel branco de 0,04·H por dentro da borda; espaço 0,25·H; nome com 0,55·H à direita, centralizado na vertical. Sombra do `TEXT` no nome |
+| `PILL` (cápsula) | Pílula de altura H, raio H/2, fundo preto 55 % (`rgba(0,0,0,0.55)`); logo em círculo de 0,76·H a 0,12·H da borda esquerda (e do topo); espaço 0,2·H; nome com 0,45·H centralizado na vertical; folga de 0,5·H à direita. Sem sombra |
+
+- Logo transparente no `TAG`/`PILL` fica transparente dentro do círculo (sem disco de fundo).
+- Sombra (CREST/TAG) sai da caixa do bloco como no `TEXT` e é cortada na borda da foto se passar.
 - Logo: upload só por `chunkedUpload`; PNG ou WebP validado pelo conteúdo, ≤ 1 MiB, mínimo 100×100, normalizado para
   PNG com lado maior ≤ 512 px (`SharpOfferWatermarkLogoProcessor`). Trocar apaga o anterior do storage.
 - Texto: renderizado com **satori + resvg**, Inter 800 de `api/assets/offer-story/fonts/` (`loadOfferStoryFonts`),
@@ -51,7 +74,7 @@ liberação. Specs: `.specs/features/affiliate-marketplaces-expansion/` (IMG-01.
 
 No `LINK_PREVIEW` o Telegram monta a prévia nativa e descarta a nossa imagem. Por isso, **só no Telegram e só quando
 `decorator.applies(tenantId)`** (plano + ligada + marca do tipo presente), o sender vai para o ramo `MEDIA`: foto
-marcada com o texto na legenda. Uso restrito autorizado pelo dono em 2026-11-24; `MEDIA_IMAGE_MODE_ENABLED` segue
+marcada com o texto na legenda (vale igual para `IMAGE`, `TEXT` e `COMBINED`). Uso restrito autorizado pelo dono em 2026-11-24; `MEDIA_IMAGE_MODE_ENABLED` segue
 `false` (WhatsApp e Telegram sem marca não mudam). A decisão é do sender (aplicação), nunca do adapter.
 
 - Legenda até **1024** caracteres (`TELEGRAM_CAPTION_MAX`, padrão sem Premium), medida em `[...text].length` do texto
@@ -79,11 +102,11 @@ legenda. A página da marca avisa isso.
 |---|---|---|
 | GET | `/access` | Só `authHook`: `{ visible }` = **só a audiência** (flag "Só super admin" desligada ou super admin), nunca o plano; nunca 403. PRO vê o item e a página com selo MAX (403 do `GET /`), como o Story |
 | GET | `/` | Ajustes do tenant (padrões sem registro) |
-| PUT | `/` | Ajustes parciais (`enabled`, `kind`, `text`, `position`, `size`, `opacity`); fora da regra → 422 `OFFER_WATERMARK_INVALID_INPUT` com `meta.field` |
+| PUT | `/` | Ajustes parciais (`enabled`, `kind`, `text`, `layout`, `position`, `size`, `opacity`); fora da regra → 422 `OFFER_WATERMARK_INVALID_INPUT` com `meta.field` (`layout` inválido → `meta.field = 'layout'`) |
 | PUT | `/image` | `{ uploadId }` de upload concluído; erros de mídia padrão (`MEDIA_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`…) |
 | DELETE | `/image` | Remove o logo (texto e ajustes ficam) |
 
-Resposta: `{ enabled, kind, text, position, size, opacity, imageUrl, canEdit, updatedAt }` — logo só como URL, nunca a
+Resposta: `{ enabled, kind, text, layout, position, size, opacity, imageUrl, canEdit, updatedAt }` — logo só como URL, nunca a
 chave do storage. Hooks: `authHook` + `tenantHook` + `withProduct` + `offerWatermarkAudienceHook`.
 
 - Fora da audiência → **404** `NOT_FOUND` (recurso invisível).
@@ -111,7 +134,10 @@ chave do storage. Hooks: `authHook` + `tenantHook` + `withProduct` + `offerWater
 ## Migrations
 
 `20261124090400_add_offer_image_entitlements` (presets + backfill `ON CONFLICT DO NOTHING`) ·
-`…090500_add_monitor_use_product_image` · `…090600_create_offer_watermarks`. Rodam no boot da Render; nunca local.
+`…090500_add_monitor_use_product_image` · `…090600_create_offer_watermarks` ·
+`20261130090000_add_offer_watermark_combined_layout` (só aditiva: `ALTER TYPE "OfferWatermarkKind" ADD VALUE
+'COMBINED'`, enum `OfferWatermarkLayout`, coluna `layout` NOT NULL DEFAULT `TAG`). Rodam no boot da Render; nunca local
+(validar em Postgres descartável: `scripts/postgres-descartavel.sh`).
 
 ## Pendências
 
@@ -124,7 +150,10 @@ chave do storage. Hooks: `authHook` + `tenantHook` + `withProduct` + `offerWater
 - Editar a foto capturada (recorte, borrão, IA/inpainting) para tirar marca de terceiro.
 - Regravar `Offer.imageUrl` com a marca ou gravar por cima da foto limpa.
 - Bloquear envio por falha na marca d'água.
-- Aplicar a marca na vitrine ou no Story; logo e texto na mesma foto; fonte do sistema no texto.
+- Aplicar a marca na vitrine ou no Story; logo e texto na mesma foto **fora** do `COMBINED` (IMAGE/TEXT desenham uma
+  fonte só); fonte do sistema no texto.
+- `COMBINED` sem logo ou sem texto desenhar só a parte que existe; apagar logo/texto ao trocar `kind`; mudar as
+  proporções do bloco só na API (o painel espelha `OFFER_WATERMARK_COMBINED_*`); ler `layout` fora do `COMBINED`.
 - `sharp`/satori fora da infraestrutura; logo do tenant em `localStorage`/`sessionStorage`.
 - Ligar `MEDIA_IMAGE_MODE_ENABLED` ou mandar foto anexada no WhatsApp ou no Telegram sem marca ativa.
 - Decidir o ramo do Telegram dentro do adapter da engine; medir a legenda sobre o HTML convertido.

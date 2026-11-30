@@ -17,6 +17,27 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.106.0] — 2026-11-30 — Marca d'água "Logo + nome" com 3 estilos (app 0.129.0)
+
+### Added
+
+#### Backend (api/) — `campaigns` ([`docs/imagem-das-ofertas.md`](../docs/imagem-das-ofertas.md))
+
+- **`prisma/migrations/20261130090000_add_offer_watermark_combined_layout`** — valor `COMBINED` em `OfferWatermarkKind`, enum `OfferWatermarkLayout` (`CREST | TAG | PILL`) e coluna `offer_watermarks.layout` NOT NULL default `TAG`. Só aditiva.
+- **`domain/services/computeCombinedWatermarkGeometry.ts`** (novo), **`offerWatermarkRules.ts`**, **`computeWatermarkPlacement.ts`** — bloco logo + nome dimensionado pela altura (Brasão .12/.16/.20; Etiqueta e Cápsula .07/.09/.11 do lado menor) e proporções internas fixas por estilo.
+- **`infrastructure/adapters/SharpOfferWatermarkCompositor.ts`** — `renderCombinedBlock`: Brasão (logo em cima, nome abaixo), Etiqueta (logo em círculo com anel branco, nome à direita), Cápsula (pílula escura translúcida, sem sombra). Inter 800 via satori/resvg.
+- **`TenantOfferImageDecorator.ts`**, **`UpdateOfferWatermarkSettingsUseCase.ts`**, schema/presenter — `GET`/`PUT /offer-watermark` com `layout`; 422 `OFFER_WATERMARK_INVALID_INPUT` (`meta.field: 'layout'`); `COMBINED` só aplica com logo **e** nome, senão foto sem marca (nunca bloqueia o envio).
+
+#### Painel (app/) — `offerWatermark`
+
+- **`OfferWatermarkPage.tsx`**, **`components/LayoutPicker.tsx`** (novo), **`components/WatermarkOverlay.tsx`**, **`rules.ts`**, **`types.ts`**, **`strings.ts`** — tipo "Logo + nome" com upload, nome e seletor de 3 estilos com miniatura; prévias (tela e gerador) desenham o estilo com os mesmos números da API; rascunho antigo sem `layout` cai em Etiqueta.
+
+### Changed
+
+- Regra "logo OU texto, nunca os dois" passa a "logo, texto ou logo + nome" (`docs/imagem-das-ofertas.md`, `AGENTS.md`).
+
+---
+
 ## [0.105.2] — 2026-11-27 — Prévia da oferta com marca d'água e aviso de loja fora do plano (app 0.128.2)
 
 ### Added

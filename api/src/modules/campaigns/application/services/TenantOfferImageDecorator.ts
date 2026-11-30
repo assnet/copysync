@@ -52,7 +52,7 @@ export class TenantOfferImageDecorator implements IOfferImageDecorator {
     }
   }
 
-  /** Plano com a chave `true`, marca ligada e dado do tipo escolhido presente; senão `null`. */
+  /** Plano com a chave `true`, marca ligada e dado do tipo escolhido presente (COMBINED: logo e texto); senão `null`. */
   private async active(tenantId: string): Promise<ActiveWatermark | null> {
     const plan = await this.deps.entitlements.getBoolean(tenantId, ENTITLEMENT_KEYS.OFFER_WATERMARK_ENABLED);
     if (plan !== true) return null;
@@ -65,6 +65,8 @@ export class TenantOfferImageDecorator implements IOfferImageDecorator {
   private async loadMark(source: OfferWatermarkSource): Promise<OfferWatermarkMark | null> {
     if (source.kind === 'TEXT') return { kind: 'TEXT', text: source.text };
     const logo = await this.deps.logos.read(source.imageKey);
-    return logo ? { kind: 'IMAGE', logo } : null;
+    if (!logo) return null;
+    // COMBINED sem o logo no storage não cai para "só texto": sem marca, como o IMAGE
+    return source.kind === 'COMBINED' ? { kind: 'COMBINED', logo, text: source.text, layout: source.layout } : { kind: 'IMAGE', logo };
   }
 }

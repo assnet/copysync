@@ -1,6 +1,7 @@
 import type { OfferWatermark as PrismaOfferWatermark } from '@prisma/client';
 import type { OfferWatermark } from '../../domain/entities/OfferWatermark';
 import type {
+  OfferWatermarkCombinedLayout,
   OfferWatermarkKind,
   OfferWatermarkPosition,
   OfferWatermarkSize,
@@ -15,6 +16,7 @@ export class PrismaOfferWatermarkMapper {
       kind: raw.kind as OfferWatermarkKind,
       imageKey: raw.imageKey,
       text: raw.text,
+      layout: raw.layout as OfferWatermarkCombinedLayout,
       enabled: raw.enabled,
       position: raw.position as OfferWatermarkPosition,
       size: raw.size as OfferWatermarkSize,
