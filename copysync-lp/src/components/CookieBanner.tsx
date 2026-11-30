@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 
 /**
  * Aviso de cookies. "Aceitar" e "Recusar cookies não necessários" têm o mesmo destaque.
- * Consent Mode do Google:
- *  1) o <head> (index.html) define tudo como "denied" antes de qualquer tag e reaplica a escolha salva;
- *  2) ao escolher aqui, `updateConsent` chama gtag('consent', 'update', …) e, no "Aceitar", carrega o Clarity; grava a escolha;
- *     nas próximas visitas o aviso não aparece.
+ * TEMPORÁRIO (teste de gravação dos cookies): o <head> (index.html) já começa com tudo "granted"
+ * (GA4/Ads, Meta Pixel e Clarity), exceto para quem já tinha salvo "denied".
+ *  - "Aceitar": grava "granted" e fecha o aviso (nas próximas visitas ele não aparece);
+ *  - "Recusar": sem ação por enquanto (a remoção dos cookies será feita na nova página de aceite).
  */
 type Choice = 'granted' | 'denied'
 const KEY = 'cs-consent'
@@ -42,7 +42,7 @@ const SHOW_AFTER_SCROLL_PX = 40
 /**
  * Mostra o aviso só para quem ainda não escolheu, e só depois que a pessoa rolar a página
  * ou depois de ~6 s (o que vier primeiro), para a animação do hero ser vista antes.
- * Até a escolha, o Consent Mode continua negando tudo (nada é medido).
+ * Enquanto o aviso está na tela, os cookies já estão sendo gravados (consentimento concedido por padrão).
  * `onVisibleChange` avisa a página para esconder a barra fixa de CTA enquanto o aviso estiver na tela.
  */
 export function CookieConsent({ onVisibleChange }: { onVisibleChange?: (visible: boolean) => void }) {
@@ -86,10 +86,12 @@ export function CookieConsent({ onVisibleChange }: { onVisibleChange?: (visible:
  * Não bloqueia a rolagem nem escurece a página.
  */
 export function CookieBanner({ onClose }: { onClose?: () => void }) {
-  const choose = (c: Choice) => {
-    updateConsent(c)
+  const accept = () => {
+    updateConsent('granted')
     onClose?.()
   }
+  // TODO: "Recusar" sem ação por enquanto; a revogação e a remoção dos cookies virão com a nova página de aceite.
+  const refuse = () => {}
   const btn =
     'inline-flex h-10 min-w-0 flex-1 items-center justify-center rounded-xl border border-ink/15 bg-white px-4 text-[0.9rem] font-semibold text-ink shadow-[0_1px_2px_rgba(15,17,23,.06)] transition hover:border-brand/40 hover:bg-brand-soft active:scale-[.99] sm:h-9 sm:w-28 sm:flex-none'
   return (
@@ -107,10 +109,10 @@ export function CookieBanner({ onClose }: { onClose?: () => void }) {
           </a>
         </p>
         <div className="flex shrink-0 gap-2">
-          <button type="button" className={btn} onClick={() => choose('granted')}>
+          <button type="button" className={btn} onClick={accept}>
             Aceitar
           </button>
-          <button type="button" className={btn} onClick={() => choose('denied')}>
+          <button type="button" className={btn} onClick={refuse}>
             Recusar
           </button>
         </div>

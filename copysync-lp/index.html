@@ -10,16 +10,16 @@
       name="description"
       content="A Rota Automática de Ofertas da CopySync monitora os grupos que você escolhe, troca o link pelo seu link de afiliado e publica nos seus grupos."
     />
-    <!-- Consent Mode do Google: tudo negado por padrão. GA4 e Google Ads só usam cookies depois do "Aceitar".
+    <!-- Consent Mode do Google: TEMPORÁRIO (teste de gravação dos cookies) — tudo concedido por padrão desde a 1ª visita.
+         Só fica negado para quem já tinha salvo "denied" em cs-consent. O aviso continua na tela; "Aceitar" só o fecha.
          A tag do Google (gtag.js) entra logo DEPOIS deste bloco. -->
     <script>
       window.dataLayer = window.dataLayer || []
       function gtag() { dataLayer.push(arguments) }
-      gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied', wait_for_update: 500 })
-      try {
-        var c = localStorage.getItem('cs-consent')
-        if (c === 'granted' || c === 'denied') gtag('consent', 'update', { ad_storage: c, ad_user_data: c, ad_personalization: c, analytics_storage: c })
-      } catch (e) {}
+      var csSaved = null
+      try { csSaved = localStorage.getItem('cs-consent') } catch (e) {}
+      var c = csSaved === 'denied' ? 'denied' : 'granted'
+      gtag('consent', 'default', { ad_storage: c, ad_user_data: c, ad_personalization: c, analytics_storage: c })
     </script>
     <!-- Tag do Google (gtag.js): GA4 + Google Ads (só a tag base; a compra é medida pelo checkout da Cakto).
          Segue o Consent Mode acima. O linker liga a sessão ao checkout em pay.cakto.com.br. -->
@@ -30,13 +30,11 @@
       gtag('config', 'G-C0DJZKPX9S')
       gtag('config', 'AW-18410182876')
     </script>
-    <!-- Meta Pixel · CopySync (respeita o banner de cookies cs-consent) -->
+    <!-- Meta Pixel · CopySync (concedido por padrão; revogado só com cs-consent = "denied") -->
     <script>
       !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
       (function () {
-        var ok = false
-        try { ok = localStorage.getItem('cs-consent') === 'granted' } catch (e) {}
-        if (!ok) fbq('consent', 'revoke')
+        if (csSaved === 'denied') fbq('consent', 'revoke')
         fbq('init', '1099628143057964')
         fbq('track', 'PageView')
         // quando o visitante aceitar/recusar no banner (que chama gtag('consent','update')), repassa ao pixel
@@ -64,9 +62,8 @@
         }, true)
       })()
     </script>
-    <!-- Microsoft Clarity (zgmja8fnyk): só é baixado com consentimento, e sempre depois que a página terminou de carregar.
-         Mesmo no "modo sem cookies" o download do Clarity já grava cookies da Microsoft (CLID, MUID…), por isso
-         nada do Clarity é pedido antes do "Aceitar". Quem já aceitou: carrega após o "load". No "Aceitar": CookieBanner.tsx. -->
+    <!-- Microsoft Clarity (zgmja8fnyk): carrega para todos após o "load" (consentimento concedido por padrão, temporário),
+         exceto quem já tinha salvo cs-consent = "denied". -->
     <script>
       window.clarity = window.clarity || function () { (window.clarity.q = window.clarity.q || []).push(arguments) }
       window.csLoadClarity = function () {
@@ -78,9 +75,7 @@
         t.src = 'https://www.clarity.ms/tag/zgmja8fnyk'
         document.head.appendChild(t)
       }
-      var ccOk = false
-      try { ccOk = localStorage.getItem('cs-consent') === 'granted' } catch (e) {}
-      if (ccOk)
+      if (csSaved !== 'denied')
         addEventListener('load', function () {
           if ('requestIdleCallback' in window) requestIdleCallback(window.csLoadClarity, { timeout: 3000 })
           else setTimeout(window.csLoadClarity, 1)

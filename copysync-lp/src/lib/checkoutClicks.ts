@@ -14,7 +14,7 @@ for (const plan of PLANS) {
 
 /**
  * Envia "clique_assinar" (plano, periodo) ao GA4 em QUALQUER clique num link que leva para a Cakto,
- * inclusive clique do meio / ctrl+clique (nova aba). Segue o Consent Mode: sem "Aceitar", o Google
+ * inclusive clique do meio / ctrl+clique (nova aba). Segue o Consent Mode: sem consentimento (hoje concedido por padrão), o Google
  * recebe só o sinal sem cookies.
  */
 export function initCheckoutClicks() {
