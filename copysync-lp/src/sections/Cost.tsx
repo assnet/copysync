@@ -1,7 +1,7 @@
 import { animate } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CtaButton } from '../components/ui'
-import { ANCHOR } from '../config'
+import { ANCHOR, IS_META_CHANNEL, PRICE_ANNUAL } from '../config'
 import { useReducedMotionSafe } from '../lib/useReducedMotion'
 
 /**
@@ -234,13 +234,15 @@ export function Cost() {
         <div className="mx-auto max-w-md rounded-3xl bg-brand p-6 text-center text-white shadow-[0_26px_50px_-24px_rgba(91,101,219,.85)] ring-4 ring-brand-soft sm:p-8">
           <p className="text-[0.78rem] font-bold uppercase tracking-[0.12em] text-white">Na CopySync</p>
           <p className="mt-2 font-display font-black leading-none tracking-[-0.03em]">
-            <span className="block text-[1.05rem] font-bold tracking-normal">a partir de</span>
+            {!IS_META_CHANNEL && <span className="block text-[1.05rem] font-bold tracking-normal">a partir de</span>}
             <span className="text-[2.6rem] sm:text-[3rem]">
-              R$ 77<span className="text-[1.25rem] font-extrabold">/mês</span>
+              R$ {IS_META_CHANNEL ? 97 : 77}<span className="text-[1.25rem] font-extrabold">/mês</span>
             </span>
           </p>
           <p className="mx-auto mt-3 max-w-xs text-[0.95rem] font-medium leading-snug text-white text-balance">
-            no LITE anual. Com tudo isso incluso: R$ 197/mês no MAX.
+            {IS_META_CHANNEL
+              ? `no LITE mensal, sem fidelidade. ${PRICE_ANNUAL} no plano anual. Com tudo isso incluso: R$ 247/mês no MAX.`
+              : 'no LITE anual. Com tudo isso incluso: R$ 197/mês no MAX.'}
           </p>
         </div>
 

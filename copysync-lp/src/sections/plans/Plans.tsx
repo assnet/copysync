@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { MarketLogo, MARKETPLACES } from '../../components/Marketplaces'
+import { IS_META_CHANNEL } from '../../config'
 import { track, withCampaignParams } from '../../lib/track'
 import { HINTS, PLANS, brl, priceFor, type Benefit, type Period, type Plan } from './data'
 import { HintRow } from './Hint'
@@ -20,8 +21,8 @@ const GRAY = 'text-[#6b6f7b]'
 
 /** Bloco 5 · PLANOS — réplica da página de Planos do app (app.copysync.app/affiliates/plans). */
 export function Plans() {
-  // a página abre no anual; a chave troca para o mensal
-  const [period, setPeriod] = useState<Period>('annual')
+  // a página abre no anual (LP do Meta: no mensal); a chave troca o período
+  const [period, setPeriod] = useState<Period>(IS_META_CHANNEL ? 'monthly' : 'annual')
 
   return (
     <section id="planos" aria-labelledby="planos-title" className="bg-[#f6f6fb] px-4 pb-10 pt-20 font-sans sm:px-6 sm:pt-24 lg:px-8">

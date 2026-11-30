@@ -5,6 +5,15 @@
 export const PRICE_FROM = 'R$\u00a077/mês'
 export const GUARANTEE = '7 dias de garantia'
 
+/**
+ * LP do Meta Ads (build com VITE_CHECKOUT_CHANNEL=meta, afiliados.copysync.com.br): abre no plano MENSAL e
+ * anuncia o preço mensal sem fidelidade, com o anual como alternativa. Sem a variável (Hostinger) nada muda.
+ */
+export const IS_META_CHANNEL = import.meta.env.VITE_CHECKOUT_CHANNEL === 'meta'
+/** LITE mensal e LITE anual (12x), iguais a `PLANS` em sections/plans/data.ts. */
+export const PRICE_MONTHLY = 'R$\u00a097/mês'
+export const PRICE_ANNUAL = 'R$\u00a077/mês'
+
 /** Tempo real medido (Israel, 16/11/2026): 3 s entre a oferta cair no grupo-fonte e aparecer no grupo dele. */
 export const HEADLINE_TIME_WORD: 'Segundos' | 'Minutos' = 'Segundos'
 

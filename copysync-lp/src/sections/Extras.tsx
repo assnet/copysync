@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, typ
 import { LoopClip } from '../components/LoopClip'
 import { ScreenFrame } from '../components/ScreenFrame'
 import { CtaButton } from '../components/ui'
-import { ANCHOR } from '../config'
+import { ANCHOR, IS_META_CHANNEL, PRICE_ANNUAL, PRICE_MONTHLY } from '../config'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import { useReducedMotionSafe } from '../lib/useReducedMotion'
 import { CLIPS, type Clip } from '../media/clips'
@@ -117,7 +117,11 @@ export function Extras() {
             <CtaButton href={ANCHOR.planos} block="recursos" cta="ver_planos" className="w-full max-w-sm sm:w-auto">
               Ver planos
             </CtaButton>
-            <p className="text-[0.95rem] text-slate-300">Tudo isso a partir de R$ 77/mês no plano anual</p>
+            <p className="text-[0.95rem] text-slate-300 text-balance">
+              {IS_META_CHANNEL
+                ? `Tudo isso por ${PRICE_MONTHLY}, sem fidelidade. ${PRICE_ANNUAL} no plano anual.`
+                : 'Tudo isso a partir de R$ 77/mês no plano anual'}
+            </p>
           </div>
         </div>
       </div>
