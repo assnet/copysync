@@ -88,6 +88,9 @@ https://github.com/nsiregar/shpee
 ### USE MCP's
 - Sempre que necessário use o MCP apropriado se facilitar e melhorar a execução das tarefas.
 
+- APY KEY RENDER AGENT JUST READ ALWAYS
+RENDER_API_KEY_AGENT=rnd_u3JKeoGLi9lcb0SReEtxUZcMa79v
+
 ### SUBAGENTS
 
 - Use subagents o máximo possível.
