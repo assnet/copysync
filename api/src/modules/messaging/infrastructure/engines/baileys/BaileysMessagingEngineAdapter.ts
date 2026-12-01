@@ -10,7 +10,6 @@
 import makeWASocket, {
   Browsers,
   downloadMediaMessage,
-  fetchLatestBaileysVersion,
   generateMessageIDV2,
   jidNormalizedUser,
   makeCacheableSignalKeyStore,
@@ -20,6 +19,7 @@ import { mediaContainer } from '../../../../media/infrastructure/mediaContainer'
 import { mimeTypeToExt } from '../../../../../shared/storage/mediaFileExtension';
 import { logger as appLogger } from '../../../../../shared/logger/logger';
 import { env } from '../../../../../shared/config/env';
+import { waVersionResolver, WA_VERSION_REJECTED_STATUS } from './baileysWaVersion';
 import { internalEventBus } from '../../../../../shared/events/InternalEventBus';
 import { EngineOperationUnsupportedError, EngineTemporarilyUnavailableError } from '../../../../../shared/errors/internal/MessagingErrors';
 import type {
@@ -61,6 +61,7 @@ import {
 } from './BaileysAuthStatePersistence';
 import { BaileysSessionRegistry } from './BaileysSessionRegistry';
 import {
+  disconnectStatusCode,
   translateDisconnect,
   translateEngineError,
   translateGroupReadError,
@@ -1101,7 +1102,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
     }
     // Entre o acquire e o registry.set a sessão conta como local, senão a renovação larga o lease
     const opened = await this.whileOpening(sessionId, token, async () => {
-      const { version } = await fetchLatestBaileysVersion();
+      const version = await waVersionResolver.resolve();
       if (token.cancelled) {
         await this.finishCancelledOpen(sessionId, tenantId, token.cancelled, token);
         return null;
@@ -1120,7 +1121,8 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
       const { state, saveCreds } = auth;
 
       const socket = makeWASocket({
-        version,
+        // Sem versão resolvida a lib usa a embutida
+        ...(version ? { version } : {}),
         auth: {
           creds: state.creds,
           keys: makeCacheableSignalKeyStore(state.keys, baileysLogger as never),
@@ -1228,6 +1230,8 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
         if (connection === 'close') {
           const { shouldReconnect, shouldClearCredentials, takenOverByAnotherInstance, error } =
             translateDisconnect(sessionId, lastDisconnect?.error);
+          // 405 = versão do cliente recusada: a próxima abertura busca a versão atual
+          if (disconnectStatusCode(lastDisconnect?.error) === WA_VERSION_REJECTED_STATUS) waVersionResolver.reportRejected();
           baileysLogger.warn(
             { sessionId, shouldReconnect, shouldClearCredentials, takenOverByAnotherInstance, errorCode: error.code },
             'Session disconnected',
@@ -1291,6 +1295,13 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
             baileysLogger.warn({ sessionId }, 'Max reconnect attempts without pairing - parking LOGGED_OUT');
             this.pairingRestarts.delete(sessionId);
             await this.parkAsLoggedOut(sessionId, tenantId);
+          } else if (env.WORKER_ADOPTION_ENABLED) {
+            // Credencial válida e falha de transporte (WhatsApp fora, versão recusada): FAILED aqui
+            // tirava a sessão da adoção para sempre. Fica DISCONNECTED (gravado acima) com
+            // `connectRequestedAt`; sem socket o lease vence e o ticker readota com backoff,
+            // que é quem decide FAILED (ADOPTION_EXHAUSTED).
+            baileysLogger.error({ sessionId }, 'Max reconnect attempts - left DISCONNECTED for adoption');
+            this.pairingPhones.delete(sessionId);
           } else {
             baileysLogger.error({ sessionId }, 'Max reconnect attempts - marking FAILED');
             this.pairingPhones.delete(sessionId);

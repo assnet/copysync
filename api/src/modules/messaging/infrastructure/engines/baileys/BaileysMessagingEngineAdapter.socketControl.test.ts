@@ -30,10 +30,14 @@ vi.mock('@whiskeysockets/baileys', async (importOriginal) => {
       sockets.push(s);
       return s;
     },
-    fetchLatestBaileysVersion: () => version.fetch(),
     makeCacheableSignalKeyStore: (k: unknown) => k,
   };
 });
+// A resolução da versão é o primeiro passo da abertura: é por ela que os testes injetam falha
+vi.mock('./baileysWaVersion', () => ({
+  WA_VERSION_REJECTED_STATUS: 405,
+  waVersionResolver: { resolve: async () => (await version.fetch()).version, reportRejected: () => undefined },
+}));
 const auth = vi.hoisted(() => ({
   build: vi.fn(async () => ({ state: { creds: {}, keys: {} }, saveCreds: async () => undefined })),
   release: vi.fn(async () => undefined),

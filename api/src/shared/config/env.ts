@@ -44,6 +44,8 @@ const envSchema = z.object({
     .string()
     .transform((v) => v === 'true')
     .default('false'),
+  /** Trava manual da versão do WhatsApp Web (`2.3000.N`). Vazia = descoberta automática. Só emergência. */
+  BAILEYS_WA_VERSION: z.string().optional(),
   SESSION_BOOTSTRAP_ON_STARTUP: z
     .string()
     .transform((v) => v === 'true')

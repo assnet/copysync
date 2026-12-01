@@ -54,6 +54,11 @@ export type BaileysDisconnectInfo = {
   error: AppError;
 };
 
+/** Código do `lastDisconnect.error` (statusCode do Boom); `undefined` quando não é Boom. */
+export function disconnectStatusCode(lastError: unknown): number | undefined {
+  return isBoomLike(lastError) ? lastError.output.statusCode : undefined;
+}
+
 /**
  * Translate a Baileys connection-close event into an internal error and
  * a reconnect decision.

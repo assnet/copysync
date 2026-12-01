@@ -17,6 +17,22 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.106.1] — 2026-11-30 — Sessões WhatsApp: versão do cliente recusada (405)
+
+### Fixed
+
+#### Backend (api/) — `messaging` ([`docs/sessoes-e-chat-diagnostico.md`](../docs/sessoes-e-chat-diagnostico.md), seção 15)
+
+- **`engines/baileys/baileysWaVersion.ts`** (novo), **`BaileysMessagingEngineAdapter.ts`** — o WhatsApp passou a recusar a versão de cliente vinda de `fetchLatestBaileysVersion` (`405 Connection Failure`): as 24 sessões caíram e nenhuma reconectava nem gerava QR. A versão agora vem do próprio WhatsApp Web (`sw.js`), com cache de 1 h, prazo de 5 s e fallbacks; um `405` derruba o cache.
+- **`BaileysMessagingEngineAdapter.ts`** — com a adoção ligada, esgotar as 5 tentativas de reconexão (93 s) deixa a sessão `DISCONNECTED` para o ticker readotar com backoff, em vez de `FAILED` sem volta.
+- **`BaileysErrorTranslator.ts`** — `disconnectStatusCode` expõe o código do fechamento.
+
+### Added
+
+- **`shared/config/env.ts`** — `BAILEYS_WA_VERSION` (opcional): trava manual da versão em emergência.
+
+---
+
 ## [0.106.0] — 2026-11-30 — Marca d'água "Logo + nome" com 3 estilos (app 0.129.0)
 
 ### Added

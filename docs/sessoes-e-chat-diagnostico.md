@@ -267,6 +267,40 @@ sem `limit`/`offset` vindos do front.
 
 ---
 
+## 15. Todas as sessões WhatsApp em `FAILED`: versão do cliente recusada (405)
+
+**Incidente 2026-11-30, ~21:03–21:23 BRT.** As 24 sessões Baileys caíram em 20 min e nenhuma
+reconectava nem gerava QR ("Preparando o código…" sem fim). Telegram seguiu normal.
+
+**Causa.** O WhatsApp passou a recusar a versão de cliente anunciada no handshake
+(`2.3000.1043857760`): toda conexão fecha com `405 Connection Failure`. A versão vinha de
+`fetchLatestBaileysVersion`, que lê o repositório da lib; ela só muda quando a lib é atualizada,
+então vence junto com a embutida. Teste sem conta: versão antiga = 405; versão publicada pelo
+WhatsApp Web (`sw.js`, `client_revision`) = QR normal.
+
+**Agravante.** Cada sessão derrubada fazia 5 tentativas em 93 s e ia para `FAILED`, estado que a
+adoção não religa. Uma falha de transporte de 2 min matava a sessão até alguém clicar em reconectar.
+
+**Correção (api 0.106.1).**
+
+- `baileysWaVersion.ts` — a versão vem do WhatsApp Web (`fetchLatestWaWebVersion`), com cache de
+  1 h por processo, prazo de 5 s e queda para repositório da lib → última boa → embutida. Um `405`
+  no `close` derruba o cache (no máximo uma nova consulta por minuto).
+- `BAILEYS_WA_VERSION` (`2.3000.N`) trava a versão à mão. Só emergência; remover depois.
+- Com a adoção ligada, esgotar as 5 tentativas deixa a sessão `DISCONNECTED` com
+  `connectRequestedAt`: o lease vence e o ticker readota com backoff (2, 4, 8, 16, 30 min).
+  `FAILED` passa a ser decisão só da adoção (`ADOPTION_EXHAUSTED`).
+
+**Como reconhecer.** Log `Session disconnected` com `unknown reason 405` em várias sessões ao
+mesmo tempo, `sessions_connected` despencando com memória/CPU normais, QR que nunca chega.
+Depois da correção: log `WhatsApp rejected client version — cache dropped`.
+
+**O que não fazer.**
+
+- Não voltar para `fetchLatestBaileysVersion` como fonte primária nem fixar versão no código.
+- Não tratar `405` como credencial revogada: a credencial segue válida, nunca limpar.
+- Não chamar `sw.js` a cada abertura (30 sessões = 30 requisições): sempre pelo `waVersionResolver`.
+
 ## Armadilhas de diagnóstico
 
 Erros que custaram tempo e que vale reconhecer de longe:
@@ -290,4 +324,5 @@ Erros que custaram tempo e que vale reconhecer de longe:
 |---|---|---|
 | `SESSION_BOOTSTRAP_ON_STARTUP` | `false` | Religa as sessões ativas no startup, com a credencial persistida, sem QR |
 | `BAILEYS_SYNC_FULL_HISTORY` | `false` | Ingere o despejo de histórico do pareamento (`messaging-history.set`). Não afeta mais a entrega offline |
+| `BAILEYS_WA_VERSION` | vazia | Trava a versão do WhatsApp Web (`2.3000.N`). Vazia = descoberta automática (seção 15) |
 | `SESSION_BOOTSTRAP_MAX_CONCURRENT` | `1` | Sessões religadas em paralelo no startup |
