@@ -20,6 +20,7 @@ import { mimeTypeToExt } from '../../../../../shared/storage/mediaFileExtension'
 import { logger as appLogger } from '../../../../../shared/logger/logger';
 import { env } from '../../../../../shared/config/env';
 import { waVersionResolver, WA_VERSION_REJECTED_STATUS } from './baileysWaVersion';
+import { attachStatusAck } from './ackStatusStanza';
 import { internalEventBus } from '../../../../../shared/events/InternalEventBus';
 import { EngineOperationUnsupportedError, EngineTemporarilyUnavailableError } from '../../../../../shared/errors/internal/MessagingErrors';
 import type {
@@ -1141,6 +1142,9 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
         getMessage: async (key: proto.IMessageKey): Promise<proto.IMessage | undefined> =>
           key.id ? sentMediaCache().get(sessionId, key.id) : undefined,
       });
+
+      // Sem este ack o servidor trava a fila da sessão e derruba o stream a cada 50 min
+      attachStatusAck(socket, sessionId, baileysLogger);
 
       // Abort/suspend chegou enquanto abria: fecha antes de expor (sem lease no razão, dois donos)
       if (token.cancelled) {

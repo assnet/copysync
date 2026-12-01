@@ -17,6 +17,16 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.106.2] — 2026-12-01 — Sessões WhatsApp surdas: ack da stanza `<status>`
+
+### Fixed
+
+#### Backend (api/) — `messaging` ([`docs/sessoes-e-chat-diagnostico.md`](../docs/sessoes-e-chat-diagnostico.md), seção 16)
+
+- **`engines/baileys/ackStatusStanza.ts`** (novo), **`BaileysMessagingEngineAdapter.ts`** — o WhatsApp entrega Status como stanza `<status>`, que a lib não responde. Sem o ack o servidor travava a fila da sessão (conectada, sem receber mensagem: monitoramento parado em 6 de 24 sessões) e derrubava o stream a cada 50 min (`Stream Errored (ack)`). O adapter agora responde `<ack class="status">` em todo socket.
+
+---
+
 ## [0.106.1] — 2026-11-30 — Sessões WhatsApp: versão do cliente recusada (405)
 
 ### Fixed

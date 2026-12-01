@@ -301,6 +301,44 @@ Depois da correção: log `WhatsApp rejected client version — cache dropped`.
 - Não tratar `405` como credencial revogada: a credencial segue válida, nunca limpar.
 - Não chamar `sw.js` a cada abertura (30 sessões = 30 requisições): sempre pelo `waVersionResolver`.
 
+## 16. Sessão `CONNECTED` que não recebe nada e cai a cada 50 min: `<status>` sem ack
+
+**Incidente 2026-12-01.** Depois da correção da seção 15, 6 das 24 sessões WhatsApp ficaram
+conectadas sem receber nenhuma mensagem (zero captura, zero envio do monitoramento) e 14 sessões
+caíam e reconectavam sozinhas a cada 50 min exatos. Reconectar pelo painel não resolvia.
+
+**Causa.** O WhatsApp entrega Status (story de contato ou de grupo) como stanza própria
+`<status>` em vez de `<message from="status@broadcast">`. A lib (7.0.0-rc14 e 7.0.0) não tem
+handler para ela e nunca responde o `ack`. Sem ack o servidor:
+
+1. segura a fila da sessão: o socket fica aberto, mas a fila offline não termina e nada novo chega;
+2. encerra o stream 50 min depois com `<stream:error><ack class="status" …/></stream:error>`;
+3. reentrega a mesma stanza na reconexão, e o ciclo recomeça.
+
+O rollout é por conta (lado do servidor), por isso só parte das sessões é afetada. Issue da lib:
+WhiskeySockets/Baileys#2858 (correção em #2883, ainda não publicada).
+
+**Correção (api 0.106.2).** `ackStatusStanza.ts` registra `CB:status` no `ws` do socket e responde
+`<ack class="status" id to [participant] [recipient] [type]>`, sem código de erro. O Status não é
+decifrado nem emitido: o produto não consome Status.
+
+**Como reconhecer** (logs do worker):
+
+- `stream errored out` com `reasonNode.tag = "ack"` e `attrs.class = "status"`;
+- `Session disconnected` (`RECOVERABLE_CONNECTION_ERROR`) da mesma sessão a cada 50 min;
+- depois de `Session connected`: `offline preview received` sem `handled N offline messages`, e
+  nenhum `Incoming message received` daquela sessão;
+- no banco: sessão `CONNECTED` sem linha nova em `captured_offers` e sem `session_auth_keys`
+  atualizada depois dos primeiros ~15 s da conexão.
+
+**O que não fazer.**
+
+- Não responder com código de erro (NACK): o servidor mantém a stanza pendente.
+- Não pedir novo pareamento ao cliente: não resolve (a conta segue no rollout).
+- Não remover o handler ao atualizar a lib sem conferir que ela passou a tratar `<status>`.
+- Status de grupo (`<status from="…@g.us">`) é só respondido, não vira mensagem. Se o produto
+  passar a precisar dele, rotear pelo handler de mensagem em vez de trocar o ack.
+
 ## Armadilhas de diagnóstico
 
 Erros que custaram tempo e que vale reconhecer de longe:
