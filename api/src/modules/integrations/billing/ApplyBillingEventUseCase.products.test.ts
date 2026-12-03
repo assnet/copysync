@@ -16,6 +16,8 @@ const db = vi.hoisted(() => {
     COPYSYNC_MAX: { whatsapp_sessions: 5, telegram_sessions: 2, offer_generations_per_day: null },
     SAVER_PRO: { whatsapp_sessions: 3, saver_contacts: 1000 },
     SAVER_LITE: { whatsapp_sessions: 1, saver_contacts: 100 },
+    WARMER_LITE: { whatsapp_sessions: 0, telegram_sessions: 0, warmer_numbers: 1 },
+    WARMER_PRO: { whatsapp_sessions: 0, telegram_sessions: 0, warmer_numbers: 5 },
   };
   const state = {
     tenant: null as Tenant | null,
@@ -277,5 +279,33 @@ describe('ApplyBillingEventUseCase por produto', () => {
     expect(db.state.products.size).toBe(0);
     expect(db.state.entitlements.get('offer_generations_per_day')).toBe(Prisma.JsonNull);
     expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('Aquecedor: vagas extras do super admin sobrevivem a renovação, troca de plano e corte', async () => {
+    makeTenant();
+    db.state.entitlements.set('warmer_extra_numbers', 3);
+    await run(ev('subscription.activated', { planSlug: 'copysync-warmer-pro-mensal' }));
+    expect(row('WARMER')).toMatchObject({ status: 'ACTIVE', planSlug: 'WARMER_PRO', source: 'BILLING' });
+    await run(ev('subscription.renewed', { planSlug: 'copysync-warmer-pro-mensal' }, { seq: 12n }));
+    await run(ev('subscription.updated', { planSlug: 'x', permissions: ['WARMER_LITE'] }, { seq: 13n }));
+    expect(row('WARMER')).toMatchObject({ planSlug: 'WARMER_LITE' });
+    expect(db.state.entitlements.get('warmer_numbers')).toBe(1);
+    expect(db.state.entitlements.get('warmer_extra_numbers')).toBe(3);
+    hub.fetchByCustomer.mockResolvedValue(hubOk([hubSub()]));
+    await run(ev('subscription.canceled', { planSlug: 'copysync-warmer-lite-mensal' }, { seq: 14n }));
+    expect(db.state.entitlements.get('warmer_extra_numbers')).toBe(3);
+  });
+
+  it('Aquecedor com Afiliados mantém as sessões de Afiliados; só com Aquecedor fica com 0', async () => {
+    makeTenant();
+    await run(ev('subscription.activated', { planSlug: 'copysync-warmer-pro-mensal' }));
+    expect(db.state.tenant!.planSlug).toBe('COPYSYNC_PRO');
+    expect([db.state.entitlements.get('whatsapp_sessions'), db.state.entitlements.get('telegram_sessions')]).toEqual([2, 1]);
+
+    db.state.entitlements.clear();
+    makeTenant({ planSlug: null });
+    db.addRow('AFFILIATES', 'INACTIVE');
+    await run(ev('subscription.renewed', { planSlug: 'copysync-warmer-pro-mensal' }));
+    expect([db.state.entitlements.get('whatsapp_sessions'), db.state.entitlements.get('telegram_sessions')]).toEqual([0, 0]);
   });
 });

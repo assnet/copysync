@@ -3,7 +3,10 @@ import { ListAdminPlanEntitlementsUseCase } from './ListAdminPlanEntitlementsUse
 import { ADMIN_EDITABLE_ENTITLEMENT_KEYS } from '../../domain/adminEditableEntitlements';
 import type { IPlanEntitlementPresetRepository } from '../../domain/contracts/IPlanEntitlementPresetRepository';
 
-const SAVER_NULL = { SAVER_LITE: null, SAVER_PRO: null, SAVER_MAX: null };
+const OTHER_PRODUCTS_NULL = {
+  SAVER_LITE: null, SAVER_PRO: null, SAVER_MAX: null,
+  WARMER_LITE: null, WARMER_PRO: null, WARMER_MAX: null,
+};
 const AFFILIATES_OWNED = { product: 'AFFILIATES', editablePlans: ['COPYSYNC_LITE', 'COPYSYNC_PRO', 'COPYSYNC_MAX'] };
 
 function fakeRepo(rows: Awaited<ReturnType<IPlanEntitlementPresetRepository['listByKeys']>>) {
@@ -28,7 +31,7 @@ describe('ListAdminPlanEntitlementsUseCase', () => {
     expect(out[0]).toEqual({
       key: 'marketplace_shein_enabled',
       type: { kind: 'boolean' },
-      plans: { COPYSYNC_LITE: false, COPYSYNC_PRO: null, COPYSYNC_MAX: true, ...SAVER_NULL },
+      plans: { COPYSYNC_LITE: false, COPYSYNC_PRO: null, COPYSYNC_MAX: true, ...OTHER_PRODUCTS_NULL },
       ...AFFILIATES_OWNED,
       superAdminOnly: null,
     });
@@ -43,7 +46,7 @@ describe('ListAdminPlanEntitlementsUseCase', () => {
     expect(out.find((r) => r.key === 'offer_hunter_finds_per_day')).toEqual({
       key: 'offer_hunter_finds_per_day',
       type: { kind: 'integer', min: 0, max: 100 },
-      plans: { COPYSYNC_LITE: null, COPYSYNC_PRO: null, COPYSYNC_MAX: 10, ...SAVER_NULL },
+      plans: { COPYSYNC_LITE: null, COPYSYNC_PRO: null, COPYSYNC_MAX: 10, ...OTHER_PRODUCTS_NULL },
       ...AFFILIATES_OWNED,
       superAdminOnly: null,
     });
@@ -52,8 +55,8 @@ describe('ListAdminPlanEntitlementsUseCase', () => {
   it('banco sem presets: todas as chaves com null em todos os planos', async () => {
     const out = await new ListAdminPlanEntitlementsUseCase(fakeRepo([]), audience).execute();
     expect(out).toHaveLength(ADMIN_EDITABLE_ENTITLEMENT_KEYS.length + 1);
-    expect(out[0].plans).toEqual({ COPYSYNC_LITE: null, COPYSYNC_PRO: null, COPYSYNC_MAX: null, ...SAVER_NULL });
-    // Lojas, imagem das ofertas e Caçador são de Afiliados: nenhum plano Saver editável
+    expect(out[0].plans).toEqual({ COPYSYNC_LITE: null, COPYSYNC_PRO: null, COPYSYNC_MAX: null, ...OTHER_PRODUCTS_NULL });
+    // Lojas, imagem das ofertas e Caçador são de Afiliados: nenhum plano de outro produto editável
     for (const row of out.filter((r) => r.type)) expect(row).toMatchObject(AFFILIATES_OWNED);
   });
 

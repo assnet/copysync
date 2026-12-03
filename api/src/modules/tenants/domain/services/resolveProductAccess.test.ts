@@ -9,6 +9,7 @@ describe('resolveProductAccess', () => {
 
   it('produto novo sem linha fica inativo', () => {
     expect(resolveProductAccess('SAVER', null)).toBe(false);
+    expect(resolveProductAccess('WARMER', null)).toBe(false);
   });
 
   it('linha presente decide pelo status', () => {

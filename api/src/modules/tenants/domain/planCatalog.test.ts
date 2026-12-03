@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_PLAN_SLUGS, isKnownPlanSlug, productOfPlanSlug, resolvePlan } from './planCatalog';
-import { PLAN_SLUGS, SAVER_PLAN_SLUGS, resolveEffectivePlanSlug } from './planPresets';
+import { PLAN_SLUGS, SAVER_PLAN_SLUGS, WARMER_PLAN_SLUGS, resolveEffectivePlanSlug } from './planPresets';
 
 /** Mesmos casos da caracterização de `planPresets.test.ts`. */
 const AFFILIATE_CASES: Array<[string | null | undefined, string[] | null | undefined]> = [
@@ -41,15 +41,28 @@ describe('resolvePlan', () => {
     expect(resolvePlan('x', ['SAVER_PRO', 'OUTRA', 'SAVER_MAX'])).toEqual({ product: 'SAVER', planSlug: 'SAVER_MAX' });
   });
 
+  it('Aquecedor pelo slug da oferta, pelo interno e pela permissão da central (a mais alta vence)', () => {
+    for (const tier of ['lite', 'pro', 'max'] as const) {
+      const planSlug = `WARMER_${tier.toUpperCase()}`;
+      for (const period of ['mensal', 'anual']) {
+        expect(resolvePlan(`copysync-warmer-${tier}-${period}`, [])).toEqual({ product: 'WARMER', planSlug });
+      }
+      expect(resolvePlan(planSlug, undefined)).toEqual({ product: 'WARMER', planSlug });
+      expect(resolvePlan(null, [planSlug])).toEqual({ product: 'WARMER', planSlug });
+    }
+    expect(resolvePlan('copysync-warmer-lite-mensal', ['WARMER_PRO', 'WARMER_MAX'])).toEqual({ product: 'WARMER', planSlug: 'WARMER_MAX' });
+    expect(resolvePlan('copysync-warmer-gold-mensal', [])).toBeNull();
+  });
+
   it('permissão de Afiliados vence slug do Saver (Afiliados é testado primeiro)', () => {
     expect(resolvePlan('copysync-saver-max-anual', ['COPYSYNC_LITE'])).toEqual({ product: 'AFFILIATES', planSlug: 'COPYSYNC_LITE' });
   });
 });
 
 describe('ALL_PLAN_SLUGS', () => {
-  it('Afiliados ∪ Saver, sem alterar PLAN_SLUGS', () => {
+  it('Afiliados ∪ Saver ∪ Aquecedor, sem alterar PLAN_SLUGS', () => {
     expect(PLAN_SLUGS).toEqual(['COPYSYNC_LITE', 'COPYSYNC_PRO', 'COPYSYNC_MAX']);
-    expect(ALL_PLAN_SLUGS).toEqual([...PLAN_SLUGS, ...SAVER_PLAN_SLUGS]);
+    expect(ALL_PLAN_SLUGS).toEqual([...PLAN_SLUGS, ...SAVER_PLAN_SLUGS, ...WARMER_PLAN_SLUGS]);
     expect(isKnownPlanSlug('SAVER_PRO')).toBe(true);
     expect(isKnownPlanSlug('copysync-saver-pro-mensal')).toBe(false);
   });
@@ -57,6 +70,7 @@ describe('ALL_PLAN_SLUGS', () => {
   it('productOfPlanSlug', () => {
     expect(productOfPlanSlug('COPYSYNC_MAX')).toBe('AFFILIATES');
     expect(productOfPlanSlug('SAVER_LITE')).toBe('SAVER');
+    expect(productOfPlanSlug('WARMER_PRO')).toBe('WARMER');
     expect(productOfPlanSlug('X')).toBeNull();
   });
 });

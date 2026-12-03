@@ -10,6 +10,10 @@ export type PlanSlug = (typeof PLAN_SLUGS)[number];
 export const SAVER_PLAN_SLUGS = ['SAVER_LITE', 'SAVER_PRO', 'SAVER_MAX'] as const;
 export type SaverPlanSlug = (typeof SAVER_PLAN_SLUGS)[number];
 
+/** Planos do Aquecedor de Chip. Fora de `PLAN_SLUGS` pelo mesmo motivo do Saver. */
+export const WARMER_PLAN_SLUGS = ['WARMER_LITE', 'WARMER_PRO', 'WARMER_MAX'] as const;
+export type WarmerPlanSlug = (typeof WARMER_PLAN_SLUGS)[number];
+
 const TIER_SLUG: Record<string, PlanSlug> = { lite: 'COPYSYNC_LITE', pro: 'COPYSYNC_PRO', max: 'COPYSYNC_MAX' };
 const BILLING_OFFER_SLUG = /^copysync-(lite|pro|max)-(mensal|anual)$/;
 const BILLING_TEST_OFFER_SLUGS = new Set(['afiliado-dev-anual', 'copysync-dev-anual']);
@@ -191,17 +195,36 @@ export const SAVER_PLAN_PRESETS: Record<SaverPlanSlug, Record<string, PlanPreset
   },
 };
 
-/** Preset de qualquer plano interno conhecido (Afiliados ou Saver); desconhecido = `undefined`. */
+/**
+ * Presets do Aquecedor. Sessões 0 explícitas (ausente = ilimitado): a vaga da sessão dedicada é `warmer_numbers`, e no
+ * merge entre produtos o maior vence, então quem tem Afiliados não perde sessão. Sem `warmer_extra_numbers` de
+ * propósito: é do tenant, e no preset seria sobrescrita a cada renovação.
+ */
+const warmerPreset = (numbers: number): Record<string, PlanPresetValue> => ({
+  [ENTITLEMENT_KEYS.WHATSAPP_SESSIONS]: 0,
+  [ENTITLEMENT_KEYS.TELEGRAM_SESSIONS]: 0,
+  [ENTITLEMENT_KEYS.WARMER_NUMBERS]: numbers,
+});
+
+export const WARMER_PLAN_PRESETS: Record<WarmerPlanSlug, Record<string, PlanPresetValue>> = {
+  WARMER_LITE: warmerPreset(1),
+  WARMER_PRO: warmerPreset(5),
+  WARMER_MAX: warmerPreset(15),
+};
+
+/** Preset de qualquer plano interno conhecido (Afiliados, Saver ou Aquecedor); desconhecido = `undefined`. */
 export function presetOf(planSlug: string): Readonly<Record<string, PlanPresetValue>> | undefined {
   if ((PLAN_SLUGS as readonly string[]).includes(planSlug)) return PLAN_PRESETS[planSlug as PlanSlug];
   if ((SAVER_PLAN_SLUGS as readonly string[]).includes(planSlug)) return SAVER_PLAN_PRESETS[planSlug as SaverPlanSlug];
+  if ((WARMER_PLAN_SLUGS as readonly string[]).includes(planSlug)) return WARMER_PLAN_PRESETS[planSlug as WarmerPlanSlug];
   return undefined;
 }
 
-/** Linhas para o seed (`planEntitlementPreset.upsert`): Afiliados e Saver. */
-export function planPresetRows(): { planSlug: PlanSlug | SaverPlanSlug; key: string; value: PlanPresetValue }[] {
+/** Linhas para o seed (`planEntitlementPreset.upsert`): Afiliados, Saver e Aquecedor. */
+export function planPresetRows(): { planSlug: PlanSlug | SaverPlanSlug | WarmerPlanSlug; key: string; value: PlanPresetValue }[] {
   return [
     ...PLAN_SLUGS.flatMap((planSlug) => Object.entries(PLAN_PRESETS[planSlug]).map(([key, value]) => ({ planSlug, key, value }))),
     ...SAVER_PLAN_SLUGS.flatMap((planSlug) => Object.entries(SAVER_PLAN_PRESETS[planSlug]).map(([key, value]) => ({ planSlug, key, value }))),
+    ...WARMER_PLAN_SLUGS.flatMap((planSlug) => Object.entries(WARMER_PLAN_PRESETS[planSlug]).map(([key, value]) => ({ planSlug, key, value }))),
   ];
 }

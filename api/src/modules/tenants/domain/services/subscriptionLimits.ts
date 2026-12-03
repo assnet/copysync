@@ -61,7 +61,10 @@ const FEATURES_DEFAULT_ON: ReadonlySet<EntitlementKey> = new Set([
 ]);
 
 /** Chaves que não aparecem na tela. Chave nova entra na lista ou aqui, com motivo. */
-export const SUBSCRIPTION_HIDDEN_KEYS: readonly EntitlementKey[] = [];
+export const SUBSCRIPTION_HIDDEN_KEYS: readonly EntitlementKey[] = [
+  /** Somada ao limite de `warmer_numbers` (`warmerNumbersLimit`). */
+  ENTITLEMENT_KEYS.WARMER_EXTRA_NUMBERS,
+];
 
 /** Chaves numéricas de produto novo em que ausente vale 0 (só `null` explícito é ilimitado; presets do Saver). */
 const ABSENT_IS_ZERO: ReadonlySet<EntitlementKey> = new Set([
@@ -120,6 +123,8 @@ export const SUBSCRIPTION_LIMIT_ITEMS: readonly SubscriptionLimitItemDef[] = [
   item(ENTITLEMENT_KEYS.SAVER_CONTACTS, 'count', 'SAVER'),
   item(ENTITLEMENT_KEYS.SAVER_GROUP_SCANS_PER_DAY, 'daily', 'SAVER'),
   feature(ENTITLEMENT_KEYS.SAVER_AUTO_REFRESH_ENABLED, 'SAVER'),
+  /** Aquecedor: plano + extras do tenant, ausente = 0; sem contador de uso por ora (`used` null). */
+  item(ENTITLEMENT_KEYS.WARMER_NUMBERS, 'count', 'WARMER'),
 ];
 
 /** Mesma leitura do `PrismaEntitlementReader.getNumber`: número ou string numérica; resto = ausente. */
@@ -130,6 +135,12 @@ function toNumber(value: unknown): number | null {
     return Number.isFinite(n) ? n : null;
   }
   return null;
+}
+
+/** Vagas do Aquecedor: plano + extras do tenant. Ausente, `null` ou negativo = 0, nunca ilimitado. */
+function warmerNumbersLimit(values: Readonly<Record<string, unknown>>): number {
+  const part = (key: EntitlementKey): number => Math.max(0, Math.trunc(toNumber(values[key]) ?? 0));
+  return part(ENTITLEMENT_KEYS.WARMER_NUMBERS) + part(ENTITLEMENT_KEYS.WARMER_EXTRA_NUMBERS);
 }
 
 /** Mesma leitura do `PrismaEntitlementReader.getBoolean`. */
@@ -175,6 +186,10 @@ export function buildSubscriptionLimits(
     if (def.kind === 'feature') {
       const v = toBoolean(values[def.key]);
       return { ...def, used: null, limit: null, enabled: v ?? FEATURES_DEFAULT_ON.has(def.key) };
+    }
+    if (def.key === ENTITLEMENT_KEYS.WARMER_NUMBERS) {
+      const limit = warmerNumbersLimit(values);
+      return { ...def, used: usedOf(def, usage), limit, enabled: limit !== 0 };
     }
     const absent = !Object.prototype.hasOwnProperty.call(values, def.key) || values[def.key] === undefined;
     const raw = absent && ABSENT_IS_ZERO.has(def.key) ? 0 : toNumber(values[def.key]);
