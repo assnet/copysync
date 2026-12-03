@@ -26,6 +26,8 @@ export interface WarmerAdminNumberRow {
   tenantName: string;
   sessionName: string;
   sessionStatus: string;
+  /** Telefone atual da sessão; diferente de `number.phone` = pareada com outro chip (o motor não a usa). */
+  sessionPhone: string | null;
   /** Worker com lease vivo; null = sem dono. */
   ownerWorkerId: string | null;
   today: WarmerDailyCounters;

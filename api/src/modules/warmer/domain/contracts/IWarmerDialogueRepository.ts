@@ -64,6 +64,11 @@ export interface IWarmerDialogueRepository {
     nextPlanAt: Date | null;
   }): Promise<WarmerAbortedDialogue[]>;
   abortTimedOut(input: AbortTimedOutInput): Promise<WarmerAbortedDialogue[]>;
+  /**
+   * Roteiros a evitar, sem repetição: os `lastOfPair` últimos do par (qualquer data e sentido) e os de cada um dos dois
+   * números desde `since`.
+   */
+  recentScriptIds(input: { numberIds: readonly [string, string]; since: Date; lastOfPair: number }): Promise<string[]>;
   /** Conversas com texto de IA iniciadas desde `since` (orçamento do dia). */
   countAiSince(since: Date): Promise<number>;
   /** Apaga um lote de conversas encerradas iniciadas antes de `before`, com as mensagens. O diário e os pares ficam. */
