@@ -36,7 +36,7 @@ export function localEngine(): MessagingEngineRouter {
     authStateRepo: new PrismaSessionAuthStateRepository(),
     chatContactRepo,
     chatConversationRepo,
-    historySyncUseCase: new IngestHistorySyncUseCase(chatContactRepo, chatConversationRepo, chatMessageRepo, ingestGate.gate),
+    historySyncUseCase: new IngestHistorySyncUseCase(chatContactRepo, chatConversationRepo, chatMessageRepo, ingestGate.gate, ingestGate.suppression),
     leaseGate: lease.gate,
     watchedChannels: new PrismaWatchedChannelSource(prisma),
     mediaPolicy: ingestGate.mediaPolicy,

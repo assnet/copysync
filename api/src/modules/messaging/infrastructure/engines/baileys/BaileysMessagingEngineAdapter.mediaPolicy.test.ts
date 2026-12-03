@@ -130,6 +130,17 @@ describe('Baileys — política de mídia recebida e eco no notify (entrega D)',
     expect(events[0]?.mediaUrl).toBeNull();
   });
 
+  it('1:1: política recebe o telefone do outro lado, ao vivo e no append', async () => {
+    const policy = denyPolicy();
+    const { adapter, sock } = await open(policy);
+    await sock.handlers['messages.upsert']({ type: 'notify', messages: [msg('P1')] });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (adapter as any).mapMessagesToHistoryItems([msg('P2', { fromMe: true })], sock, S, T);
+    for (const origin of ['live', 'history']) {
+      expect(policy.shouldDownload).toHaveBeenCalledWith(expect.objectContaining({ origin, peerPhone: '5511888887777' }), expect.any(Function));
+    }
+  });
+
   it('notify: política que adota a regra atual consulta autoDownloadMedia e baixa', async () => {
     const policy: IIncomingMediaPolicy = { shouldDownload: (_c, rule) => rule() };
     const { sock, conversations } = await open(policy);

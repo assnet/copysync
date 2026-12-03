@@ -49,6 +49,20 @@ Com `PRODUCT_ACCESS_GATE_MODE=enforce`, `chatIngestComposition` usa `ProductAwar
 (mesma regra acima). Com a flag ligada, o gate de produto embrulha o de `chat_enabled`. Fora de `enforce` nada muda.
 Rotas `/chat` e WebSocket do chat passam pelo gate HTTP `CHAT` ([`acesso-por-produto.md`](acesso-por-produto.md)).
 
+## Supressão de conversa automática (aquecimento de número)
+
+Porta `IChatIngestSuppression`, independente do gate e das flags (composta sempre em `chatIngestComposition`; sem
+número habilitado nunca suprime). Fonte: `warmer/infrastructure/suppression/` (cache de 60 s, banco como verdade).
+
+- Sessão `ingestionMode = WARMER`: o chat ignora tudo. Sessão comum com número habilitado (`status <> REMOVED`):
+  ignora só o 1:1 com outro número habilitado. Falha ou prazo de leitura: **não** suprime.
+- Consultada em: ingestão ao vivo, `append`/histórico (por item; é por onde volta o eco do texto enviado), política
+  de mídia, estado da conversa e presença. Reação e recibo só pela sessão: entre o par, a mensagem alvo não existe.
+- Fora de propósito: `contacts.upsert` (é a agenda salva no aparelho, não nasce da conversa), avatares (só atualizam
+  quem já existe), status da sessão (a tela de sessões usa) e monitoramento (só grupo).
+- Limitação aceita: dois números habilitados que também conversam de verdade ficam fora do chat.
+- `SUPPRESSION_MAX_STALENESS_MS`: o planejador só cria conversa bem depois (≥ 2 min) de habilitar o número.
+
 ## Ativação
 
 1. Central publica `chat_enabled=true` para o tenant do super admin e tenants de teste.

@@ -9,6 +9,7 @@ import { toChatLinkPreview } from '../../domain/services/toChatLinkPreview';
 import { channelForEngine, type ConversationChannel } from '../../domain/services/conversationChannel';
 import type { ISessionRepository } from '../../../sessions/domain/contracts/ISessionRepository';
 import type { IChatEntitlementGate } from '../../domain/contracts/IChatEntitlementGate';
+import type { IChatIngestSuppression } from '../../domain/contracts/IChatIngestSuppression';
 
 export interface IngestIncomingMessageInput {
   tenantId: string;
@@ -73,6 +74,8 @@ export interface IngestIncomingMessageResult {
  *
  * Tenant sem `chat_enabled` (gate presente): só o passo 1 em conversa individual e `null` — sem
  * conversa, mensagem, não lidas nem WS. Grupo não grava nada (hoje grupo não toca contato).
+ *
+ * Conversa suprimida (`IChatIngestSuppression`): nem o contato é gravado, e `null`.
  */
 export class IngestIncomingMessageUseCase {
   constructor(
@@ -83,6 +86,8 @@ export class IngestIncomingMessageUseCase {
     private readonly sessionEngines?: Pick<ISessionRepository, 'findEngineById'>,
     /** Entitlement do chat. Ausente (flag desligada) = ingestão completa para todos. */
     private readonly chatGate?: IChatEntitlementGate,
+    /** Conversa automática que o chat ignora. Ausente = nunca suprime. */
+    private readonly suppression?: IChatIngestSuppression,
   ) {}
 
   /** Consultado só ao criar conversa: mensagem em conversa existente não paga a consulta. */
@@ -94,8 +99,11 @@ export class IngestIncomingMessageUseCase {
   async execute(input: IngestIncomingMessageInput): Promise<IngestIncomingMessageResult | null> {
     const { tenantId, sessionId, from, fromName, body, externalMessageId, fromMe } = input;
 
+    const isGroup = Boolean(input.isGroup && input.groupJid);
+    if (await this.suppression?.shouldSkip({ sessionId, peerPhone: isGroup ? null : from })) return null;
+
     if (this.chatGate && !(await this.chatGate.isChatEnabled(tenantId))) {
-      if (!(input.isGroup && input.groupJid)) {
+      if (!isGroup) {
         await this.contactRepo.findOrCreate({
           tenantId, phone: from, name: (!fromMe && fromName) ? fromName : from, ...lidOf(input),
         });

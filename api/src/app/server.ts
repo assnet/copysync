@@ -384,28 +384,30 @@ async function start(): Promise<void> {
 
   // ── Register chat listeners ────────────────────────────────────────────────
   // Gate do chat por entitlement (entrega D): mesma composição do `localEngineContainer`.
-  const chatGate = chatIngestComposition().gate;
+  const { gate: chatGate, suppression: chatSuppression } = chatIngestComposition();
   const ingestUseCase = new IngestIncomingMessageUseCase(
     chatContactRepo,
     chatConversationRepo,
     chatMessageRepo,
     new PrismaSessionRepository(),
     chatGate,
+    chatSuppression,
   );
   registerChatIncomingMessageListener(ingestUseCase);
   // Grava capturas no banco: só com a flag (api/.env local aponta para produção, AGENTS §22).
   // Só onde há sessões: as mensagens de grupo nascem no processo dono do socket.
   if (runsSessions(role) && env.GROUP_MONITORING_ENABLED) registerGroupMonitoringListener();
-  registerChatMessageStatusListener(chatMessageRepo, chatGate);
+  registerChatMessageStatusListener(chatMessageRepo, chatGate, chatSuppression);
   registerChatMessageReactionListener(
     new IngestMessageReactionUseCase(chatMessageRepo, chatReactionRepo, chatContactRepo),
     chatGate,
+    chatSuppression,
   );
-  registerChatPresenceListener(chatGate);
+  registerChatPresenceListener(chatGate, chatSuppression);
   registerChatContactAvatarListener(chatContactRepo, chatGate);
   registerChatGroupAvatarListener(chatConversationRepo, chatGate);
   registerChatSessionStatusListener();
-  registerChatConversationStateListener(chatConversationRepo, chatGate);
+  registerChatConversationStateListener(chatConversationRepo, chatGate, chatSuppression);
 
   // ── Session suspension listener ────────────────────────────────────────────
   // Todo papel (WROLE-13): no `http` a engine remota leva o `disconnect` ao dono por BullMQ.

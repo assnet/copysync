@@ -2032,7 +2032,10 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
     currentRule: () => Promise<boolean> = () => this.shouldAutoDownloadGroupMedia(routing, sessionId, tenantId),
   ): Promise<boolean> {
     return this.mediaPolicy.shouldDownload(
-      { tenantId, sessionId, isGroup: routing.isGroup, groupJid: routing.groupJid ?? null, msgType, fromMe, origin },
+      {
+        tenantId, sessionId, isGroup: routing.isGroup, groupJid: routing.groupJid ?? null, msgType, fromMe, origin,
+        ...(routing.isGroup ? {} : { peerPhone: routing.from }),
+      },
       currentRule,
     );
   }

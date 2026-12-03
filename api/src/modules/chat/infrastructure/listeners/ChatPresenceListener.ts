@@ -1,5 +1,6 @@
 import { internalEventBus } from '../../../../shared/events/InternalEventBus';
 import type { IChatEntitlementGate } from '../../domain/contracts/IChatEntitlementGate';
+import type { IChatIngestSuppression } from '../../domain/contracts/IChatIngestSuppression';
 import { chatWsPublisher } from '../ws/ChatWebSocketPublisher';
 import type { InternalMessagingEvent } from '../../../../shared/events/InternalMessagingEvent';
 import { logger } from '../../../../shared/logger/logger';
@@ -15,10 +16,14 @@ type PresenceUpdatedEvent = Extract<InternalMessagingEvent, { type: 'PRESENCE_UP
  *
  * Must be called once during application startup.
  */
-export function registerChatPresenceListener(gate?: IChatEntitlementGate): void {
+export function registerChatPresenceListener(
+  gate?: IChatEntitlementGate,
+  suppression?: IChatIngestSuppression,
+): void {
   internalEventBus.on<PresenceUpdatedEvent>('PRESENCE_UPDATED', async (payload) => {
     try {
       if (gate && !(await gate.isChatEnabled(payload.tenantId))) return; // tenant sem chat
+      if (suppression && await suppression.shouldSkip({ sessionId: payload.sessionId, peerPhone: payload.phone })) return;
       chatWsPublisher.publish(payload.tenantId, {
         event: 'chat.presence.updated',
         data: {

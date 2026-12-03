@@ -5,6 +5,8 @@ export interface IncomingMediaContext {
   isGroup: boolean;
   /** Id do grupo no formato do evento (`groupJid` do MESSAGE_RECEIVED). */
   groupJid?: string | null;
+  /** Telefone do outro lado em conversa 1:1 (`from` do MESSAGE_RECEIVED). Ausente em grupo. */
+  peerPhone?: string;
   /** Tipo da mensagem (`IMAGE`, `VIDEO`…) ou `LINK_PREVIEW` para as miniaturas da prévia. */
   msgType: string;
   /** Enviada por nós (outro aparelho ou eco não marcado). */
