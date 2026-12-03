@@ -414,6 +414,7 @@ model Session {
   nextAdoptAt        DateTime? // próxima tentativa de adoção (backoff)
   adoptFailures      Int           @default(0) // falhas seguidas de adoção
   shard              String? // shard que pode adotar; null = qualquer
+  ingestionMode      String        @default("FULL") // FULL | WARMER (sessão só para aquecer: socket leve, fora de `whatsapp_sessions`)
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 

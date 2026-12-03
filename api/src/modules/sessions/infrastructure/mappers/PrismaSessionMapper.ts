@@ -1,5 +1,6 @@
 import type { Session as PrismaSession } from '@prisma/client';
 import { Session } from '../../domain/entities/Session';
+import { parseSessionIngestionMode } from '../../domain/enums/SessionIngestionMode';
 import type { SessionStatus } from '../../domain/enums/SessionStatus';
 
 export class PrismaSessionMapper {
@@ -21,6 +22,7 @@ export class PrismaSessionMapper {
       updatedAt: raw.updatedAt,
       connectRequestedAt: raw.connectRequestedAt ?? null,
       leaseUntil: raw.leaseUntil ?? null,
+      ingestionMode: parseSessionIngestionMode(raw.ingestionMode),
     });
   }
 }
