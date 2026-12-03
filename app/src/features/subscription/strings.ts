@@ -48,6 +48,7 @@ export const SUBSCRIPTION_LIMIT_KEYS = [
   'saver_contacts',
   'saver_group_scans_per_day',
   'saver_auto_refresh_enabled',
+  'warmer_numbers',
 ] as const;
 
 export type SubscriptionLimitKey = (typeof SUBSCRIPTION_LIMIT_KEYS)[number];
@@ -104,7 +105,12 @@ export const SAVER_MIN_TIER: Readonly<Record<string, 'LITE' | 'PRO' | 'MAX'>> = 
   saver_auto_refresh_enabled: 'PRO',
 };
 
-/** Menor plano do catálogo de Afiliados que libera a chave, ou `null` se nenhum libera (chave do Saver = `null`). */
+/** Chaves do Aquecedor: menor tier que libera, espelho de `WARMER_PLAN_PRESETS` da API. */
+export const WARMER_MIN_TIER: Readonly<Record<string, 'LITE' | 'PRO' | 'MAX'>> = {
+  warmer_numbers: 'LITE',
+};
+
+/** Menor plano do catálogo de Afiliados que libera a chave, ou `null` se nenhum libera (chave do Saver ou do Aquecedor = `null`). */
 export function minPlanFor(key: SubscriptionLimitKey): PlanCatalogItem | null {
   const field = CATALOG_FIELD[key];
   if (field) return PLAN_CATALOG.find((p) => p.limits[field] > 0) ?? null;
@@ -259,5 +265,6 @@ export const subscriptionStrings = {
     saver_contacts: { label: 'Contatos guardados', hint: 'Total de contatos guardados a partir dos seus grupos.' },
     saver_group_scans_per_day: { label: 'Leituras de grupo', hint: 'Leituras dos membros dos grupos por dia. O contador zera à meia-noite.' },
     saver_auto_refresh_enabled: { label: 'Atualização automática', hint: 'Os grupos salvos são lidos de novo sozinhos, sem você pedir.' },
+    warmer_numbers: { label: 'Números aquecendo', hint: 'Números de WhatsApp que podem aquecer ao mesmo tempo, já somados os números extras.' },
   } satisfies Record<SubscriptionLimitKey, { label: string; hint: string }>,
 };

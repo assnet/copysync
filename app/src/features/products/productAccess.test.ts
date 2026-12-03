@@ -15,7 +15,7 @@ describe('productsOfTenant', () => {
   });
 
   it('super admin passa o gate: todos os produtos, mesmo sem a linha', () => {
-    expect(productsOfTenant({ role: 'SUPER_ADMIN', products: ['AFFILIATES', 'CHAT'] })).toEqual(['AFFILIATES', 'CHAT', 'SAVER']);
+    expect(productsOfTenant({ role: 'SUPER_ADMIN', products: ['AFFILIATES', 'CHAT'] })).toEqual(['AFFILIATES', 'CHAT', 'SAVER', 'WARMER']);
     expect(productsOfTenant({ role: 'ADMIN', products: ['SAVER'] })).toEqual(['SAVER']);
   });
 });
@@ -28,6 +28,7 @@ describe('resolveHomePath', () => {
 
   it('só-Saver: início no Saver; nenhum produto = assinatura', () => {
     expect(resolveHomePath(['SAVER'])).toBe('/saver');
+    expect(resolveHomePath(['WARMER'])).toBe('/warmer');
     expect(resolveHomePath([])).toBe(SUBSCRIPTION_PATH);
   });
 
@@ -46,5 +47,6 @@ describe('hasProduct / plansPathFor', () => {
     expect(plansPathFor('AFFILIATES')).toBe('/affiliates/plans');
     expect(plansPathFor('CHAT')).toBe(PRODUCT_PLANS_PATH.AFFILIATES);
     expect(plansPathFor('SAVER')).toBe('/saver/plans');
+    expect(plansPathFor('WARMER')).toBe('/warmer/plans');
   });
 });

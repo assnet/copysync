@@ -148,6 +148,23 @@ export const PRIVACY_SCREENS = [
     ],
   },
   {
+    id: 'warmer',
+    label: 'Aquecedor de Chip',
+    flags: [
+      { id: 'warmer.sessionName', label: 'Nome da sessão' },
+      { id: 'warmer.phone', label: 'Número da sessão' },
+    ],
+  },
+  {
+    id: 'warmerAdmin',
+    label: 'Aquecedor de Chip (super admin)',
+    flags: [
+      { id: 'warmerAdmin.tenantName', label: 'Nome da conta' },
+      { id: 'warmerAdmin.phone', label: 'Número das sessões' },
+      { id: 'warmerAdmin.messageText', label: 'Texto das mensagens trocadas' },
+    ],
+  },
+  {
     id: 'costs',
     label: 'Custos da infraestrutura',
     flags: [

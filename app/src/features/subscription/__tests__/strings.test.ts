@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 // Fonte única das chaves na API (arquivo puro, sem dependências): chave nova sem linha nesta tela falha aqui.
 import { ENTITLEMENT_KEYS } from '../../../../../api/src/modules/tenants/domain/entitlementKeys';
+import { SUBSCRIPTION_HIDDEN_KEYS } from '../../../../../api/src/modules/tenants/domain/services/subscriptionLimits';
 import { PRIVACY_SCREENS } from '@/features/privacy';
-import { SAVER_MIN_TIER, SUBSCRIPTION_LIMIT_KEYS, minPlanFor, planNameOf, subscriptionStrings } from '../strings';
+import { SAVER_MIN_TIER, SUBSCRIPTION_LIMIT_KEYS, WARMER_MIN_TIER, minPlanFor, planNameOf, subscriptionStrings } from '../strings';
 
 function leaves(obj: unknown, path = ''): [string, unknown][] {
   if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
@@ -20,16 +21,16 @@ describe('subscriptionStrings', () => {
     }
   });
 
-  it('chaves de limite iguais a ENTITLEMENT_KEYS da API', () => {
-    expect([...SUBSCRIPTION_LIMIT_KEYS].sort()).toEqual(Object.values(ENTITLEMENT_KEYS).sort());
+  it('chaves de limite iguais a ENTITLEMENT_KEYS da API, fora as que ela esconde', () => {
+    expect([...SUBSCRIPTION_LIMIT_KEYS].sort()).toEqual(Object.values(ENTITLEMENT_KEYS).filter((k) => !SUBSCRIPTION_HIDDEN_KEYS.includes(k)).sort());
   });
 
   it('todo limite tem rótulo, hint e plano mínimo', () => {
     for (const key of SUBSCRIPTION_LIMIT_KEYS) {
       expect(subscriptionStrings.limit[key].label, key).toBeTruthy();
       expect(subscriptionStrings.limit[key].hint, key).toBeTruthy();
-      // Chave do Saver: tier mínimo próprio; o catálogo de Afiliados não se aplica.
-      if (key in SAVER_MIN_TIER) expect(minPlanFor(key), key).toBeNull();
+      // Chave do Saver ou do Aquecedor: tier mínimo próprio; o catálogo de Afiliados não se aplica.
+      if (key in SAVER_MIN_TIER || key in WARMER_MIN_TIER) expect(minPlanFor(key), key).toBeNull();
       else expect(minPlanFor(key), key).not.toBeNull();
     }
   });
