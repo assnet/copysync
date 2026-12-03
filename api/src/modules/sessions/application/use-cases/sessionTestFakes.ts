@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { Session, type SessionProps } from '../../domain/entities/Session';
+import { SessionIngestionMode } from '../../domain/enums/SessionIngestionMode';
 import type { ISessionRepository } from '../../domain/contracts/ISessionRepository';
 import type { IAuditLogRepository } from '../../../../shared/audit/IAuditLogRepository';
 import type { IMessagingEngine } from '../../../messaging/domain/contracts/IMessagingEngine';
@@ -32,9 +33,10 @@ export function makeSessionRepo(session: Session | null = makeSession()) {
     findById: vi.fn(async () => session),
     updateStatus: vi.fn(async () => session),
     createWithinLimit: vi.fn(async (data) => makeSession({ ...data })),
+    createDedicated: vi.fn(async (data) => makeSession({ ...data, ingestionMode: SessionIngestionMode.WARMER })),
     markConnectRequested: vi.fn(async () => undefined),
   } as unknown as ISessionRepository &
-    Record<'create' | 'findById' | 'updateStatus' | 'createWithinLimit' | 'markConnectRequested', ReturnType<typeof vi.fn>>;
+    Record<'create' | 'findById' | 'updateStatus' | 'createWithinLimit' | 'createDedicated' | 'markConnectRequested', ReturnType<typeof vi.fn>>;
 }
 
 export function makeAuditRepo() {

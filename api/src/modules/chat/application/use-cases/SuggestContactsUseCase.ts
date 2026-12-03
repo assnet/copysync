@@ -1,4 +1,5 @@
 import type { IChatContactRepository } from '../../domain/contracts/IChatContactRepository';
+import type { ISessionRepository } from '../../../sessions/domain/contracts/ISessionRepository';
 import type { IMessagingEngine } from '../../../messaging/domain/contracts/IMessagingEngine';
 
 export interface SuggestContactsInput {
@@ -38,6 +39,7 @@ const MAX_PHONE_DIGITS = 14;
 export class SuggestContactsUseCase {
   constructor(
     private readonly contactRepo: IChatContactRepository,
+    private readonly sessionRepo: Pick<ISessionRepository, 'findById'>,
     private readonly engine?: IMessagingEngine,
   ) {}
 
@@ -61,6 +63,10 @@ export class SuggestContactsUseCase {
     if (!looksLikePhone || alreadyListed || !this.engine || !input.sessionId) {
       return suggestions;
     }
+
+    // Sessão de outro tenant ou só de aquecimento não consulta o WhatsApp: fica a sugestão local
+    const session = await this.sessionRepo.findById(input.sessionId, input.tenantId);
+    if (!session || session.isDedicatedToWarming()) return suggestions;
 
     const exists = await this.engine.checkNumberExists(input.sessionId, digits);
     if (exists === false) return suggestions;

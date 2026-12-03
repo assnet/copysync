@@ -34,6 +34,17 @@ describe('PrismaTenantUsageReader — uso do dia', () => {
   });
 });
 
+describe('PrismaTenantUsageReader — sessões', () => {
+  it('sessão só de aquecimento não ocupa o limite de sessões', async () => {
+    const t = (await prisma.tenant.create({ data: { name: 'int sess', slug: `int-sess-usage-${Date.now()}` } })).id;
+    tenants.push(t);
+    await prisma.session.createMany({
+      data: [{ tenantId: t, name: 'completa' }, { tenantId: t, name: 'aquecer', ingestionMode: 'WARMER' }],
+    });
+    expect((await new PrismaTenantUsageReader(prisma).read(t)).sessions).toEqual({ whatsapp: 1, telegram: 0 });
+  });
+});
+
 describe('PrismaTenantUsageReader — Saver', () => {
   it('grupos não removidos, contatos distintos desses grupos e leituras de 24 h sem canceladas, só do tenant', async () => {
     const stamp = Date.now();

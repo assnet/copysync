@@ -7,6 +7,7 @@ import { ENTITLEMENT_KEYS } from '../../domain/entitlementKeys';
 import { identifierLimitOf } from '../../domain/services/affiliateIdentifierLimit';
 import { effectiveLinkedIdentifiers } from '../../../integrations/domain/services/effectiveLinkedIdentifiers';
 import { PrismaEntitlementReader } from './PrismaEntitlementReader';
+import { PRODUCT_SESSION_WHERE } from '../../../sessions/infrastructure/productSessionFilter';
 import { SAVER_SCAN_WINDOW_MS } from '../../../saver/application/use-cases/GetSaverOverviewUseCase';
 import { SaverExtractionItemStatus } from '../../../saver/domain/enums/SaverEnums';
 import { PrismaSaverGroupRepository } from '../../../saver/infrastructure/repositories/PrismaSaverGroupRepository';
@@ -83,7 +84,7 @@ export class PrismaTenantUsageReader implements ITenantUsageReader {
   private async countSessions(tenantId: string): Promise<Record<LimitChannel, number>> {
     const rows = await this.prisma.session.groupBy({
       by: ['engine'],
-      where: { tenantId, deletedAt: null },
+      where: { tenantId, deletedAt: null, ...PRODUCT_SESSION_WHERE },
       _count: { _all: true },
     });
     const out: Record<LimitChannel, number> = { whatsapp: 0, telegram: 0 };

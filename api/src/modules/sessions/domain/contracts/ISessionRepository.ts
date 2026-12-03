@@ -9,6 +9,9 @@ export interface SessionCreateData {
   declaredPhone?: string | null;
 }
 
+/** Sessão dedicada é sempre WhatsApp. */
+export type DedicatedSessionCreateData = Omit<SessionCreateData, 'engine'>;
+
 export interface SessionStatusUpdate {
   status: SessionStatus;
   lastConnectedAt?: Date;
@@ -17,7 +20,7 @@ export interface SessionStatusUpdate {
   clearConnectRequest?: boolean;
 }
 
-/** Limite do plano para sessões não excluídas do tenant, contadas por engine (canal). */
+/** Limite do plano para sessões completas não excluídas do tenant, contadas por engine (canal). */
 export interface SessionLimit {
   key: string;
   limit: number;
@@ -32,7 +35,13 @@ export interface ISessionRepository {
    * (lock transacional). Limite atingido → PlanLimitReachedError(key, limit).
    */
   createWithinLimit(data: SessionCreateData, limit: SessionLimit): Promise<Session>;
+  /**
+   * Cria sessão WhatsApp só de aquecimento (`ingestionMode WARMER`), fora do limite de sessões do
+   * plano. NÃO checa vaga: quem chama garante a vaga na mesma transação (ver a implementação).
+   */
+  createDedicated(data: DedicatedSessionCreateData): Promise<Session>;
   findById(id: string, tenantId: string): Promise<Session | null>;
+  /** Todas, inclusive as só de aquecimento (tela de Sessões e suspensão do tenant). */
   findAllByTenant(tenantId: string): Promise<Session[]>;
   /**
    * Sessões de TODOS os tenants a religar no boot: status ativo, ou `DISCONNECTED` com pedido de
@@ -70,7 +79,7 @@ export interface ISessionRepository {
    * Lista vazia não consulta o banco.
    */
   findWithInactiveTenant(sessionIds: readonly string[]): Promise<Array<{ id: string; tenantId: string }>>;
-  /** Sessões não excluídas do tenant, por engine (contador de limite do painel). */
+  /** Sessões completas não excluídas do tenant, por engine (contador de limite do painel). */
   countByEngine(tenantId: string): Promise<Record<string, number>>;
   /** Engine de uma sessão (inclusive excluída), sem tenant: para o roteador de engines. null = inexistente. */
   findEngineById(id: string): Promise<string | null>;

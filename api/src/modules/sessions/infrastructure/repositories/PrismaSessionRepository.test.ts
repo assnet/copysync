@@ -60,7 +60,9 @@ describe('PrismaSessionRepository.createWithinLimit', () => {
     const session = await new PrismaSessionRepository().createWithinLimit(data, limit);
     expect(db.state.ops).toEqual(['lock', 'count', 'create']);
     expect(db.state.lockArgs).toEqual(['session-limit:t1']);
-    expect(db.state.countWhere).toMatchObject({ tenantId: 't1', engine: 'baileys', deletedAt: null });
+    expect(db.state.countWhere).toMatchObject({
+      tenantId: 't1', engine: 'baileys', deletedAt: null, ingestionMode: { not: 'WARMER' },
+    });
     expect(session).toMatchObject({ id: 's-new', tenantId: 't1', status: 'PENDING' });
   });
 

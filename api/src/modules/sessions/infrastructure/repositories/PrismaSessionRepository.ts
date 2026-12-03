@@ -3,7 +3,10 @@ import { prisma } from '../../../../shared/database/prisma.client';
 import { PrismaSessionMapper } from '../mappers/PrismaSessionMapper';
 import { SessionNotFoundError } from '../../../../shared/errors/internal/SessionErrors';
 import { PlanLimitReachedError } from '../../../../shared/errors/internal/PlanErrors';
+import { PRODUCT_SESSION_WHERE } from '../productSessionFilter';
+import { SessionIngestionMode } from '../../domain/enums/SessionIngestionMode';
 import type {
+  DedicatedSessionCreateData,
   ISessionRepository,
   SessionCreateData,
   SessionLimit,
@@ -32,7 +35,7 @@ export class PrismaSessionRepository implements ISessionRepository {
     const raw = await prisma.$transaction(async (tx) => {
       // Chave própria: não disputa o lock da cota de ofertas do mesmo tenant
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'session-limit:' + data.tenantId}::text))`;
-      const used = await tx.session.count({ where: { tenantId: data.tenantId, engine: limit.engine, deletedAt: null } });
+      const used = await tx.session.count({ where: { tenantId: data.tenantId, engine: limit.engine, deletedAt: null, ...PRODUCT_SESSION_WHERE } });
       if (used >= limit.limit) throw new PlanLimitReachedError(limit.key, limit.limit);
       return tx.session.create({
         data: {
@@ -43,6 +46,24 @@ export class PrismaSessionRepository implements ISessionRepository {
           status: 'PENDING',
         },
       });
+    });
+    return PrismaSessionMapper.toDomain(raw);
+  }
+
+  /**
+   * `db`: cliente da transação de quem chama. O módulo dono da vaga abre a transação, toma a própria
+   * trava, conta as vagas e passa o `tx` aqui, para contagem e criação serem atômicas.
+   */
+  async createDedicated(data: DedicatedSessionCreateData, db: Pick<Prisma.TransactionClient, 'session'> = prisma): Promise<Session> {
+    const raw = await db.session.create({
+      data: {
+        tenantId: data.tenantId,
+        name: data.name,
+        engine: 'baileys',
+        declaredPhone: data.declaredPhone ?? null,
+        status: 'PENDING',
+        ingestionMode: SessionIngestionMode.WARMER,
+      },
     });
     return PrismaSessionMapper.toDomain(raw);
   }
@@ -65,7 +86,7 @@ export class PrismaSessionRepository implements ISessionRepository {
   async countByEngine(tenantId: string): Promise<Record<string, number>> {
     const rows = await prisma.session.groupBy({
       by: ['engine'],
-      where: { tenantId, deletedAt: null },
+      where: { tenantId, deletedAt: null, ...PRODUCT_SESSION_WHERE },
       _count: { _all: true },
     });
     return Object.fromEntries(rows.map((r) => [r.engine, r._count._all]));

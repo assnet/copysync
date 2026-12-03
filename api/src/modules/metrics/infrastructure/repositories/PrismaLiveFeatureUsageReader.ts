@@ -122,12 +122,13 @@ export const FEATURE_USAGE_SOURCES: readonly FeatureUsageSourceQuery[] = [
   {
     table: 'sessions',
     keys: ['whatsapp_session', 'telegram_session'],
-    // Regra de `channelForEngine`: só `telegram` é Telegram; engine desconhecida conta como WhatsApp. Inclui removidas.
+    // Regra de `channelForEngine`: só `telegram` é Telegram; engine desconhecida conta como WhatsApp. Inclui removidas;
+    // a só de aquecimento não é uso destes recursos.
     sql: (from, to) => Prisma.sql`
       SELECT ${usageDay('"createdAt"')} AS day, "tenantId",
              CASE WHEN "engine" = 'telegram' THEN 'telegram' ELSE 'whatsapp' END AS cls, count(*)::int AS uses
       FROM "sessions"
-      WHERE ${inPeriod('"createdAt"', from, to)}
+      WHERE ${inPeriod('"createdAt"', from, to)} AND "ingestionMode" <> 'WARMER'
       GROUP BY day, "tenantId", cls`,
     classify: (r) => ({ featureKey: r.cls === 'telegram' ? 'telegram_session' : 'whatsapp_session', kind: 'ACTION' }),
   },
@@ -185,7 +186,7 @@ const FIRST_DATA_BRANCHES: Partial<Record<FeatureUsageKey, Prisma.Sql>> = {
   link_rotation: Prisma.sql`SELECT 'link_rotation' AS key, MIN("createdAt") AS first FROM "link_rotations"`,
   link_rotation_click: Prisma.sql`SELECT 'link_rotation_click' AS key, MIN("createdAt") AS first FROM "link_clicks"`,
   storefront: Prisma.sql`SELECT 'storefront' AS key, MIN("createdAt") AS first FROM "storefront_offers" WHERE "status" IN ('DRAFT', 'PUBLISHED')`,
-  whatsapp_session: Prisma.sql`SELECT 'whatsapp_session' AS key, MIN("createdAt") AS first FROM "sessions" WHERE "engine" <> 'telegram'`,
+  whatsapp_session: Prisma.sql`SELECT 'whatsapp_session' AS key, MIN("createdAt") AS first FROM "sessions" WHERE "engine" <> 'telegram' AND "ingestionMode" <> 'WARMER'`,
   telegram_session: Prisma.sql`SELECT 'telegram_session' AS key, MIN("createdAt") AS first FROM "sessions" WHERE "engine" = 'telegram'`,
   saver_extraction: Prisma.sql`SELECT 'saver_extraction' AS key, MIN("createdAt") AS first FROM "saver_extractions"`,
   affiliate_credentials: Prisma.sql`SELECT 'affiliate_credentials' AS key, MIN("createdAt") AS first FROM "audit_logs" WHERE "action" = 'AFFILIATE_CREDENTIAL_UPSERTED' AND "tenantId" IS NOT NULL`,

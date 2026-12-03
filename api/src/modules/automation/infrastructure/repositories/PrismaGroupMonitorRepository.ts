@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import type {
   ActiveMonitoredGroup, BroadcastGroupInput, IGroupMonitorRepository, MonitoredGroupInput, TenantGroupJids,
 } from '../../domain/contracts/IGroupMonitorRepository';
+import { PRODUCT_SESSION_WHERE } from '../../../sessions/infrastructure/productSessionFilter';
 import type { BroadcastGroup, GroupMonitorConfig, MonitoredGroup } from '../../domain/entities/GroupMonitor';
 import { DEFAULT_MONITOR_SETTINGS, type MonitorSettingsWithWeekdays } from '../../domain/services/monitorSettings';
 import { PrismaGroupMonitorMapper } from '../mappers/PrismaGroupMonitorMapper';
@@ -14,7 +15,7 @@ export class PrismaGroupMonitorRepository implements IGroupMonitorRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async sessionExists(tenantId: string, sessionId: string): Promise<boolean> {
-    return (await this.prisma.session.count({ where: { id: sessionId, tenantId, deletedAt: null } })) > 0;
+    return (await this.prisma.session.count({ where: { id: sessionId, tenantId, deletedAt: null, ...PRODUCT_SESSION_WHERE } })) > 0;
   }
 
   async sessionEngines(tenantId: string, sessionIds: string[]): Promise<Map<string, string>> {

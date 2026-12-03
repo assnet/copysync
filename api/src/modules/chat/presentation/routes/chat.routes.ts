@@ -466,7 +466,7 @@ export async function chatRoutes(app: FastifyInstance): Promise<void> {
       const { tenantId } = request.tenantContext;
       const qs = request.query as Record<string, string | undefined>;
 
-      const useCase = new SuggestContactsUseCase(contactRepo, getActiveEngine() ?? undefined);
+      const useCase = new SuggestContactsUseCase(contactRepo, sessionRepo, getActiveEngine() ?? undefined);
       const suggestions = await useCase.execute({
         tenantId,
         term: qs['q'] ?? '',

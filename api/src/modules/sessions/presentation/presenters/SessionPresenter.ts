@@ -33,6 +33,7 @@ export class SessionPresenter {
       externalRef: session.externalRef,
       status: session.status,
       awaitingCapacity,
+      ingestionMode: session.ingestionMode,
       lastConnectedAt: session.lastConnectedAt?.toISOString() ?? null,
       lastDisconnectedAt: session.lastDisconnectedAt?.toISOString() ?? null,
       lastSeenAt: session.lastSeenAt?.toISOString() ?? null,

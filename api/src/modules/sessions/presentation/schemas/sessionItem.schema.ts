@@ -20,6 +20,8 @@ export const sessionItemSchema = {
     status: { $ref: 'SessionStatus#' },
     // Pedido vivo sem lease vivo (adoção por capacidade); false com a flag desligada.
     awaitingCapacity: { type: 'boolean' },
+    // Texto livre no schema: modo novo não pode derrubar a listagem
+    ingestionMode: { type: 'string' },
     lastConnectedAt: { type: 'string', format: 'date-time', nullable: true },
     lastDisconnectedAt: { type: 'string', format: 'date-time', nullable: true },
     lastSeenAt: { type: 'string', format: 'date-time', nullable: true },
