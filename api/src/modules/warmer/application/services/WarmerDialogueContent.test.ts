@@ -54,6 +54,16 @@ describe('WarmerDialogueContent', () => {
     await expect(compose()).resolves.toMatchObject({ source: 'SCRIPT' });
   });
 
+  it('roteiro que cabe no teto sai inteiro, mesmo maior que o sorteado, e evita os recentes', async () => {
+    const other = { ...SCRIPT, id: 's2' };
+    listScripts.mockResolvedValue([SCRIPT, other]);
+    const result = await content.compose({
+      turns: 2, maxTurns: 8, avoidScriptIds: ['s1'], mediaPercent: { initiator: 0, responder: 0 },
+      settings: settings({ aiPercent: 0 }), now: NOW,
+    });
+    expect(result).toMatchObject({ scriptId: 's2', turns: { length: 3 } });
+  });
+
   it('aiPercent 0 nunca chama a IA; sem roteiro não há conversa', async () => {
     listScripts.mockResolvedValue([]);
     await expect(compose(settings({ aiPercent: 0 }))).resolves.toBeNull();

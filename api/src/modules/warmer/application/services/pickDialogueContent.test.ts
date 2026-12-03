@@ -11,7 +11,7 @@ const sticker = { id: 'm1', kind: WarmerMessageKind.STICKER } as WarmerMediaAsse
 const sequence = (...values: number[]) => () => (values.length > 1 ? values.shift()! : values[0]!);
 
 describe('pickScriptTurns', () => {
-  const options = { turns: 8, maxChars: 50 };
+  const options = { minTurns: 2, maxTurns: 8, maxChars: 50, avoidScriptIds: [] as string[] };
 
   it('usa a mesma variante em todos os turnos, repetindo em turno com menos variantes', () => {
     const s = script('s', [['a0', 'a1', 'a2'], ['b0', 'b1'], ['c0', 'c1', 'c2']]);
@@ -19,9 +19,21 @@ describe('pickScriptTurns', () => {
     expect(pickScriptTurns([s], options, sequence(0, 0.4))?.turns).toEqual(['a1', 'b1', 'c1']);
   });
 
-  it('corta no máximo de turnos pedido', () => {
-    const s = script('s', [['a'], ['b'], ['c'], ['d']]);
-    expect(pickScriptTurns([s], { ...options, turns: 3 }, () => 0)?.turns).toEqual(['a', 'b', 'c']);
+  const sized = (id: string, length: number) => script(id, Array.from({ length }, (_, i) => [`fala ${i}`]));
+
+  it('prefere roteiro inteiro na faixa, depois inteiro mais curto, e só corta se nenhum couber', () => {
+    const [short, fits, long] = [sized('curto', 2), sized('cabe', 4), sized('longo', 6)];
+    const pick = (scripts: WarmerScript[]) => pickScriptTurns(scripts, { ...options, minTurns: 3, maxTurns: 4 }, () => 0);
+    expect(pick([long, short, fits])).toMatchObject({ scriptId: 'cabe', turns: { length: 4 } });
+    expect(pick([long, short])).toMatchObject({ scriptId: 'curto', turns: { length: 2 } });
+    expect(pick([long])).toMatchObject({ scriptId: 'longo', turns: { length: 4 } });
+  });
+
+  it('evita os usados há pouco; se só sobrarem eles, repete em vez de cortar um novo', () => {
+    const pick = (scripts: WarmerScript[], avoidScriptIds: string[]) =>
+      pickScriptTurns(scripts, { ...options, maxTurns: 4, avoidScriptIds }, () => 0)?.scriptId;
+    expect(pick([sized('a', 4), sized('b', 4)], ['a'])).toBe('b');
+    expect(pick([sized('longo', 6), sized('a', 4)], ['a'])).toBe('a');
   });
 
   it('roteiro reprovado, curto demais ou com turno vazio cede a vez a outro; nenhum serve = null', () => {

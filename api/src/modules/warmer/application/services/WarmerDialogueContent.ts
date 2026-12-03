@@ -31,14 +31,23 @@ export class WarmerDialogueContent implements IWarmerDialogueContent {
   }
 
   async compose(input: ComposeWarmerDialogueInput): Promise<WarmerDialogueContentResult | null> {
-    const { turns } = input;
-    const { aiPercent, maxChars } = input.settings.content;
+    const { content, turnsPerDialogue } = input.settings;
+    const { aiPercent, maxChars } = content;
 
     if (this.rng() * 100 < aiPercent) {
       const texts = await this.writeWithAi(input);
       if (texts) return this.result(input, WarmerDialogueSource.AI, null, texts);
     }
-    const picked = pickScriptTurns(await this.deps.scripts.listEnabled(), { turns, maxChars }, this.rng);
+    const picked = pickScriptTurns(
+      await this.deps.scripts.listEnabled(),
+      {
+        minTurns: turnsPerDialogue[0],
+        maxTurns: input.maxTurns ?? input.turns,
+        maxChars,
+        avoidScriptIds: input.avoidScriptIds ?? [],
+      },
+      this.rng,
+    );
     return picked && this.result(input, WarmerDialogueSource.SCRIPT, picked.scriptId, picked.turns);
   }
 
