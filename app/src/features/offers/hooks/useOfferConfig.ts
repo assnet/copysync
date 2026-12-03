@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { offerService } from '@/services/offer.service';
+import { productSessions } from '@/features/sessions/productSessions';
 import { sessionService } from '@/services/session.service';
 import type { OfferConfigResponse, SaveOfferConfigRequest, SessionItem } from '@/types/api.types';
 import { toOfferError } from '../utils/offerErrors';
@@ -26,7 +27,7 @@ export function useOfferConfig() {
     setSessionsFailed(false);
     setSessionsLoading(true);
     try {
-      setSessions((await sessionService.list()).sessions);
+      setSessions(productSessions((await sessionService.list()).sessions));
     } catch {
       setSessionsFailed(true);
     } finally {

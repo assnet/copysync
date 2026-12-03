@@ -9,6 +9,7 @@ import type {
   QuotedMessagePreview,
 } from '@/features/chat/types';
 import { chatService } from '@/services/chat.service';
+import { productSessions } from '@/features/sessions/productSessions';
 import { sessionService } from '@/services/session.service';
 import {
   apiConversationToFrontend,
@@ -222,7 +223,7 @@ export default function ChatPage() {
   const loadSessions = useCallback(() => {
     sessionService
       .list()
-      .then((data) => setSessions(data.sessions ?? []))
+      .then((data) => setSessions(productSessions(data.sessions)))
       .catch((err: unknown) => console.error('Erro ao carregar sessões do chat', err));
   }, []);
 

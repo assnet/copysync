@@ -94,6 +94,8 @@ export interface SessionItem {
   phoneMismatch?: boolean;
   /** Pedido de conexão vivo sem nenhum servidor com vaga para assumir a sessão. */
   awaitingCapacity?: boolean;
+  /** `WARMER` = conectada só para aquecer o número, fora dos outros produtos. Ausente (API antiga) = `FULL`. */
+  ingestionMode?: 'FULL' | 'WARMER';
 }
 
 export interface CreateSessionRequest {

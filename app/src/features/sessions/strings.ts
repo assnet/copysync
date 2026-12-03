@@ -91,6 +91,10 @@ export const sessionStrings = {
       `O WhatsApp conectado não é o número informado (${declared}).`,
     mismatchTooltipTelegram: (declared: string) =>
       `A conta conectada não é do telefone informado (${declared}).`,
+    /** Sessão conectada só para aquecer o número. */
+    warmerOnlyChip: 'Só aquecimento',
+    warmerOnlyTooltip:
+      'Conectada só para aquecer o número. Não aparece em ofertas, monitoramento, chat nem links, e não usa o limite de sessões do plano.',
     deleteTitle: 'Excluir sessão',
     deleteMessage: (name: string) =>
       `Tem certeza que deseja excluir a sessão “${name}”? Esta ação não pode ser desfeita.`,
@@ -266,6 +270,8 @@ export const sessionStrings = {
     title: 'WhatsApp conectado',
     body: 'Agora escolha os grupos que você quer acompanhar. As ofertas deles podem sair com o seu link.',
     connectedAs: 'Número conectado',
+    /** Sessão só de aquecimento: sem próximo passo no Monitoramento. */
+    warmerOnlyBody: 'O número está ligado ao painel só para aquecer. Acompanhe no Aquecedor de Chip.',
     nextMonitoring: 'Ir para o Monitoramento',
     nextLater: 'Fazer isso depois',
     mismatch: (phone: string) =>

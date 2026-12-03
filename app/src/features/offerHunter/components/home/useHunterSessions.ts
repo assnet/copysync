@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { productSessions } from '@/features/sessions/productSessions';
 import { sessionService } from '@/services/session.service';
 import type { SessionItem } from '@/types/api.types';
 
@@ -12,7 +13,7 @@ export function useHunterSessions() {
     setLoading(true);
     setFailed(false);
     try {
-      setSessions((await sessionService.list()).sessions);
+      setSessions(productSessions((await sessionService.list()).sessions));
     } catch {
       setFailed(true);
     } finally {
