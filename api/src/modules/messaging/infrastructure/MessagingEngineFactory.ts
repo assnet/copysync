@@ -6,6 +6,7 @@ import type { IChatConversationRepository } from '../../chat/domain/contracts/IC
 import type { IngestHistorySyncUseCase } from '../../chat/application/use-cases/IngestHistorySyncUseCase';
 import type { IWatchedChannelSource } from '../domain/contracts/IWatchedChannelSource';
 import type { IIncomingMediaPolicy } from '../domain/contracts/IIncomingMediaPolicy';
+import type { ISessionProfileReader } from '../domain/contracts/ISessionProfileReader';
 import type { ISessionLeaseGate } from '../../sessions/domain/contracts/ISessionLeaseRepository';
 import { BaileysMessagingEngineAdapter } from './engines/baileys/BaileysMessagingEngineAdapter';
 import { TelegramMessagingEngineAdapter } from './engines/telegram/TelegramMessagingEngineAdapter';
@@ -29,6 +30,8 @@ export interface MessagingEngineDeps {
   watchedChannels?: IWatchedChannelSource;
   /** Download de mídia recebida por entitlement (`chatIngestComposition`). Ausente: regra atual. */
   mediaPolicy?: IIncomingMediaPolicy;
+  /** Perfil da sessão WhatsApp (completa × só aquecimento). Ausente: sempre completa. */
+  sessionProfiles?: ISessionProfileReader;
 }
 
 /**
@@ -48,6 +51,7 @@ export class MessagingEngineFactory {
           deps.historySyncUseCase,
           deps.leaseGate,
           deps.mediaPolicy,
+          deps.sessionProfiles,
         );
       case 'telegram': {
         if (!env.TELEGRAM_API_ID || !env.TELEGRAM_API_HASH) throw new Error('Telegram engine requires TELEGRAM_API_ID and TELEGRAM_API_HASH');

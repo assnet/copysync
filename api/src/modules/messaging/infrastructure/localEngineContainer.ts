@@ -1,6 +1,7 @@
 import { prisma } from '../../../shared/database/prisma.client';
 import { setActiveEngine } from '../../../shared/engine/activeEngine';
 import { PrismaSessionRepository } from '../../sessions/infrastructure/repositories/PrismaSessionRepository';
+import { PrismaSessionProfileReader } from '../../sessions/infrastructure/repositories/PrismaSessionProfileReader';
 import { PrismaSessionAuthStateRepository } from '../../sessions/infrastructure/repositories/PrismaSessionAuthStateRepository';
 import { sessionLeaseContainer } from '../../sessions/infrastructure/lease/sessionLeaseContainer';
 import { PrismaChatContactRepository } from '../../chat/infrastructure/repositories/PrismaChatContactRepository';
@@ -39,6 +40,7 @@ export function localEngine(): MessagingEngineRouter {
     leaseGate: lease.gate,
     watchedChannels: new PrismaWatchedChannelSource(prisma),
     mediaPolicy: ingestGate.mediaPolicy,
+    sessionProfiles: new PrismaSessionProfileReader(prisma),
   });
   lease.bindSocketControl(engine);
   setActiveEngine(engine);
