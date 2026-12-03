@@ -90,6 +90,18 @@ enum AuditAction {
   SAVER_PLATFORM_EXPORTED
   USAGE_METRICS_VIEWED
   PROXY_SETTINGS_CHANGED
+  // Aquecedor de chip
+  WARMER_NUMBER_ENABLED
+  WARMER_NUMBER_PAUSED
+  WARMER_NUMBER_REMOVED
+  WARMER_TERM_ACCEPTED
+  WARMER_SETTINGS_UPDATED
+  WARMER_ADMIN_ACTION
+  WARMER_EXTRA_NUMBERS_SET
+  WARMER_CONTENT_CHANGED
+  WARMER_GLOBAL_BREAKER_TRIPPED
+  WARMER_RESTRICTION_DETECTED
+  WARMER_RESTRICTION_RESOLVED
 }
 
 enum ExtensionInstallationStatus {
@@ -217,6 +229,9 @@ model Tenant {
   offerWatermark             OfferWatermark?
   saverSessionStates         SaverSessionState[]
   featureUsageDaily          FeatureUsageDaily[]
+  warmerNumbers              WarmerNumber[]
+  warmerRestrictionEvents    WarmerRestrictionEvent[]
+  warmerTermAcceptances      WarmerTermAcceptance[]
 
   @@index([slug])
   @@map("tenants")
@@ -432,6 +447,7 @@ model Session {
   saverExtractions             SaverExtraction[]
   saverExtractionItems         SaverExtractionItem[]
   saverSessionState            SaverSessionState?
+  warmerNumber                 WarmerNumber?
 
   @@index([tenantId])
   @@index([tenantId, status])
@@ -2382,4 +2398,246 @@ model OfferWatermark {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@map("offer_watermarks")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AQUECEDOR DE CHIP (produto `WARMER`)
+// Números dos assinantes conversam só entre si. Estados são texto (enums no domínio). `body` guarda só texto
+// gerado pela plataforma. Índices únicos parciais existem só na migration 20261204090100 (Prisma 5 não declara):
+// telefone entre não removidos, um turno `SENDING` por remetente, uma conversa `RUNNING` por lado, uma restrição
+// aberta por número. Não remover: são as travas de concorrência do motor.
+// ─────────────────────────────────────────────────────────────────────────────
+
+model WarmerNumber {
+  id                  String    @id @default(cuid())
+  tenantId            String
+  sessionId           String    @unique
+  phone               String
+  dedicated           Boolean   @default(false)
+  status              String    @default("ACTIVE") // ACTIVE | PAUSED | REMOVED
+  pauseReason         String? // USER | PROTECTION | RESTRICTION | PLAN_LIMIT | ADMIN
+  enrolledAt          DateTime  @default(now())
+  activeDays          Int       @default(0)
+  lastActiveDayKey    String?   @db.VarChar(10)
+  nextPlanAt          DateTime?
+  dialoguesInitiated  Int       @default(0)
+  breakerState        String    @default("CLOSED") // CLOSED | OPEN | HALF_OPEN
+  breakerUntil        DateTime?
+  breakerReason       String?
+  breakerOpenedAt     DateTime? // última abertura (disjuntor geral)
+  consecutiveFailures Int       @default(0)
+  healthScore         Int?
+  healthAt            DateTime?
+  removedAt           DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  tenant             Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  session            Session                  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  pairsLow           WarmerPair[]             @relation("WarmerPairLow")
+  pairsHigh          WarmerPair[]             @relation("WarmerPairHigh")
+  dialoguesInitiator WarmerDialogue[]         @relation("WarmerDialogueInitiator")
+  dialoguesResponder WarmerDialogue[]         @relation("WarmerDialogueResponder")
+  messagesSent       WarmerMessage[]          @relation("WarmerMessageSender")
+  messagesReceived   WarmerMessage[]          @relation("WarmerMessageRecipient")
+  daily              WarmerNumberDaily[]
+  notifications      WarmerNotification[]
+  restrictionEvents  WarmerRestrictionEvent[]
+
+  @@index([status, nextPlanAt])
+  @@index([tenantId, status])
+  @@index([enrolledAt, id])
+  @@map("warmer_numbers")
+}
+
+/// Criado quando o par conversa pela 1ª vez; ids em ordem crescente.
+model WarmerPair {
+  id             String    @id @default(cuid())
+  lowNumberId    String
+  highNumberId   String
+  dialogues      Int       @default(0) // conversas iniciadas
+  lastDialogueAt DateTime?
+
+  lowNumber  WarmerNumber     @relation("WarmerPairLow", fields: [lowNumberId], references: [id], onDelete: Cascade)
+  highNumber WarmerNumber     @relation("WarmerPairHigh", fields: [highNumberId], references: [id], onDelete: Cascade)
+  history    WarmerDialogue[]
+
+  @@unique([lowNumberId, highNumberId])
+  @@index([highNumberId])
+  @@map("warmer_pairs")
+}
+
+model WarmerDialogue {
+  id          String    @id @default(cuid())
+  pairId      String
+  initiatorId String
+  responderId String
+  strategy    String // RING | COVERAGE | AFFINITY
+  source      String // SCRIPT | AI
+  scriptId    String?
+  turns       Int
+  status      String    @default("RUNNING") // RUNNING | DONE | ABORTED
+  abortReason String?
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  pair      WarmerPair      @relation(fields: [pairId], references: [id], onDelete: Cascade)
+  initiator WarmerNumber    @relation("WarmerDialogueInitiator", fields: [initiatorId], references: [id], onDelete: Cascade)
+  responder WarmerNumber    @relation("WarmerDialogueResponder", fields: [responderId], references: [id], onDelete: Cascade)
+  script    WarmerScript?   @relation(fields: [scriptId], references: [id], onDelete: SetNull)
+  messages  WarmerMessage[]
+
+  @@index([status, startedAt])
+  @@index([startedAt, id])
+  @@index([pairId, startedAt])
+  @@index([initiatorId, startedAt])
+  @@index([responderId, startedAt])
+  @@map("warmer_dialogues")
+}
+
+/// Um turno da conversa; também é a fila (`status` + `dueAt`), pega só pelo worker dono da sessão.
+model WarmerMessage {
+  id                 String    @id @default(cuid())
+  dialogueId         String
+  turn               Int // 0 = iniciador
+  senderId           String
+  recipientId        String
+  senderSessionId    String
+  recipientSessionId String
+  kind               String // TEXT | IMAGE | VOICE | STICKER
+  body               String?
+  mediaAssetId       String?
+  status             String    @default("PLANNED") // PLANNED | DUE | SENDING | SENT | FAILED | SKIPPED
+  dueAt              DateTime?
+  typingMs           Int       @default(0)
+  claimToken         String?
+  claimedAt          DateTime?
+  externalMessageId  String? // id visto pelo remetente
+  inboundExternalId  String? // id visto pelo destinatário
+  sentAt             DateTime?
+  deliveredAt        DateTime?
+  receivedAt         DateTime?
+  readDueAt          DateTime? // quando o destinatário marca como lida; null = nada pendente
+  readAt             DateTime?
+  errorCode          String?
+  createdAt          DateTime  @default(now())
+
+  dialogue   WarmerDialogue    @relation(fields: [dialogueId], references: [id], onDelete: Cascade)
+  sender     WarmerNumber      @relation("WarmerMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient  WarmerNumber      @relation("WarmerMessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  mediaAsset WarmerMediaAsset? @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
+
+  @@unique([dialogueId, turn])
+  @@index([status, dueAt])
+  @@index([recipientSessionId, readDueAt])
+  @@index([externalMessageId])
+  @@index([inboundExternalId])
+  @@index([sentAt]) // janela do mapa e do detector
+  @@index([senderId, sentAt])
+  @@index([recipientId, sentAt])
+  @@map("warmer_messages")
+}
+
+/// Totais por número e dia (`America/Sao_Paulo`). Nunca apagados pela retenção.
+model WarmerNumberDaily {
+  numberId    String
+  dayKey      String @db.VarChar(10) // AAAA-MM-DD
+  sent        Int    @default(0)
+  received    Int    @default(0)
+  delivered   Int    @default(0)
+  read        Int    @default(0)
+  failed      Int    @default(0)
+  rateLimited Int    @default(0)
+  disconnects Int    @default(0)
+  newPartners Int    @default(0)
+  healthScore Int?
+
+  number WarmerNumber @relation(fields: [numberId], references: [id], onDelete: Cascade)
+
+  @@id([numberId, dayKey])
+  @@index([dayKey])
+  @@map("warmer_number_daily")
+}
+
+/// Roteiro da plataforma (sem tenant). `turns`: lista de turnos, cada um com as variantes de texto na
+/// mesma ordem; um índice sorteado vale para a conversa inteira.
+model WarmerScript {
+  id          String   @id @default(cuid())
+  title       String
+  turns       Json
+  enabled     Boolean  @default(true)
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  dialogues WarmerDialogue[]
+
+  @@map("warmer_scripts")
+}
+
+/// Acervo de mídia da plataforma (sem tenant).
+model WarmerMediaAsset {
+  id          String   @id @default(cuid())
+  kind        String // IMAGE | VOICE | STICKER
+  storageKey  String
+  mimeType    String
+  sizeBytes   Int
+  sha256      String   @unique
+  enabled     Boolean  @default(true)
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  messages WarmerMessage[]
+
+  @@map("warmer_media_assets")
+}
+
+/// Aceite do termo: só inclusão.
+model WarmerTermAcceptance {
+  id               String   @id @default(cuid())
+  tenantId         String
+  noticeVersion    String
+  acceptedByUserId String
+  acceptedAt       DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, noticeVersion])
+  @@map("warmer_term_acceptances")
+}
+
+/// Avisos por e-mail já disparados (teto por número, tipo e público).
+model WarmerNotification {
+  id       String   @id @default(cuid())
+  numberId String
+  kind     String // PAUSED | DISCONNECTED | RESTRICTION
+  audience String // TENANT | PLATFORM
+  sentAt   DateTime
+
+  number WarmerNumber @relation(fields: [numberId], references: [id], onDelete: Cascade)
+
+  @@index([numberId, kind, audience, sentAt])
+  @@map("warmer_notifications")
+}
+
+/// Suspeita de restrição. `evidence`: só contagens, ids e códigos, nunca texto nem telefone.
+model WarmerRestrictionEvent {
+  id               String    @id @default(cuid())
+  numberId         String
+  tenantId         String
+  signal           String // WarmerRestrictionSignal
+  evidence         Json
+  detectedAt       DateTime
+  resolvedAt       DateTime?
+  resolvedByUserId String?
+  resolution       String? // RESUMED | REMOVED
+
+  number WarmerNumber @relation(fields: [numberId], references: [id], onDelete: Cascade)
+  tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([numberId, detectedAt])
+  @@index([detectedAt, id])
+  @@index([resolvedAt])
+  @@index([tenantId])
+  @@map("warmer_restriction_events")
 }

@@ -103,7 +103,10 @@ export interface WarmerNumberDaily extends WarmerDailyCounters {
   healthScore: number | null;
 }
 
-/** Roteiro da plataforma. Cada turno é uma lista de alternativas: sorteia-se uma por turno. */
+/**
+ * Roteiro da plataforma. Cada turno é uma lista de variantes na mesma ordem: sorteia-se UM índice por conversa e usa-se
+ * a variante dele em todos os turnos (`variants[i % variants.length]`), senão a conversa perde o sentido.
+ */
 export interface WarmerScript {
   id: string;
   title: string;
