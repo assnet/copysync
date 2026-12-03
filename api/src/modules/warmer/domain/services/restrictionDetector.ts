@@ -2,8 +2,10 @@ import { WarmerRestrictionSignal } from '../enums/WarmerEnums';
 import type { WarmerEngineSettings } from './engineSettings';
 
 /**
- * Falta de entrega entre o número avaliado e um parceiro, na janela `windowMinutes`. Só entra mensagem com o
- * prazo de entrega (`timeouts.deliverySeconds`) vencido: a que ainda está em trânsito não é falha.
+ * Mensagens que não chegaram entre o número avaliado e um parceiro, na janela `windowMinutes`. "Chegou" = recebida
+ * pela sessão do destinatário OU com recibo de entregue/lido (o recibo sozinho depende do aparelho estar ativo).
+ * Só entra envio com o prazo (`timeouts.deliverySeconds`) vencido e cujo destinatário estava com a sessão
+ * conectada: quem consulta filtra, aqui não há como distinguir.
  */
 export interface UndeliveredPeer {
   peerId: string;
@@ -17,7 +19,7 @@ export interface UndeliveredPeer {
   messageIds?: readonly string[];
 }
 
-/** Entrega de um sentido na janela. `undelivered` só conta prazo vencido. */
+/** Um sentido na janela, com as mesmas regras de "chegou" e de filtro de `UndeliveredPeer`. */
 export interface DirectionDelivery {
   senderId: string;
   recipientId: string;
@@ -34,9 +36,9 @@ export interface RestrictionObservation {
   consecutiveRejections?: number;
   rejectionCodes?: readonly string[];
   rateLimitsToday?: number;
-  /** Enviadas pelo número e não entregues, por destinatário. */
+  /** Enviadas pelo número que não chegaram, por destinatário. */
   outbound?: readonly UndeliveredPeer[];
-  /** Enviadas ao número e não entregues, por remetente. */
+  /** Enviadas ao número que não chegaram, por remetente. */
   inbound?: readonly UndeliveredPeer[];
   /** Sem sessão conectada, não receber é esperado: `inbound` só vale com `true`. */
   sessionConnected?: boolean;

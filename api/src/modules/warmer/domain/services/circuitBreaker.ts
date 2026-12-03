@@ -18,7 +18,7 @@ export type BreakerSignal =
   | { type: 'SEND_FAILED' }
   | { type: 'RATE_LIMITED' }
   | { type: 'SESSION_LOGGED_OUT' }
-  /** Envios com prazo de entrega já vencido em janela menor que `openMinutes` (senão a janela antiga reabre). */
+  /** `delivered` = chegou (recebida pelo destinatário ou com recibo). Só envios com prazo já vencido, em janela menor que `openMinutes` (senão a janela antiga reabre). */
   | { type: 'DELIVERY_MEASURED'; sent: number; delivered: number }
   /** Conversa terminou `DONE`: em meia-abertura é o sucesso que fecha. */
   | { type: 'DIALOGUE_DONE' }

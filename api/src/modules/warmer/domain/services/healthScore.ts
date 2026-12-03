@@ -3,6 +3,7 @@ import type { WarmerEngineSettings } from './engineSettings';
 /** Soma dos totais diários do número na janela da nota (7 dias). `sent` não inclui `failed`. */
 export interface HealthTotals {
   sent: number;
+  /** Chegaram: recebidas pela sessão do destinatário OU com recibo de entregue/lido, cada mensagem uma vez. */
   delivered: number;
   read: number;
   received: number;
@@ -11,12 +12,15 @@ export interface HealthTotals {
   disconnects: number;
 }
 
-/** Pontos perdidos quando a taxa vai de perfeita a péssima (somam 100). Base: tentativas = enviadas + falhas. */
+/**
+ * Pontos perdidos quando a taxa vai de perfeita a péssima (somam 100). Base: tentativas = enviadas + falhas.
+ * `read` é quase simbólico: o recibo depende do aparelho do destinatário estar ativo, não da saúde do número.
+ */
 export const HEALTH_RATE_WEIGHTS = {
-  delivered: 45,
-  failed: 30,
+  delivered: 50,
+  failed: 33,
   received: 15,
-  read: 10,
+  read: 2,
 } as const;
 
 /** Pontos perdidos por ocorrência, até o máximo. */

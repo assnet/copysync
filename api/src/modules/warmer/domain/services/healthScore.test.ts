@@ -28,6 +28,10 @@ describe('computeHealthScore', () => {
     expect(scores.at(-1)).toBeLessThan(100);
   });
 
+  it('falta total de recibo de leitura quase não pesa', () => {
+    expect(score({ read: 0 })).toBeGreaterThanOrEqual(98);
+  });
+
   it('fica sempre entre 0 e 100', () => {
     expect(computeHealthScore({ ...empty, failed: 500, rateLimited: 50, disconnects: 50 })).toBe(0);
     expect(score({ delivered: 500, read: 500 })).toBe(100);
