@@ -1,6 +1,7 @@
 import { prisma } from '../../../shared/database/prisma.client';
 import { SecretCipherFactory } from '../../../shared/security/SecretCipherFactory';
 import type { IAiTextGenerator } from '../domain/contracts/IAiTextGenerator';
+import type { IPlatformAiTextGenerator } from '../domain/contracts/IPlatformAiTextGenerator';
 import { PrismaAiSettingsRepository } from './repositories/PrismaAiSettingsRepository';
 import { PrismaAiPlatformProviderRepository } from './repositories/PrismaAiPlatformProviderRepository';
 import { PrismaTenantAiCredentialRepository } from './repositories/PrismaTenantAiCredentialRepository';
@@ -28,6 +29,7 @@ import {
 import { ResolveAiTextProviderUseCase } from '../application/use-cases/ResolveAiTextProviderUseCase';
 import { GetAiStatusUseCase } from '../application/use-cases/GetAiStatusUseCase';
 import { AiTextGeneratorService } from '../application/services/AiTextGeneratorService';
+import { PlatformAiTextService } from '../application/services/PlatformAiTextService';
 
 /**
  * Composição única do módulo `assistants`. Outros módulos só consomem `aiTextGenerator()`
@@ -61,6 +63,7 @@ function build() {
     testCredential: new TestTenantAiCredentialUseCase(credentials, cipher, adapters),
     resolve,
     generator: new AiTextGeneratorService(resolve, adapters, usage) as IAiTextGenerator,
+    platformGenerator: new PlatformAiTextService(settings, providers, cipher, adapters) as IPlatformAiTextGenerator,
   };
 }
 
@@ -74,5 +77,9 @@ export const assistantsContainer = {
   /** Porta de texto por IA para outros módulos (ex. `campaigns`). */
   aiTextGenerator(): IAiTextGenerator {
     return this.useCases().generator;
+  },
+  /** Texto para uso da própria plataforma (sem tenant, sem cota de tenant). Quem usa tem orçamento próprio. */
+  platformAiTextGenerator(): IPlatformAiTextGenerator {
+    return this.useCases().platformGenerator;
   },
 };
