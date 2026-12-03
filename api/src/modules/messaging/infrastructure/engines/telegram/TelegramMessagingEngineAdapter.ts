@@ -831,6 +831,8 @@ export class TelegramMessagingEngineAdapter implements IMessagingEngine, ISessio
   async sendMediaMessage(input: SendMediaMessageInput): Promise<SendMessageResult> {
     const entry = this.requireConnected(input.sessionId);
     const { media } = input;
+    // Fora do try: recusa não é falha de envio (sem MESSAGE_FAILED).
+    if (media.kind === 'sticker') throw new EngineOperationUnsupportedError(ENGINE, 'sendMediaMessage:sticker');
     try {
       const peer = await this.inputPeer(entry, input.to);
       const sent = await entry.client.sendFile(peer, {

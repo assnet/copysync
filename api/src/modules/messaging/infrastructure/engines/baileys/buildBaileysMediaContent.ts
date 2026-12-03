@@ -25,10 +25,13 @@ export type BaileysMediaContent =
     mentions?: string[];
   }
   | { audio: BaileysMediaSource; ptt: true; mimetype: string; seconds?: number; waveform?: Uint8Array }
-  | { document: BaileysMediaSource; mimetype: string; fileName: string; caption?: string; mentions?: string[] };
+  | { document: BaileysMediaSource; mimetype: string; fileName: string; caption?: string; mentions?: string[] }
+  | { sticker: BaileysMediaSource; mimetype: string; width?: number; height?: number };
 
 /** MIME que o WhatsApp exige para tocar como nota de voz. */
 const VOICE_MIME_TYPE = 'audio/ogg; codecs=opus';
+/** Único formato que o WhatsApp exibe como figurinha. */
+const STICKER_MIME_TYPE = 'image/webp';
 /**
  * Documento sem MIME ou nome não pode cair no padrão da lib (`application/pdf` e `file`): um
  * zip chegaria rotulado como PDF.
@@ -58,8 +61,9 @@ function defined<T extends object>(fields: T): T {
  *   como arquivo comum. Sem legenda (nota de voz não tem)
  * - vídeo: nunca como GIF; sem miniatura, a lib gera a dela
  * - documento: sempre com MIME e nome
+ * - figurinha: sempre WebP, sem legenda nem menção
  * - legenda, MIME, duração, dimensões, miniatura e onda vazios ficam de fora
- * - `mentionJids` (JIDs já normalizados pelo adapter) só em imagem, vídeo e documento; voz não
+ * - `mentionJids` (JIDs já normalizados pelo adapter) só em imagem, vídeo e documento
  */
 export function buildBaileysMediaContent(media: OutboundMedia, mentionJids?: string[] | null): BaileysMediaContent {
   const source = { url: media.filePath };
@@ -96,6 +100,13 @@ export function buildBaileysMediaContent(media: OutboundMedia, mentionJids?: str
         fileName: text(media.fileName) ?? DOCUMENT_FALLBACK_FILE_NAME,
         caption,
         mentions,
+      });
+    case 'sticker':
+      return defined({
+        sticker: source,
+        mimetype: STICKER_MIME_TYPE,
+        width: positiveInt(media.width),
+        height: positiveInt(media.height),
       });
   }
 }

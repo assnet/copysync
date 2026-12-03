@@ -142,8 +142,12 @@ export interface SendReactionInput {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Como a mídia chega ao contato: foto, vídeo, nota de voz ou arquivo. */
-export type OutboundMediaKind = 'image' | 'video' | 'voice' | 'document';
+/**
+ * Como a mídia chega ao contato: foto, vídeo, nota de voz, arquivo ou figurinha (WebP, sem legenda
+ * nem menção). `sticker` não é oferecido pelo chat; canal sem suporte lança
+ * `EngineOperationUnsupportedError`.
+ */
+export type OutboundMediaKind = 'image' | 'video' | 'voice' | 'document' | 'sticker';
 
 /**
  * Arquivo pronto para envio, já classificado e processado. A engine lê do disco em stream —
