@@ -247,11 +247,13 @@ function materialInfoInfo(q: SheinCatalogQuery): Obj {
 }
 
 export class SheinCatalogClient implements ISheinCatalogClient {
+  constructor(private readonly fetchFn: typeof fetch = (...a) => globalThis.fetch(...a)) {}
+
   /** Nunca loga token, memberId, palavra-chave, corpo ou URL: só endpoint (nome), status e código. */
   private async post(endpoint: Endpoint, session: SheinSession, body: Obj): Promise<Obj> {
     let res: Response;
     try {
-      res = await fetch(SHEIN_CATALOG_ENDPOINTS[endpoint], {
+      res = await this.fetchFn(SHEIN_CATALOG_ENDPOINTS[endpoint], {
         method: 'POST',
         // Exatos: nenhum header anti-bot (docs/afiliado-shein.md)
         headers: {

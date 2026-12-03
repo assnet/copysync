@@ -41,7 +41,8 @@ export type AuditAction =
   | 'SAVER_PERMISSION_CHANGED'
   | 'SAVER_PLATFORM_VIEWED'
   | 'SAVER_PLATFORM_EXPORTED'
-  | 'USAGE_METRICS_VIEWED';
+  | 'USAGE_METRICS_VIEWED'
+  | 'PROXY_SETTINGS_CHANGED';
 
 export interface CreateAuditLogInput {
   tenantId?: string;

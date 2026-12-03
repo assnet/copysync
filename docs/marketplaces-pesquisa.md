@@ -54,9 +54,18 @@ Magalu: o servidor **nunca** requisita `magazineluiza.com.br`/`federation.*` (40
   desenvolvedor; cobertura da Product Search para a Netshoes (senão não há dado de produto pelo servidor); regra
   sobre WhatsApp/Telegram; conflito de fonte que cita Awin em 2026.
 
+## Proxy de saída (super admin)
+
+Proxy residencial brasileiro só para **trocar o IP de datacenter** estrangeiro da Render por um IP
+legítimo do país da loja é **permitido** e configurável pelo super admin
+([`proxy-marketplaces.md`](proxy-marketplaces.md)): a requisição continua honesta. Isso **não** é
+"contornar proteção". Continua proibido usar proxy (ou qualquer coisa) para furar captcha, WAF ou
+desafio anti-bot ativo: loja que apresenta desafio segue sendo "indisponível", com ou sem proxy.
+
 ## O que não fazer
 
-- Contornar proteção: captcha, stealth, proxy, User-Agent de crawler (Googlebot), cookie de usuário, Wayback.
+- Contornar proteção: captcha, stealth, User-Agent de crawler (Googlebot), cookie de usuário, Wayback.
+  (Proxy só para trocar o IP de datacenter é permitido; ver acima. Proxy para furar desafio, não.)
 - Scraper pago de terceiro (é contornar a proteção por outro).
 - App AliExpress da plataforma para gerar link de cliente.
 - Integrar Pichau ou Netshoes sem os itens "falta para integrar" e sem decisão do dono.

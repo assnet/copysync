@@ -22,6 +22,7 @@ import { ExtensionSettingsPage } from '@/pages/settings/ExtensionSettingsPage';
 import { SubscriptionPage } from '@/pages/settings/SubscriptionPage';
 import { AdminAiPage } from '@/pages/admin/AdminAiPage';
 import { AdminLinkDomainsPage } from '@/pages/admin/AdminLinkDomainsPage';
+import { AdminProxyPage } from '@/pages/admin/AdminProxyPage';
 import { AdminWorkersPage } from '@/pages/admin/AdminWorkersPage';
 import { AdminCostsPage } from '@/pages/admin/AdminCostsPage';
 import { AdminUsagePage } from '@/pages/admin/AdminUsagePage';
@@ -152,6 +153,7 @@ export function AppRoutes() {
             <Route path="/chat" element={<ChatPage />} />
             <Route path="/admin/ai" element={<AdminAiPage />} />
             <Route path="/admin/link-domains" element={<AdminLinkDomainsPage />} />
+            <Route path="/admin/proxy" element={<AdminProxyPage />} />
             <Route path="/admin/workers" element={<AdminWorkersPage />} />
             <Route path="/admin/workers/usage" element={<AdminWorkersPage />} />
             <Route path="/admin/workers/capacity" element={<AdminWorkersPage />} />

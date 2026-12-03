@@ -23,6 +23,8 @@ const SHEIN_GOODS_ID = /^\d{4,12}$/;
 const HTML_ENTITIES: Record<string, string> = { amp: '&', quot: '"', '#39': "'", '#x27': "'", lt: '<', gt: '>' };
 
 export class HttpShortLinkExpander implements IShortLinkExpander {
+  constructor(private readonly fetchFn: typeof fetch = (...a) => globalThis.fetch(...a)) {}
+
   async expand(url: URL): Promise<URL> {
     if (!isSupportedProductUrl(url)) throw new OfferUrlUnsupportedError();
     if (!isShortLink(url)) return url;
@@ -69,7 +71,7 @@ export class HttpShortLinkExpander implements IShortLinkExpander {
   /** Só GET (nunca HEAD); em 2xx o corpo é lido até 32 KiB, nos demais é cancelado. */
   private async requestOnelink(url: URL, signal: AbortSignal): Promise<{ res: Response; html: string | null }> {
     try {
-      const res = await fetch(url, {
+      const res = await this.fetchFn(url, {
         method: 'GET',
         redirect: 'manual',
         signal,
@@ -87,7 +89,7 @@ export class HttpShortLinkExpander implements IShortLinkExpander {
   }
 
   private async send(url: URL, method: 'HEAD' | 'GET', signal: AbortSignal): Promise<Response> {
-    const res = await fetch(url, {
+    const res = await this.fetchFn(url, {
       method,
       redirect: 'manual',
       signal,

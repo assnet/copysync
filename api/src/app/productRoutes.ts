@@ -40,6 +40,7 @@ export const ROUTE_PRODUCT_MAP: Readonly<Record<string, RouteProductClass>> = {
   linkRotationRoutes: 'AFFILIATES',
   linkDomainAdminRoutes: 'TENANT',
   workerAdminRoutes: 'TENANT',
+  proxySettingsRoutes: 'TENANT',
   opsMetricsRoutes: 'TENANT',
   infraCostsRoutes: 'TENANT',
   featureUsageRoutes: 'TENANT',

@@ -46,7 +46,7 @@ describe('buildNavigation', () => {
     const crm = model.products.find((p) => p.key === 'crm-automation')!;
     expect(crm.status).toBe('available');
     expect(crm.children.map((c) => c.path)).toEqual(['/chat']);
-    expect(model.platform.map((l) => l.path)).toEqual(['/admin/ai', '/admin/link-domains', '/admin/workers', '/admin/costs', '/admin/usage', '/admin/redirect-links', '/admin/saver', '/admin/plan-entitlements']);
+    expect(model.platform.map((l) => l.path)).toEqual(['/admin/ai', '/admin/link-domains', '/admin/proxy', '/admin/workers', '/admin/costs', '/admin/usage', '/admin/redirect-links', '/admin/saver', '/admin/plan-entitlements']);
   });
 
   it('uso dos recursos: só super admin, logo depois de custos, sem produto novo', () => {

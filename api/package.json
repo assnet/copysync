@@ -1,6 +1,6 @@
 {
   "name": "CopySync-api",
-  "version": "0.106.2",
+  "version": "0.107.0",
   "description": "CopySync API — Fastify + TypeScript + Prisma + PostgreSQL",
   "private": true,
   "scripts": {
@@ -47,6 +47,7 @@
     "satori": "0.63.2",
     "sharp": "0.34.5",
     "telegram": "2.26.22",
+    "undici": "^6.21.0",
     "ws": "^8.19.0",
     "zod": "^3.23.8"
   },

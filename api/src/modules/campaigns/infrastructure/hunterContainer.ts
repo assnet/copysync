@@ -7,6 +7,7 @@ import { PrismaOfferHunterSettingsRepository } from './repositories/hunter/Prism
 import { PrismaOfferGeneratorConfigRepository } from './repositories/PrismaOfferGeneratorConfigRepository';
 import { PrismaBroadcastGroupUsageReader } from './repositories/PrismaBroadcastGroupUsageReader';
 import { SheinCatalogClient } from './http/SheinCatalogClient';
+import { marketplaceFetch } from '../../../shared/proxy/proxyContainer';
 import { HuntProviderRegistry } from './hunter/HuntProviderRegistry';
 import { SheinHuntProviderAdapter } from './hunter/providers/SheinHuntProviderAdapter';
 import { createMercadoLivreHuntAdapter } from './hunter/providers/mercadoLivreHuntAdapter';
@@ -49,7 +50,7 @@ const configs  = lazy(() => new PrismaOfferGeneratorConfigRepository(prisma));
 const groupUsage = lazy(() => new PrismaBroadcastGroupUsageReader(prisma));
 /** Uma entrada por marca do caçador (sessão, catálogo, URL do produto, hosts de foto). */
 const providers = lazy(() => new HuntProviderRegistry([
-  new SheinHuntProviderAdapter(new SheinCatalogClient()),
+  new SheinHuntProviderAdapter(new SheinCatalogClient(marketplaceFetch('SHEIN'))),
   createMercadoLivreHuntAdapter(),
 ]));
 const ranker   = lazy(() => new AiHuntCandidateRanker(new LazyAiTextGenerator()));

@@ -53,8 +53,10 @@ function parseAccountTags(json: unknown): MlAccountTags {
 
 /** Nunca loga cookie, header, corpo ou segredo: só status/código. */
 export class MercadoLivreAffiliateClient implements IMercadoLivreAffiliateClient {
+  constructor(private readonly fetchFn: typeof fetch = (...a) => globalThis.fetch(...a)) {}
+
   private bootstrap(sessionCookies: Record<string, string>) {
-    return bootstrapMercadoLivreSession(sessionCookies, { log });
+    return bootstrapMercadoLivreSession(sessionCookies, { log, fetchFn: this.fetchFn });
   }
 
   async getActiveTag(cookies: Record<string, string>): Promise<string | null> {
@@ -97,7 +99,7 @@ export class MercadoLivreAffiliateClient implements IMercadoLivreAffiliateClient
       };
       if (csrf) headers['X-Csrf-Token'] = csrf;
 
-      res = await fetch(`${ML_BASE}${CREATE_LINK_PATH}`, {
+      res = await this.fetchFn(`${ML_BASE}${CREATE_LINK_PATH}`, {
         method: 'POST',
         headers,
         body,
@@ -165,7 +167,7 @@ export class MercadoLivreAffiliateClient implements IMercadoLivreAffiliateClient
       };
       if (csrf) headers['X-Csrf-Token'] = csrf;
 
-      res = await fetch(`${ML_BASE}${TAGS_PATH}`, {
+      res = await this.fetchFn(`${ML_BASE}${TAGS_PATH}`, {
         method: 'GET',
         headers,
         signal: AbortSignal.timeout(TIMEOUT_MS),

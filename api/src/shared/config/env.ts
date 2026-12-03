@@ -46,6 +46,8 @@ const envSchema = z.object({
     .default('false'),
   /** Trava manual da versão do WhatsApp Web (`2.3000.N`). Vazia = descoberta automática. Só emergência. */
   BAILEYS_WA_VERSION: z.string().optional(),
+  /** Endpoint usado pelo teste de conectividade do proxy de marketplaces (devolve o IP de saída). */
+  PROXY_TEST_URL: z.string().url().default('https://api.ipify.org?format=json'),
   SESSION_BOOTSTRAP_ON_STARTUP: z
     .string()
     .transform((v) => v === 'true')

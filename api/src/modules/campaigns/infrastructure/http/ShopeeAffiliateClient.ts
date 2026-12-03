@@ -79,6 +79,9 @@ function mapErrorCode(code: number | null): Error {
 }
 
 export class ShopeeAffiliateClient implements IShopeeAffiliateClient {
+  // `fetchFn` injetável (proxy opcional); default lê o global na chamada (compatível com `vi.stubGlobal`).
+  constructor(private readonly fetchFn: typeof fetch = (...a) => globalThis.fetch(...a)) {}
+
   async getProduct(cred: ShopeeCredential, ref: ShopeeProductRef): Promise<ShopeeProduct | null> {
     if (!DIGITS.test(ref.shopId) || !DIGITS.test(ref.itemId)) {
       throw new OfferUrlUnsupportedError('Invalid product reference');
@@ -116,7 +119,7 @@ export class ShopeeAffiliateClient implements IShopeeAffiliateClient {
 
     let res: Response;
     try {
-      res = await fetch(ENDPOINT, {
+      res = await this.fetchFn(ENDPOINT, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

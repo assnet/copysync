@@ -27,6 +27,8 @@ import { KabumCatalogClient } from './http/KabumCatalogClient';
 import { HttpShortLinkExpander } from './http/HttpShortLinkExpander';
 import { HttpOfferImageFetcher } from './http/HttpOfferImageFetcher';
 import { HttpProductPageReader } from './http/HttpProductPageReader';
+import { marketplaceFetch } from '../../../shared/proxy/proxyContainer';
+import type { AffiliateProvider } from '../../integrations/domain/enums/AffiliateProvider';
 import { LazyAiTextGenerator } from './adapters/LazyAiTextGenerator';
 import { ResolveProductDataUseCase } from '../application/use-cases/ResolveProductDataUseCase';
 import { ResolveAffiliateProductUseCase } from '../application/use-cases/ResolveAffiliateProductUseCase';
@@ -105,9 +107,18 @@ const riskGate = lazy((): IMarketplaceRiskGate => {
   const repo = createMarketplaceRiskAcceptanceRepository();
   return { isAccepted: (t, p, scope) => isMarketplaceRiskAccepted(repo, t, p, scope) };
 });
-// Uma instância para os três use cases (gerador, monitoramento, vitrine/story)
-const shein        = lazy(() => new SheinAffiliateClient());
-const kabum        = lazy(() => new KabumCatalogClient());
+// Uma instância para os três use cases (gerador, monitoramento, vitrine/story).
+// Clientes HTTP com `fetch` do proxy por marketplace (super admin; fallback direto). Shopee recebe
+// o fetch que respeita a config mas fica fora do conjunto padrão de proxy (API oficial não geobloqueia).
+const shein        = lazy(() => new SheinAffiliateClient(marketplaceFetch('SHEIN')));
+const kabum        = lazy(() => new KabumCatalogClient(Date.now, marketplaceFetch('KABUM')));
+const shopee       = lazy(() => new ShopeeAffiliateClient(marketplaceFetch('SHOPEE')));
+const mercadoLivre = lazy(() => new MercadoLivreAffiliateClient(marketplaceFetch('MERCADO_LIVRE')));
+const expander     = lazy(() => new HttpShortLinkExpander(marketplaceFetch('SHOPEE')));
+// Reader atende vários providers por URL: factory resolve o proxy pelo provider detectado.
+const pageReader   = lazy(() => new HttpProductPageReader((p) => marketplaceFetch(p as AffiliateProvider)));
+// Imagens vêm de CDNs (sem geobloqueio observado): fetch direto, sem proxy.
+const imageFetcher = lazy(() => new HttpOfferImageFetcher());
 const mediaStore   = lazy(
   () => new MediaOfferStore({
     files:   () => mediaContainer.mediaFileStore,
@@ -164,9 +175,9 @@ const generate = lazy(() => new GenerateOfferUseCase({
   offers:       offers(),
   entitlements: entitlements(),
   affiliateProducts: affiliateProduct(),
-  shopee:       new ShopeeAffiliateClient(),
-  pageReader:   new HttpProductPageReader(),
-  imageFetcher: new HttpOfferImageFetcher(),
+  shopee:       shopee(),
+  pageReader:   pageReader(),
+  imageFetcher: imageFetcher(),
   mediaStore:   mediaStore(),
   kabum:        kabum(),
   texts:        texts(),
@@ -195,15 +206,15 @@ const pauseAll    = lazy(() => new PauseAllSendsUseCase({ pauses: pauses() }));
 const resumeAll   = lazy(() => new ResumeAllSendsUseCase({ pauses: pauses(), dispatches: dispatches(), configs: configs() }));
 // Núcleo do link do tenant (sem expandir, plano nem pausa): monitoramento e, depois, o Resolve
 const tenantLinkComposer = lazy(() => new TenantAffiliateLinkComposer({
-  shopee: new ShopeeAffiliateClient(),
-  mercadoLivre: new MercadoLivreAffiliateClient(),
-  pageReader: new HttpProductPageReader(),
+  shopee: shopee(),
+  mercadoLivre: mercadoLivre(),
+  pageReader: pageReader(),
   shein: shein(),
   riskGate: riskGate(),
   kabum: kabum(),
 }));
 const tenantLinks = lazy(() => new BuildTenantAffiliateLinkUseCase({
-  expander: new HttpShortLinkExpander(),
+  expander: expander(),
   audience: marketplaceAudience(),
   credentials: credentialGateway(),
   entitlements: entitlements(),
@@ -211,12 +222,12 @@ const tenantLinks = lazy(() => new BuildTenantAffiliateLinkUseCase({
 }));
 const enqueue     = lazy(() => new EnqueueOfferUseCase({ offers: offers(), dispatches: dispatches() }));
 const products    = lazy(() => new ResolveProductDataUseCase({
-  shopee: new ShopeeAffiliateClient(), pageReader: new HttpProductPageReader(), imageFetcher: new HttpOfferImageFetcher(), mediaStore: mediaStore(),
+  shopee: shopee(), pageReader: pageReader(), imageFetcher: imageFetcher(), mediaStore: mediaStore(),
   kabum: kabum(),
 }));
 // Link colado → marketplace, dono e dados do produto, sem foto (página de ofertas)
 const affiliateProduct = lazy(() => new ResolveAffiliateProductUseCase({
-  expander: new HttpShortLinkExpander(), credentials: credentials(), composer: tenantLinkComposer(), products: products(),
+  expander: expander(), credentials: credentials(), composer: tenantLinkComposer(), products: products(),
   shein: shein(), entitlements: entitlements(), riskGate: riskGate(), audience: marketplaceAudience(),
 }));
 const processDue  = lazy(() => new ProcessDueOfferDispatchesUseCase({

@@ -35,7 +35,13 @@ function safeCookieValue(token: string | null | undefined): string | null {
  * marketplace, `redirect: 'manual'` revalidando cada salto, 8 s para a cadeia inteira, corpo
  * cortado em 2 MB no stream, só `text/html`. Log só com host e path: nunca header, cookie ou query.
  */
+/** Factory de fetch por marketplace: o reader atende vários providers por URL (ML, Amazon, …). */
+export type ProductPageFetchFactory = (provider: string) => typeof fetch;
+
 export class HttpProductPageReader implements IProductPageReader {
+  // Default: fetch global (sem proxy). O container injeta uma factory que resolve o proxy por provider.
+  constructor(private readonly fetchFactory: ProductPageFetchFactory = () => (...a) => globalThis.fetch(...a)) {}
+
   async read(input: ReadProductPageInput): Promise<ProductPageData | null> {
     const provider = detectMarketplace(input.url);
     if (!provider || !isSupportedProductUrl(input.url)) return null;
@@ -47,6 +53,7 @@ export class HttpProductPageReader implements IProductPageReader {
     if (provider === 'KABUM' || provider === 'MAGALU' || provider === 'ALIEXPRESS') return null;
     const ssid = safeCookieValue(input.mercadoLivreCookies?.ssid);
     const signal = AbortSignal.timeout(TIMEOUT_MS);
+    const fetchFn = this.fetchFactory(provider);
 
     // ML: lê a URL canônica do produto (sem slug/query de carrinho); quem chama mantém a colada
     let current = (provider === 'MERCADO_LIVRE' && canonicalMercadoLivreProductUrl(input.url)) || input.url;
@@ -58,7 +65,7 @@ export class HttpProductPageReader implements IProductPageReader {
           'Accept-Language': 'pt-BR,pt;q=0.9',
         };
         if (ssid && sendsMlCookie(current)) headers.Cookie = `ssid=${ssid}`;
-        const res = await fetch(current, { method: 'GET', redirect: 'manual', signal, headers });
+        const res = await fetchFn(current, { method: 'GET', redirect: 'manual', signal, headers });
 
         const location = res.headers.get('location');
         if (res.status >= 300 && res.status < 400 && location) {

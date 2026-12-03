@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   BadgePercent, Bookmark, ChartColumn, Send, Bot, Crown, EyeOff, Flame, Globe, LayoutDashboard, Link2,
-  Contact, GraduationCap, KeyRound, MessagesSquare, Receipt, SlidersHorizontal, Server, Settings, Settings2, Signpost, Stamp, Tag, UserRoundPlus,
+  Contact, GraduationCap, KeyRound, MessagesSquare, Network, Receipt, SlidersHorizontal, Server, Settings, Settings2, Signpost, Stamp, Tag, UserRoundPlus,
   Users, UsersRound, Workflow,
 } from 'lucide-react';
 import { MODULE_ICONS } from './icons';
@@ -15,6 +15,7 @@ import { workersAdminStrings } from '@/features/workersAdmin/strings';
 import { infraCostsStrings } from '@/features/infraCosts/strings';
 import { featureUsageStrings } from '@/features/featureUsage/strings';
 import { redirectLinksStrings } from '@/features/redirectLinks/strings';
+import { proxyAdminStrings } from '@/features/proxyAdmin/strings';
 import { tutorialsStrings } from '@/features/tutorials/strings';
 import { saverStrings } from '@/features/saver/strings';
 import { navigationStrings as s } from './strings';
@@ -197,6 +198,7 @@ export function buildNavigation({ isSuperAdmin, offerHunterVisible, watermarkVis
       ? [
           { key: 'admin-ai', label: aiStrings.admin.navLabel, path: '/admin/ai', icon: Bot },
           { key: 'admin-link-domains', label: linkDomainsAdminStrings.navLabel, path: '/admin/link-domains', icon: Globe },
+          { key: 'admin-proxy', label: proxyAdminStrings.navLabel, path: '/admin/proxy', icon: Network },
           { key: 'admin-workers', label: workersAdminStrings.navLabel, path: '/admin/workers', icon: Server, matchPrefix: '/admin/workers' },
           { key: 'admin-costs', label: infraCostsStrings.navLabel, path: '/admin/costs', icon: Receipt, matchPrefix: '/admin/costs' },
           { key: 'admin-usage', label: featureUsageStrings.navLabel, path: USAGE_PATH, icon: ChartColumn, matchPrefix: USAGE_PATH },

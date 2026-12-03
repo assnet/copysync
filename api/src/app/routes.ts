@@ -9,6 +9,7 @@ import { subscriptionRoutes } from '../modules/tenants/presentation/routes/subsc
 import { meRoutes } from '../modules/users/presentation/routes/me.routes';
 import { sessionRoutes } from '../modules/sessions/presentation/routes/session.routes';
 import { workerAdminRoutes } from '../modules/sessions/presentation/routes/workerAdmin.routes';
+import { proxySettingsRoutes } from '../modules/tenants/presentation/routes/proxySettings.routes';
 import { opsMetricsRoutes } from '../modules/metrics/presentation/routes/opsMetrics.routes';
 import { infraCostsRoutes } from '../modules/metrics/presentation/routes/infraCosts.routes';
 import { featureUsageRoutes } from '../modules/metrics/presentation/routes/featureUsage.routes';
@@ -148,6 +149,8 @@ export async function registerRoutes(app: AnyFastifyInstance): Promise<void> {
 
   // ── Workers de sessão: ocupação e aguardando capacidade (super admin) ──────
   await app.register(workerAdminRoutes, { prefix: `${env.API_PREFIX}/admin/workers` });
+  // Proxy de leitura dos marketplaces (super admin): config cifrada, nunca chama a Render
+  await app.register(proxySettingsRoutes, { prefix: `${env.API_PREFIX}/admin/proxy-settings` });
   // Métricas de recursos (MQ-25): só tabelas locais, nunca a Render na requisição
   await app.register(opsMetricsRoutes, { prefix: `${env.API_PREFIX}/admin/ops/metrics` });
   // Custos da infraestrutura: preços em USD, rateio por plano (só tabelas locais)

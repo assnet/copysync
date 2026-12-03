@@ -77,11 +77,13 @@ export interface MlBootstrapOptions {
    * host…) = indisponível. Padrão `false` (createLink: todo salto fora do hub = recusada). O hub passa `true`.
    */
   onlyLoginRedirectIsRejected?: boolean;
+  /** `fetch` injetável (proxy opcional); default = global. */
+  fetchFn?: typeof fetch;
 }
 
 export async function bootstrapMercadoLivreSession(
   sessionCookies: Record<string, string>,
-  { log, forbiddenIsRejected = true, onlyLoginRedirectIsRejected = false }: MlBootstrapOptions,
+  { log, forbiddenIsRejected = true, onlyLoginRedirectIsRejected = false, fetchFn = (...a) => globalThis.fetch(...a) }: MlBootstrapOptions,
 ): Promise<MlBootstrapResult> {
   const cookieHeader = buildCookieHeader(sessionCookies);
   if (!cookieHeader) throw new AffiliateCredentialRejectedError(ML_PROVIDER);
@@ -93,7 +95,7 @@ export async function bootstrapMercadoLivreSession(
   for (let hop = 0; ; hop++) {
     let res: Response;
     try {
-      res = await fetch(current, {
+      res = await fetchFn(current, {
         method: 'GET',
         headers: { 'User-Agent': ML_USER_AGENT, Accept: 'text/html', Cookie: buildCookieHeader(jar) },
         redirect: 'manual',

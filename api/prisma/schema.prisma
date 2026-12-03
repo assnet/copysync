@@ -89,6 +89,7 @@ enum AuditAction {
   SAVER_PLATFORM_VIEWED
   SAVER_PLATFORM_EXPORTED
   USAGE_METRICS_VIEWED
+  PROXY_SETTINGS_CHANGED
 }
 
 enum ExtensionInstallationStatus {

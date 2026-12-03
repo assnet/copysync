@@ -103,6 +103,8 @@ async function readLimited(res: Response): Promise<string> {
 }
 
 export class SheinAffiliateClient implements ISheinAffiliateClient {
+  constructor(private readonly fetchFn: typeof fetch = (...a) => globalThis.fetch(...a)) {}
+
   /** Nunca loga token, memberId, corpo ou URL: só status/código. */
   async getProductShare(session: SheinSession, goodsId: string): Promise<SheinProductShare | null> {
     if (!DIGITS.test(goodsId)) return null;
@@ -110,7 +112,7 @@ export class SheinAffiliateClient implements ISheinAffiliateClient {
 
     let res: Response;
     try {
-      res = await fetch(ENDPOINT, {
+      res = await this.fetchFn(ENDPOINT, {
         method: 'POST',
         headers: {
           token: session.token,

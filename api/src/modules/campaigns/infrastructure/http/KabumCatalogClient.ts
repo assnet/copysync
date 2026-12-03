@@ -118,7 +118,11 @@ function unavailable(data: Obj, msg: string): never {
 }
 
 export class KabumCatalogClient implements IKabumCatalogClient {
-  constructor(private readonly now: () => number = Date.now) {}
+  // `fetchFn` é o ÚLTIMO param (não inverter com `now`: o teto chama `new KabumCatalogClient(() => now)`).
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly fetchFn: typeof fetch = (...a) => globalThis.fetch(...a),
+  ) {}
 
   /** Loga só status e motivo; nunca corpo nem URL. */
   async getProduct(productId: string): Promise<KabumProduct | null> {
@@ -126,7 +130,7 @@ export class KabumCatalogClient implements IKabumCatalogClient {
 
     let res: Response;
     try {
-      res = await fetch(`${KABUM_CATALOG_PRODUCT_URL}/${productId}`, {
+      res = await this.fetchFn(`${KABUM_CATALOG_PRODUCT_URL}/${productId}`, {
         method: 'GET',
         headers: { accept: 'application/json', 'User-Agent': USER_AGENT },
         redirect: 'manual',

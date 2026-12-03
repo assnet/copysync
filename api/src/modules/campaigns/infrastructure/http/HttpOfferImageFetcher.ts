@@ -19,6 +19,9 @@ export function isAllowedImageUrl(url: URL): boolean {
 }
 
 export class HttpOfferImageFetcher implements IOfferImageFetcher {
+  // `fetchFn` é o fetch injetável (proxy); o método `fetch` abaixo é a API do contrato — não colidem.
+  constructor(private readonly fetchFn: typeof fetch = (...a) => globalThis.fetch(...a)) {}
+
   async fetch(raw: string): Promise<FetchedOfferImage | null> {
     let url: URL;
     try {
@@ -35,7 +38,7 @@ export class HttpOfferImageFetcher implements IOfferImageFetcher {
 
     let res: Response;
     try {
-      res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
+      res = await this.fetchFn(url, { redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
     } catch (err) {
       log.warn({ ...where, reason: (err as Error)?.name }, 'Falha ao baixar imagem');
       return null;

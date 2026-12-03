@@ -11,6 +11,20 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Added
 
+#### Backend (api/) — proxy de leitura dos marketplaces ([`docs/proxy-marketplaces.md`](../docs/proxy-marketplaces.md))
+
+- **`shared/proxy/*`** (novo, api 0.107.0) — proxy HTTP configurável só por super admin para a leitura dos marketplaces (Render em US recebe 403/captcha de lojas BR). `ProxySettings` (tipos + `isProxyEnabledFor`/`isSupportedProxyUrl`/`sanitizeMarketplaces`), `PrismaProxySettingsRepository` (key `proxy` em `platform_settings`, senha cifrada em base64 via `ISecretCipher` AAD `platform:proxy`, CAS por `updatedAt`), `ProxySettingsProvider` (cache 60 s, `undici.ProxyAgent`, resiliente a erro de banco), `createMarketplaceFetch` (fetch com proxy + fallback direto: erro de conexão reexecuta direto; 407/502/503/504 só em GET/HEAD), `proxyContainer` (`marketplaceFetch(provider)`).
+- **`shared/proxy/*` → clientes HTTP** — `KabumCatalogClient`, `HttpProductPageReader`, `ShopeeAffiliateClient`, `MercadoLivreAffiliateClient` (+ `mercadoLivreBootstrap`), `SheinAffiliateClient`, `SheinCatalogClient`, `HttpShortLinkExpander` recebem `fetch` injetado (último param; default global). `offersContainer`/`hunterContainer` consolidam instâncias em singletons e injetam o proxy por marketplace. Shopee fora do conjunto padrão (API oficial não geobloqueia); imagens sempre diretas.
+- **`modules/tenants/.../ProxySettingsUseCases.ts`**, **`presentation/routes/proxySettings.routes.ts`**, **`presentation/schemas/proxySettings.schema.ts`**, **`infrastructure/proxySettingsContainer.ts`** — rotas `/admin/proxy-settings` (`GET`/`PUT`/`POST test`), só super admin. `PUT` com CAS (`expectedUpdatedAt`, 409), senha nunca devolvida nem logada, auditoria `PROXY_SETTINGS_CHANGED` sem a senha; `POST /test` prova a conectividade e devolve latência + IP de saída.
+- **`shared/errors/internal/ProxySettingsErrors.ts`** (novo) — `INVALID_PROXY_SETTINGS` (400), `PROXY_SETTINGS_CONFLICT` (409).
+- **`prisma/schema.prisma`**, migration **`20261203090000_add_audit_action_proxy_settings`** — enum `AuditAction` ganha `PROXY_SETTINGS_CHANGED`.
+- **`shared/config/env.ts`** — `PROXY_TEST_URL` (default `https://api.ipify.org?format=json`) para o teste de conexão.
+- **`package.json`** — `undici ^6.21.0` como dependência (ProxyAgent não é importável só por rodar Node 22).
+
+#### Painel (app/) — `proxyAdmin` ([`docs/proxy-marketplaces.md`](../docs/proxy-marketplaces.md))
+
+- **`pages/admin/AdminProxyPage.tsx`**, **`features/proxyAdmin/*`**, **`services/adminProxy.service.ts`**, **`routes/AppRoutes.tsx`**, **`features/navigation/model.ts`** — tela `/admin/proxy` (super admin): liga/desliga, URL, usuário/senha (cifrada, "Alterar"/"Remover"), marketplaces (vazio = todos), botão "Testar conexão" com latência e IP. Dark/light e responsivo; textos em `strings.ts`.
+
 #### Painel (app/) — `tutorials` ([`docs/tutoriais.md`](../docs/tutoriais.md))
 
 - **`features/tutorials/*`**, **`routes/AppRoutes.tsx`**, **`features/navigation/model.ts`** — aba **Tutoriais** em Afiliados (`/affiliates/tutorials`, app 0.120.0): vitrine de 13 aulas em 3 trilhas, hero com aula em destaque, painel de trilha guiada (anel/barra), busca (`/`), filtros por estado e trilha, copiar link (`?aula=`), player em diálogo com retomada no ponto salvo e navegação anterior/próxima. Progresso (`progress.ts`) fica no navegador, por usuário, via `usePersistedState` escopo `browser`; conclusão automática aos 90% ou pelo botão. Ponto lido do iframe por `postMessage` (`youtubeBridge.ts`), sem carregar script do YouTube (CSP intacto). Aulas 7, 9 e 10 entram com vídeo em app 0.122.1 (as 13 aulas reproduzíveis).
