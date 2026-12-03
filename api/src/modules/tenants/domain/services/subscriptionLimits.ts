@@ -39,6 +39,8 @@ export interface SubscriptionUsage {
   saverContacts: number;
   /** Saver: leituras de grupo nas últimas 24 h corridas, sem as canceladas (`countScansSince`). */
   saverGroupScans: number;
+  /** Aquecedor: vagas ocupadas, a mesma contagem da trava de habilitação (`countWarmerSlots`). */
+  warmerNumbers: number;
 }
 
 export interface SubscriptionLimitItem extends SubscriptionLimitItemDef {
@@ -123,7 +125,7 @@ export const SUBSCRIPTION_LIMIT_ITEMS: readonly SubscriptionLimitItemDef[] = [
   item(ENTITLEMENT_KEYS.SAVER_CONTACTS, 'count', 'SAVER'),
   item(ENTITLEMENT_KEYS.SAVER_GROUP_SCANS_PER_DAY, 'daily', 'SAVER'),
   feature(ENTITLEMENT_KEYS.SAVER_AUTO_REFRESH_ENABLED, 'SAVER'),
-  /** Aquecedor: plano + extras do tenant, ausente = 0; sem contador de uso por ora (`used` null). */
+  /** Aquecedor: plano + extras do tenant, ausente = 0; `used` = vagas ocupadas. */
   item(ENTITLEMENT_KEYS.WARMER_NUMBERS, 'count', 'WARMER'),
 ];
 
@@ -167,6 +169,7 @@ function usedOf(def: SubscriptionLimitItemDef, usage: SubscriptionUsage): number
   if (def.key === ENTITLEMENT_KEYS.SAVER_GROUPS) return usage.saverGroups;
   if (def.key === ENTITLEMENT_KEYS.SAVER_CONTACTS) return usage.saverContacts;
   if (def.key === ENTITLEMENT_KEYS.SAVER_GROUP_SCANS_PER_DAY) return usage.saverGroupScans;
+  if (def.key === ENTITLEMENT_KEYS.WARMER_NUMBERS) return usage.warmerNumbers;
   const c = KEY_TO_COUNT.get(def.key);
   return c ? usage[c.kind][c.channel] : null;
 }

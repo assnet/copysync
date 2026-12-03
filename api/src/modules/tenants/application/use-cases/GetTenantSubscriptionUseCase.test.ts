@@ -19,6 +19,7 @@ const USAGE: SubscriptionUsage = {
   saverGroups: 3,
   saverContacts: 120,
   saverGroupScans: 4,
+  warmerNumbers: 2,
 };
 
 function tenant(over: Partial<TenantProps> = {}): Tenant {

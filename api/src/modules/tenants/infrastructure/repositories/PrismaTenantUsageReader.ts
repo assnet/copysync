@@ -11,6 +11,7 @@ import { PRODUCT_SESSION_WHERE } from '../../../sessions/infrastructure/productS
 import { SAVER_SCAN_WINDOW_MS } from '../../../saver/application/use-cases/GetSaverOverviewUseCase';
 import { SaverExtractionItemStatus } from '../../../saver/domain/enums/SaverEnums';
 import { PrismaSaverGroupRepository } from '../../../saver/infrastructure/repositories/PrismaSaverGroupRepository';
+import { countWarmerSlots } from '../../../warmer/infrastructure/repositories/warmerSlots';
 import { PrismaSaverMembershipRepository } from '../../../saver/infrastructure/repositories/PrismaSaverMembershipRepository';
 
 /** Mesmo filtro de `PrismaOfferRepository` (`countsTowardGeneratorQuota`): o caçador tem teto próprio (D4). */
@@ -30,7 +31,8 @@ const generatorOffersSince = (tenantId: string, since: Date): Prisma.OfferWhereI
  * - etiquetas do ML: conjunto **efetivo** (`effectiveLinkedIdentifiers` com o limite do plano), o mesmo
  *   `used` de `GET …/MERCADO_LIVRE/identifiers`; plano rebaixado não mostra uso acima do limite;
  * - Saver: os mesmos contadores de `GetSaverOverviewUseCase` (grupos não removidos pelo repositório do Saver,
- *   contatos distintos vinculados a esses grupos, leituras nas últimas 24 h corridas sem as canceladas).
+ *   contatos distintos vinculados a esses grupos, leituras nas últimas 24 h corridas sem as canceladas);
+ * - Aquecedor: vagas ocupadas pela mesma contagem da trava de habilitação.
  */
 export class PrismaTenantUsageReader implements ITenantUsageReader {
   constructor(
@@ -42,7 +44,7 @@ export class PrismaTenantUsageReader implements ITenantUsageReader {
     const since = startOfDayInZone(this.now());
     const [
       sessions, groups, linkRotations, offerGenerationsToday, offerHunterFindsToday, aiRequestsToday, mercadoLivreAffiliateTags,
-      saverGroups, saverContacts, saverGroupScans,
+      saverGroups, saverContacts, saverGroupScans, warmerNumbers,
     ] = await Promise.all([
       this.countSessions(tenantId),
       this.countGroups(tenantId),
@@ -54,10 +56,11 @@ export class PrismaTenantUsageReader implements ITenantUsageReader {
       new PrismaSaverGroupRepository(this.prisma).countActive(tenantId),
       new PrismaSaverMembershipRepository(this.prisma).countDistinctContacts(tenantId),
       this.countSaverScans(tenantId),
+      countWarmerSlots(this.prisma, tenantId),
     ]);
     return {
       sessions, ...groups, linkRotations, offerGenerationsToday, offerHunterFindsToday, aiRequestsToday, mercadoLivreAffiliateTags,
-      saverGroups, saverContacts, saverGroupScans,
+      saverGroups, saverContacts, saverGroupScans, warmerNumbers,
     };
   }
 
