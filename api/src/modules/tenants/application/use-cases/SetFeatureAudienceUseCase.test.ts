@@ -61,7 +61,7 @@ describe('FeatureAudienceReader', () => {
     let saved = {};
     let initial = true;
     const reader = new FeatureAudienceReader({ get: async () => saved }, () => ({
-      offer_hunter_enabled: initial, saver: true,
+      offer_hunter_enabled: initial, saver: true, warmer: true,
       marketplace_kabum_enabled: true, marketplace_magalu_enabled: true, marketplace_aliexpress_enabled: true,
       offer_clean_image_enabled: true, offer_watermark_enabled: true,
     }));
