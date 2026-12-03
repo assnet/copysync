@@ -1,6 +1,7 @@
 // Dublês só para os testes dos use cases do painel do Aquecedor.
 import { vi } from 'vitest';
 import type { CreateAuditLogInput } from '../../../../shared/audit/IAuditLogRepository';
+import type { WarmerAdminNumberRow } from '../../domain/contracts/IWarmerAdminReader';
 import type { WarmerSessionRef } from '../../domain/contracts/IWarmerSessionReader';
 import type { WarmerDailyCounters, WarmerNumber } from '../../domain/entities/WarmerEntities';
 import { WarmerBreakerState, WarmerNumberStatus } from '../../domain/enums/WarmerEnums';
@@ -51,4 +52,11 @@ export const fakeTerms = (accepted = true) => ({
   find: vi.fn(async (tenantId: string, noticeVersion: string) =>
     accepted ? { tenantId, noticeVersion, acceptedByUserId: 'u1', acceptedAt: NOW } : null),
   accept: vi.fn(async (input: { tenantId: string; noticeVersion: string; acceptedByUserId: string; acceptedAt: Date }) => input),
+});
+
+export const platformActor = (isSuperAdmin = true) => ({ userId: 'root', isSuperAdmin });
+
+export const adminRow = (number: WarmerNumber = warmerNumber(), over: Partial<WarmerAdminNumberRow> = {}): WarmerAdminNumberRow => ({
+  number, tenantName: 'Loja', sessionName: 'Vendas', sessionStatus: 'CONNECTED', sessionPhone: number.phone,
+  ownerWorkerId: 'w1', today: counters(), openRestriction: null, ...over,
 });
