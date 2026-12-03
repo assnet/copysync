@@ -11,6 +11,7 @@ import type {
   WarmerStrategy,
 } from '../enums/WarmerEnums';
 import type { BreakerSnapshot } from '../services/circuitBreaker';
+import type { RestrictionEvidence } from '../services/restrictionDetector';
 
 /** Sessão habilitada no módulo. */
 export interface WarmerNumber extends BreakerSnapshot {
@@ -76,6 +77,7 @@ export interface WarmerMessage {
   /** Id visto pelo destinatário (pode ser outro); é o que vai em `markMessagesRead`. */
   inboundExternalId: string | null;
   sentAt: Date | null;
+  /** Chegou: recibo de entrega ou de leitura, ou recebimento confirmado pela nossa sessão do destinatário. */
   deliveredAt: Date | null;
   receivedAt: Date | null;
   /** Quando o destinatário deve marcar como lida; null = nada pendente. */
@@ -137,15 +139,12 @@ export interface WarmerTermAcceptance {
   acceptedAt: Date;
 }
 
-/** Só contagens, ids de mensagem e códigos: nunca texto nem telefone. */
-export type WarmerRestrictionEvidence = Record<string, unknown>;
-
 export interface WarmerRestrictionEvent {
   id: string;
   numberId: string;
   tenantId: string;
   signal: WarmerRestrictionSignal;
-  evidence: WarmerRestrictionEvidence;
+  evidence: RestrictionEvidence;
   detectedAt: Date;
   resolvedAt: Date | null;
   /** null com `resolvedAt` preenchido = resolvido pelo sistema (sessão excluída). */

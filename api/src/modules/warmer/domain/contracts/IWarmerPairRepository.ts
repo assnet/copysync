@@ -1,3 +1,5 @@
+import type { ExchangeTotal } from '../services/exchangeMap';
+
 /** Histórico do par; ids em ordem crescente (`lowNumberId < highNumberId`). */
 export interface WarmerPairHistory {
   lowNumberId: string;
@@ -10,17 +12,9 @@ export interface WarmerPairHistory {
   dialoguesToday: number;
 }
 
-/** Mensagens enviadas em um sentido na janela. */
-export interface WarmerDirectionTotal {
-  senderId: string;
-  recipientId: string;
-  sent: number;
-  delivered: number;
-}
-
 export interface IWarmerPairRepository {
   /** Só pares com os dois lados em `numberIds`; par que nunca conversou não aparece. */
   listHistory(numberIds: readonly string[], dayStart: Date): Promise<WarmerPairHistory[]>;
-  /** Totais por sentido de mensagens enviadas em `[from, to)`; com `focusNumberId`, só as dele. */
-  directionTotals(window: { from: Date; to: Date; focusNumberId?: string }): Promise<WarmerDirectionTotal[]>;
+  /** Totais por sentido das mensagens enviadas em `[from, to)`, do conjunto inteiro (entrada de `buildExchangeMap`). */
+  directionTotals(window: { from: Date; to: Date }): Promise<ExchangeTotal[]>;
 }

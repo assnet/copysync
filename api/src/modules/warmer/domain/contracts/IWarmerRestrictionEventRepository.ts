@@ -1,10 +1,11 @@
-import type { WarmerNumber, WarmerRestrictionEvent, WarmerRestrictionEvidence } from '../entities/WarmerEntities';
+import type { WarmerNumber, WarmerRestrictionEvent } from '../entities/WarmerEntities';
 import type { WarmerRestrictionSignal } from '../enums/WarmerEnums';
+import type { RestrictionEvidence } from '../services/restrictionDetector';
 
 export interface OpenWarmerRestrictionInput {
   numberId: string;
   signal: WarmerRestrictionSignal;
-  evidence: WarmerRestrictionEvidence;
+  evidence: RestrictionEvidence;
   now: Date;
   /** Descanso dos parceiros das conversas encerradas. */
   partnersNextPlanAt: Date | null;
@@ -35,10 +36,13 @@ export interface IWarmerRestrictionEventRepository {
    */
   openAndPause(input: OpenWarmerRestrictionInput): Promise<{ event: WarmerRestrictionEvent; number: WarmerNumber } | null>;
   /**
-   * Fecha o evento e volta para `ACTIVE` em meia-abertura enquanto `ativos < limite` (senão `PlanLimitReachedError`).
+   * Fecha o evento e volta para `ACTIVE` em meia-abertura enquanto `ativos < limite` (senão `PlanLimitReachedError`),
+   * com o mesmo descanso inicial de `resume`.
    * null = de outra conta ou sem restrição aberta.
    */
   resolveAndResume(input: ResolveWarmerRestrictionInput, limit: number): Promise<WarmerNumber | null>;
+  /** Números retomados por decisão humana desde `since`: a janela do detector ainda traz as falhas de antes. */
+  resumedNumberIdsSince(since: Date): Promise<string[]>;
   /** Super admin, do mais novo ao mais antigo, keyset. */
   listForPlatform(
     filter: { open?: boolean; numberId?: string },

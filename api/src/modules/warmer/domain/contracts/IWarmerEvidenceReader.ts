@@ -1,16 +1,7 @@
-/** Entrega de um sentido na janela. Entregue = recibo do remetente OU recebimento confirmado pelo destinatário. */
-export interface WarmerDeliveryStat {
-  senderId: string;
-  recipientId: string;
-  delivered: number;
-  /** Enviadas há mais que o prazo de entrega e ainda sem confirmação. */
-  undelivered: number;
-  /** Até 10 ids, das mais novas (evidência). */
-  undeliveredMessageIds: string[];
-}
+import type { DirectionDelivery } from '../services/restrictionDetector';
 
 export interface WarmerSendRejections {
-  /** Falhas de envio seguidas (sem nenhum envio certo no meio), das mais novas às mais antigas. */
+  /** Falhas de envio seguidas (sem nenhum envio certo no meio), da mais nova à mais antiga. Inclui as transitórias. */
   errorCodes: string[];
   messageIds: string[];
 }
@@ -18,10 +9,11 @@ export interface WarmerSendRejections {
 /** Evidência do detector de restrição (WARM-33): só contagens, ids e códigos. */
 export interface IWarmerEvidenceReader {
   /**
-   * Todos os sentidos com mensagem enviada em `[from, now]`, da plataforma inteira: a culpa depende de como os
-   * parceiros vão com os demais. `undeliveredBefore` = agora − prazo de entrega.
+   * Todos os sentidos com envio desde `from`, da plataforma inteira (entrada de `deliveryPeersOf`): a culpa depende de
+   * como os parceiros vão com os demais. "Entregue" = recibo de entrega ou leitura OU recebimento na nossa sessão. "Sem entrega" só conta com o prazo vencido (`undeliveredBefore` = agora −
+   * prazo) e se a sessão do destinatário está conectada, com lease vivo, desde antes do envio: fora do ar, nada gera confirmação.
    */
-  deliveryStats(window: { from: Date; undeliveredBefore: Date }): Promise<WarmerDeliveryStat[]>;
+  deliveryStats(window: { from: Date; undeliveredBefore: Date }): Promise<DirectionDelivery[]>;
   /** Números com a sessão conectada e lease vivo agora (`UNREACHABLE_INBOUND` só vale para eles). */
   connectedNumberIds(numberIds: readonly string[]): Promise<Set<string>>;
   /** Falhas seguidas mais recentes do número desde `since`, no máximo `limit`. */

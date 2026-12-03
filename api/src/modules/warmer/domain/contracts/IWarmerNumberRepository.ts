@@ -1,6 +1,11 @@
+import type { Session } from '../../../sessions/domain/entities/Session';
+import type { DedicatedSessionCreateData } from '../../../sessions/domain/contracts/ISessionRepository';
 import type { WarmerDailyCounters, WarmerNumber } from '../entities/WarmerEntities';
 import type { WarmerAbortReason, WarmerPauseReason } from '../enums/WarmerEnums';
 import type { BreakerSnapshot } from '../services/circuitBreaker';
+
+/** Espera entre entrar no conjunto e a 1ª conversa: o chat relê a lista de supressão a cada 60 s. */
+export const WARMER_ENTRY_REST_MS = 120_000;
 
 /**
  * `used` = sessões dedicadas não excluídas (inclusive ainda sem conectar) + números não dedicados não removidos.
@@ -15,7 +20,6 @@ export interface WarmerSlotUsage {
 export interface EnableWarmerNumberInput {
   tenantId: string;
   sessionId: string;
-  phone: string;
   now: Date;
 }
 
@@ -85,7 +89,17 @@ export interface WarmerSuppressionEntry {
   dedicated: boolean;
 }
 
-/** Métodos com `tenantId` filtram por ele (outra conta = não existe); os demais são do motor/super admin. */
+/** Sessão dedicada conectada que nunca teve número (nem removido: o que o cliente removeu não volta sozinho). */
+export interface WarmerDedicatedSession {
+  tenantId: string;
+  sessionId: string;
+  phone: string;
+}
+
+/**
+ * Métodos com `tenantId` filtram por ele (outra conta = não existe); os demais são do motor/super admin.
+ * Habilitar e retomar marcam `nextPlanAt` ≥ agora + `WARMER_ENTRY_REST_MS`.
+ */
 export interface IWarmerNumberRepository {
   /** Não removidos, do mais antigo ao mais novo. */
   listByTenant(tenantId: string): Promise<WarmerNumber[]>;
@@ -98,24 +112,31 @@ export interface IWarmerNumberRepository {
 
   /**
    * Habilita sob a trava de vaga do tenant; removido volta ao dia 1 mantendo o disjuntor (em meia-abertura se saiu por
-   * restrição). Já habilitado = devolve como está. Sem vaga: `PlanLimitReachedError`; telefone em uso por outra
-   * sessão: `WarmerNumberAlreadyEnrolledError`; sessão de outra conta/excluída: `WarmerSessionNotEligibleError`.
+   * restrição). Já habilitado = devolve como está. Telefone preso a número de
+   * sessão excluída é solto aqui mesmo (remove o antigo e herda o disjuntor). Sem vaga: `PlanLimitReachedError`; telefone em uso por outra
+   * sessão: `WarmerNumberAlreadyEnrolledError`; sessão de outra conta, excluída, Telegram ou não conectada:
+   * `WarmerSessionNotEligibleError`. O telefone vem da sessão conectada, nunca do declarado.
    */
   enableWithinLimit(input: EnableWarmerNumberInput, limit: number): Promise<WarmerNumber>;
   /**
-   * Executa `work` (criar a sessão dedicada) com a vaga garantida pela mesma trava. `work` usa a própria conexão e
-   * precisa ser curto: criar a linha, nunca conectar. Sem vaga: `PlanLimitReachedError`.
+   * Cria a sessão só para aquecer ocupando a vaga, na mesma trava e transação (não conecta nem habilita o número: isso é
+   * `enableWithinLimit` ao conectar, que não gasta outra vaga). Sem vaga: `PlanLimitReachedError`.
    */
-  withFreeSlot<T>(tenantId: string, limit: number, work: () => Promise<T>): Promise<T>;
+  createDedicatedSession(data: DedicatedSessionCreateData, limit: number): Promise<Session>;
 
   /** `ACTIVE` → `PAUSED` + conversas encerradas. null = não estava ativo. */
   pause(input: PauseWarmerNumberInput): Promise<WarmerNumber | null>;
+  /** Sem `tenantId` = plataforma inteira (manutenção). */
+  listDedicatedAwaitingEnrollment(tenantId?: string): Promise<WarmerDedicatedSession[]>;
+
   /** `PAUSED` → `ACTIVE` enquanto `ativos < limite` (senão `PlanLimitReachedError`). null = não retomável. */
   resume(input: ResumeWarmerNumberInput, limit: number): Promise<WarmerNumber | null>;
   /** → `REMOVED` + conversas encerradas + restrição fechada. null = já removido ou de outra conta. */
   remove(input: RemoveWarmerNumberInput): Promise<WarmerNumber | null>;
   /** Pausa por `PLAN_LIMIT` os ativos além do limite (os mais novos). Devolve os pausados. */
   pauseExcess(tenantId: string, limit: number, now: Date): Promise<WarmerNumber[]>;
+  /** `PAUSED` por `PLAN_LIMIT`, todas as contas, do mais antigo ao mais novo (retomar quando o limite volta). */
+  listPausedByPlanLimit(): Promise<WarmerNumber[]>;
   /** Remove os números cuja sessão foi excluída. */
   removeForDeletedSessions(now: Date): Promise<WarmerNumber[]>;
   listTenantsWithActive(): Promise<string[]>;

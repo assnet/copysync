@@ -111,6 +111,11 @@ export interface IWarmerMessageQueue {
   canStillSend(messageId: string, claimToken: string, workerId: string): Promise<boolean>;
   /** Id pré-gerado (mídia), gravado antes do envio para o recibo rápido casar. */
   attachExternalId(messageId: string, claimToken: string, externalMessageId: string): Promise<boolean>;
+  /**
+   * Devolve o turno para a fila com novo prazo (janela fechou ou motor desligado durante o "digitando"). Só antes de
+   * qualquer envio: false, sem efeito, se o claim não é meu, já há id externo ou a conversa não está em andamento.
+   */
+  releaseSend(input: { messageId: string; claimToken: string; dueAt: Date }): Promise<boolean>;
   /** `SENT` + diário + dia ativo + disjuntor. null = o claim não é mais meu. */
   confirmSent(input: ConfirmWarmerSentInput): Promise<WarmerBreakerOutcome | null>;
   /** `FAILED`/`SKIPPED` + conversa encerrada + diário + disjuntor. null = o claim não é mais meu. */
@@ -124,9 +129,9 @@ export interface IWarmerMessageQueue {
    * chegar antes da confirmação do envio), conferindo o texto. null = não é do motor.
    */
   findInbound(input: FindWarmerInboundInput): Promise<WarmerInboundMatch | null>;
-  /** Recebida (prova a entrega) + próximo turno ou fim da conversa + diário. Idempotente. */
+  /** Recebida (prova a entrega: conta `delivered` do remetente se o recibo ainda não contou) + próximo turno ou fim da conversa + diário. Idempotente. */
   confirmReceived(input: ConfirmWarmerReceivedInput): Promise<WarmerReceivedOutcome>;
-  /** Recibo do remetente + diário. false = não é do motor ou já registrado. */
+  /** Recibo do remetente + diário (`delivered` e `read` somam uma vez por mensagem, em qualquer ordem). false = não é do motor ou já registrado. */
   recordReceipt(input: WarmerReceiptInput): Promise<boolean>;
 
   closeStuck(input: CloseStuckInput): Promise<CloseStuckResult>;
