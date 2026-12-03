@@ -41,3 +41,29 @@ export class WarmerSettingsConflictError extends AppError {
     super('WARMER_SETTINGS_CONFLICT', 'Warm-up settings were changed by someone else', 409);
   }
 }
+
+/**
+ * Por que a ação não vale para o número agora. `RESTRICTION`: só pelo caminho de retomar após restrição. `ADMIN`:
+ * pausado pelo suporte, o cliente não retoma.
+ */
+export type WarmerActionRefusal = 'RESTRICTION' | 'ADMIN' | 'NOT_ACTIVE' | 'NOT_PAUSED' | 'NOT_RESTRICTED';
+
+export class WarmerActionNotAllowedError extends AppError {
+  constructor(reason: WarmerActionRefusal) {
+    super('WARMER_ACTION_NOT_ALLOWED', `Action not allowed for this warm-up number: ${reason}`, 409, { reason });
+  }
+}
+
+/** Cursor adulterado, vencido ou de outro filtro: o painel recomeça da primeira página. */
+export class WarmerCursorInvalidError extends AppError {
+  constructor() {
+    super('WARMER_CURSOR_INVALID', 'Page cursor is invalid or expired, reload the list', 400, { field: 'cursor' });
+  }
+}
+
+/** `field` = caminho com pontos do campo a corrigir. */
+export class WarmerSettingsInvalidError extends AppError {
+  constructor(field: string, message: string) {
+    super('WARMER_SETTINGS_INVALID', `Invalid warm-up setting "${field}": ${message}`, 400, { field });
+  }
+}
