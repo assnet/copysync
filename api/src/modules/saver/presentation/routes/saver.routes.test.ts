@@ -17,6 +17,8 @@ const st = vi.hoisted(() => ({
   memberOf: true,
   superAdminOnly: true,
   products: new Set<string>(),
+  /** O que o hook de audiência enxerga; igual a `products`, salvo no teste que simula o produto caindo depois do gate. */
+  audienceProducts: new Set<string>(),
 }));
 
 vi.mock('../../../../shared/database/prisma.client', () => ({ prisma: {} }));
@@ -103,7 +105,10 @@ vi.mock('../../infrastructure/saverContainer', () => ({
   saverContainer: fake.container,
   saverTenantUseCases: fake.tenant,
   saverPlatformUseCases: fake.platform,
-  saverAudience: { reader: () => ({ superAdminOnly: async () => st.superAdminOnly }) },
+  saverAudience: {
+    reader: () => ({ superAdminOnly: async () => st.superAdminOnly }),
+    products: () => ({ has: async (_t: string, p: string) => st.audienceProducts.has(p) }),
+  },
 }));
 
 /** Toda rota `/saver/*` com gate (método, path, corpo). */
@@ -149,7 +154,7 @@ beforeEach(async () => {
   st.role = 'ADMIN';
   st.memberOf = true;
   st.superAdminOnly = false;
-  st.products = new Set(['SAVER']);
+  st.products = st.audienceProducts = new Set(['SAVER']);
   await build();
 });
 afterEach(async () => { await app.close(); });
@@ -175,19 +180,40 @@ describe('gate de produto em /saver/*', () => {
 describe('audiência "Só super admin"', () => {
   beforeEach(() => { st.superAdminOnly = true; });
 
-  it('tenant com plano Saver → 403 SAVER_UNAVAILABLE; /access falso', async () => {
+  it('conta com o produto Saver ativo vê e usa: 2xx em toda rota e /access verdadeiro', async () => {
+    for (const [m, p, body] of GATED) expect((await call(m, `/api/saver${p}`, body)).statusCode, `${m} ${p}`).toBeLessThan(300);
+    expect((await call('GET', '/api/saver/access')).json().data).toEqual({ visible: true });
+  });
+
+  it('conta sem o produto segue como antes: 403 PRODUCT_UNAVAILABLE do gate e /access falso', async () => {
+    st.products = st.audienceProducts = new Set(['AFFILIATES']);
     for (const [m, p, body] of GATED) {
       const res = await call(m, `/api/saver${p}`, body);
       expect(res.statusCode, `${m} ${p}`).toBe(403);
-      expect(JSON.stringify(res.json())).toContain('SAVER_UNAVAILABLE');
+      expect(JSON.stringify(res.json()), `${m} ${p}`).toContain('PRODUCT_UNAVAILABLE');
     }
     expect((await call('GET', '/api/saver/access')).json().data).toEqual({ visible: false });
   });
 
+  it('o hook confere o produto por conta própria: passou do gate mas sem produto → 403 SAVER_UNAVAILABLE', async () => {
+    st.audienceProducts = new Set();
+    for (const [m, p, body] of GATED) {
+      const res = await call(m, `/api/saver${p}`, body);
+      expect(res.statusCode, `${m} ${p}`).toBe(403);
+      expect(JSON.stringify(res.json()), `${m} ${p}`).toContain('SAVER_UNAVAILABLE');
+    }
+  });
+
+  it('/access: produto ativo de OUTRA conta não abre o item a quem não é membro dela', async () => {
+    st.memberOf = false;
+    expect((await call('GET', '/api/saver/access')).json().data).toEqual({ visible: false });
+    expect((await call('GET', '/api/saver/access', undefined, {})).json().data).toEqual({ visible: false });
+  });
+
   it('super admin (mesmo sem produto) → 200; /access verdadeiro', async () => {
     st.isSuperAdmin = true;
-    st.products = new Set();
-    expect((await call('GET', '/api/saver/overview')).statusCode).toBe(200);
+    st.products = st.audienceProducts = new Set();
+    for (const [m, p, body] of GATED) expect((await call(m, `/api/saver${p}`, body)).statusCode, `${m} ${p}`).toBeLessThan(300);
     expect((await call('GET', '/api/saver/access')).json().data).toEqual({ visible: true });
   });
 });
@@ -207,7 +233,7 @@ describe('audiência aberta', () => {
   });
 
   it('/access não depende do produto (o cadeado vem do acesso por produto)', async () => {
-    st.products = new Set();
+    st.products = st.audienceProducts = new Set();
     expect((await call('GET', '/api/saver/access')).json().data).toEqual({ visible: true });
     expect(reader.has).not.toHaveBeenCalledWith(expect.anything(), 'SAVER', expect.anything());
   });
