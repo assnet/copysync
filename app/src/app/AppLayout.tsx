@@ -26,6 +26,7 @@ import {
 import { useOfferHunterAccess } from '@/features/offerHunter/hooks/useOfferHunterAccess';
 import { useOfferWatermarkAccess } from '@/features/offerWatermark/hooks/useOfferWatermarkAccess';
 import { useSaverAccess } from '@/features/saver/hooks/useSaverAccess';
+import { useWarmerAccess } from '@/features/warmer/hooks/useWarmerAccess';
 import { usePageViewReporter } from '@/features/featureUsage/hooks/usePageViewReporter';
 import { NavLinkItem } from './nav/NavLinkItem';
 import { ProductNavItem } from './nav/ProductNavItem';
@@ -341,11 +342,13 @@ export function AppLayout() {
   const { visible: watermarkVisible } = useOfferWatermarkAccess();
   // Saver: audiência pela API (mesma consulta do guard `SaverRoute`); falso some com o produto inteiro.
   const { visible: saverVisible } = useSaverAccess();
+  // Aquecedor de Chip: mesma regra (consulta dividida com o guard `WarmerRoute`)
+  const { visible: warmerVisible } = useWarmerAccess();
   // Produtos do tenant ativo: produto fora do plano aparece com cadeado (só a vitrine).
   const productAccess = useProductAccess();
   const navModel = useMemo(
-    () => buildNavigation({ isSuperAdmin, offerHunterVisible, watermarkVisible, saverVisible, products: productAccess.products }),
-    [isSuperAdmin, offerHunterVisible, watermarkVisible, saverVisible, productAccess.products],
+    () => buildNavigation({ isSuperAdmin, offerHunterVisible, watermarkVisible, saverVisible, warmerVisible, products: productAccess.products }),
+    [isSuperAdmin, offerHunterVisible, watermarkVisible, saverVisible, warmerVisible, productAccess.products],
   );
   const nav = useNavigationState(navModel, location.pathname);
   // Visita de tela (uso dos recursos): só item do menu, 1 por dia × conta × tela por aba; nunca bloqueia.
