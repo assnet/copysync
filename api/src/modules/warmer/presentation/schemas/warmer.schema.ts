@@ -45,6 +45,8 @@ const sessionItem = object({
 const term = object({ version: string, accepted: boolean });
 
 export const accessResponse = envelope(object({ visible: boolean }));
+/** Vitrine: só o limite exibido, por plano. */
+export const plansResponse = envelope(object({ plans: { type: 'array', items: object({ planSlug: string, numbers: integer }) } }));
 export const overviewResponse = envelope(object({
   slots: object({ used: integer, limit: integer }),
   term,

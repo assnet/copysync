@@ -1,7 +1,7 @@
 import { apiClient } from './apiClient';
 import type { ApiSuccess } from '@/types/api.types';
 import type {
-  CreateDedicatedSessionInput, DedicatedSession, WarmerAccess, WarmerOverview, WarmerSessionItem,
+  CreateDedicatedSessionInput, DedicatedSession, WarmerAccess, WarmerOverview, WarmerPlanLimits, WarmerSessionItem,
 } from '@/features/warmer/types';
 
 const BASE = '/warmer';
@@ -13,6 +13,12 @@ export const warmerService = {
   async getAccess(): Promise<WarmerAccess> {
     const res = await apiClient.get<ApiSuccess<WarmerAccess>>(`${BASE}/access`);
     return res.data.data;
+  },
+
+  /** Limites gravados dos planos, para a vitrine. Fora do gate de produto; fora da audiência, 404. */
+  async getPlans(): Promise<WarmerPlanLimits[]> {
+    const res = await apiClient.get<ApiSuccess<{ plans: WarmerPlanLimits[] }>>(`${BASE}/plans`);
+    return res.data.data.plans;
   },
 
   /** A própria leitura habilita a sessão só de aquecimento que acabou de conectar. */

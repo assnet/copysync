@@ -27,8 +27,11 @@ export const warmerPlansStrings = {
     annualOptions: (installment: number, cash: number) => `12x de ${formatPrice(installment)} no cartão ou ${formatPrice(cash)} à vista`,
     /** No mensal: quanto sai o mês no anual. */
     annualTeaser: (installment: number) => `No anual sai por ${formatPrice(installment)}/mês`,
+    /** Rótulo ao lado do número em destaque. */
     numbers: (n: number) => (n === 1 ? 'número aquecendo' : 'números aquecendo ao mesmo tempo'),
-    numbersAria: (n: number) => (n === 1 ? '1 número aquecendo' : `Até ${n} números aquecendo ao mesmo tempo`),
+    numbersValue: (n: number) => n.toLocaleString('pt-BR'),
+    numbersAria: (n: number) =>
+      n === 0 ? 'Nenhum número aquecendo' : n === 1 ? '1 número aquecendo' : `Até ${n.toLocaleString('pt-BR')} números aquecendo ao mesmo tempo`,
     fit: (fit: string) => `Ideal para ${fit}`,
     ctaTooltip: 'Abre o pagamento seguro em uma nova aba. O plano é liberado na sua conta assim que o pagamento for aprovado.',
     currentCta: 'Plano ativo',

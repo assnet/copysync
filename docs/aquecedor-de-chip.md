@@ -19,7 +19,7 @@ o WhatsApp não confirma bloqueio.
 | `warmer_numbers` (números aquecendo) | 1 | 5 | 15 |
 | `whatsapp_sessions` / `telegram_sessions` (compartilhadas) | 0 / 0 | 0 / 0 | 0 / 0 |
 
-- `warmer_numbers` é editável por plano em `/admin/plan-entitlements` (inteiro 1–500, sem ilimitado; ver [`acesso-por-produto.md`](acesso-por-produto.md)). Reduzir pausa os ativos além do limite (`pauseExcess`), sem apagar. A vitrine (`features/warmer/plans/catalog.ts`) segue fixa em 1/5/15: mudou o preset de um plano à venda, atualizar a vitrine.
+- `warmer_numbers` é editável por plano em `/admin/plan-entitlements` (inteiro 1–500, sem ilimitado; ver [`acesso-por-produto.md`](acesso-por-produto.md)). Reduzir pausa os ativos além do limite (`pauseExcess`), sem apagar. A vitrine acompanha sozinha: lê o preset gravado por `GET /warmer/plans` (seção Vitrine); `features/warmer/plans/catalog.ts` (1/5/15) é só o padrão enquanto carrega ou se a leitura falhar.
 - Vagas = `warmer_numbers` (preset) + `warmer_extra_numbers` (por conta, 0–500, só super admin). Ausente,
   `null` ou inválido = **0**; nunca ilimitado. Conta **sem o produto ativo = 0 vagas**, também para o super admin: não há
   modo piloto como no Saver.
@@ -232,6 +232,13 @@ Variáveis em `hubEmailMapping.ts`, **iguais** às da central: variável fora da
   `/affiliates/plans`, ver [`planos.md`](planos.md)): herói com o selo de 7 dias, o desenho "computador desligado → nuvem →
   número aquecendo" e o seletor Mensal/Anual; cartões (PRO "Mais escolhido", plano atual "Seu plano"); cartão da garantia ao
   lado de "Antes de assinar"; diferenciais; 3 passos; número extra; 5 perguntas; faixa de confiança.
+  - Quantidade de números: a gravada em `plan_entitlement_presets`, por `GET /warmer/plans` → `{ plans: [{ planSlug,
+    numbers }] }` (preset ausente, nulo ou inválido = 0; número extra é da conta e não entra). `ListWarmerPlanLimitsUseCase`
+    lê pelo `IPlanPresetReader` de `tenants` e aplica `readWarmerPlanNumbers`. Guarda: só `authHook` + a regra de
+    `/warmer/access` (membro da conta e audiência; fora dela, 404); **fora do gate de produto** (exceção em
+    `UNGATED_PRODUCT_ROUTE_EXCEPTIONS`); nunca devolver preço nem dado de conta. Painel: `useWarmerPlanCatalog`
+    (`useShowcaseLimits` do kit + `withWarmerPlanLimits`); carregando ou em falha vale `catalog.ts`, sem esqueleto nem
+    erro. Texto com quantidade é função em `strings.ts` (zero, um, vários).
   - Preço só em `catalog.ts`. Sem preço "de" riscado: não existe preço anterior. Economia do anual sai de
     `warmerAnnualSavings` (mensal − parcela em 12x; percentual arredondado **para baixo**); o seletor mostra o maior
     ("até −33%"). No anual ficam sempre visíveis "cobrado anualmente" e "12x de … no cartão ou … à vista".

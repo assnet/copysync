@@ -53,7 +53,7 @@ export function WarmerPlanCard({ plan, period, current, canSubscribe, index = 0 
           }}
         >
           <Typography aria-hidden component="span" sx={{ fontSize: 34, fontWeight: 800, lineHeight: 1, letterSpacing: -1, color: heat, fontVariantNumeric: 'tabular-nums', minWidth: 34, textAlign: 'center' }}>
-            {plan.numbers}
+            {t.card.numbersValue(plan.numbers)}
           </Typography>
           <Typography aria-hidden variant="body2" sx={{ fontWeight: 700, lineHeight: 1.3 }}>{t.card.numbers(plan.numbers)}</Typography>
         </Box>

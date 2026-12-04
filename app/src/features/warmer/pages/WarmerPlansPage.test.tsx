@@ -7,13 +7,15 @@ import { formatPrice } from '@/features/plans/strings';
 import { SUPPORT_CHAT_PATH } from '@/features/platformLinks/links';
 
 const sub = vi.hoisted(() => ({ getSubscription: vi.fn() }));
+const warmer = vi.hoisted(() => ({ getPlans: vi.fn() }));
+vi.mock('@/services/warmer.service', () => ({ warmerService: warmer }));
 const tenant = vi.hoisted(() => ({ value: { activeTenantId: 't1', tenants: [{ id: 't1', role: 'ADMIN' }] } }));
 vi.mock('@/services/subscription.service', () => ({ subscriptionService: sub }));
 vi.mock('@/contexts/TenantContext', () => ({ useTenant: () => tenant.value }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', isSuperAdmin: false } }) }));
 
 import { WarmerPlansPage } from './WarmerPlansPage';
-import { planShowcaseStrings as shared } from '@/components/planShowcase';
+import { planShowcaseStrings as shared, resetShowcaseLimitsCache } from '@/components/planShowcase';
 import { warmerPlansStrings as t } from '../plans/strings';
 
 const page = (mode: 'light' | 'dark' = 'light') =>
@@ -25,6 +27,40 @@ beforeEach(() => {
   window.sessionStorage.clear();
   tenant.value = { activeTenantId: 't1', tenants: [{ id: 't1', role: 'ADMIN' }] };
   sub.getSubscription.mockResolvedValue({ products: [] });
+  resetShowcaseLimitsCache();
+  // Padrão dos testes: leitura dos limites indisponível, a vitrine segue com o catálogo.
+  warmer.getPlans.mockRejectedValue(new Error('offline'));
+});
+
+const card = (slug: string) => within(document.querySelector<HTMLElement>(`[data-plan="${slug}"]`)!);
+
+describe('WarmerPlansPage: limite gravado dos planos', () => {
+  it.each(['light', 'dark'] as const)('mostra a quantidade gravada no lugar da do catálogo, com singular, plural e zero (%s)', async (mode) => {
+    warmer.getPlans.mockResolvedValue([{ planSlug: 'WARMER_LITE', numbers: 3 }, { planSlug: 'WARMER_PRO', numbers: 1 }, { planSlug: 'WARMER_MAX', numbers: 0 }]);
+    page(mode);
+    // Antes da resposta, o catálogo: nada de esqueleto nem cartão vazio.
+    expect(card('WARMER_PRO').getByRole('group', { name: t.card.numbersAria(5) })).toBeInTheDocument();
+    await waitFor(() => expect(card('WARMER_PRO').getByRole('group', { name: '1 número aquecendo' })).toBeInTheDocument());
+    expect(card('WARMER_PRO').getByRole('group', { name: '1 número aquecendo' })).toHaveTextContent(/^1número aquecendo$/);
+    expect(card('WARMER_LITE').getByRole('group', { name: 'Até 3 números aquecendo ao mesmo tempo' })).toHaveTextContent(/^3números aquecendo ao mesmo tempo$/);
+    expect(card('WARMER_MAX').getByRole('group', { name: 'Nenhum número aquecendo' })).toHaveTextContent(/^0números/);
+    expect(screen.queryByRole('group', { name: t.card.numbersAria(15) })).toBeNull();
+    // Preço segue do catálogo do painel.
+    expect(bodyText()).toContain(t.card.annualOptions(89.9, 870.4));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each(['light', 'dark'] as const)('leitura que falha: a vitrine fica com o catálogo e não mostra erro (%s)', async (mode) => {
+    warmer.getPlans.mockRejectedValue(Object.assign(new Error('Not found'), { status: 404, code: 'WARMER_UNAVAILABLE' }));
+    page(mode);
+    await waitFor(() => expect(warmer.getPlans).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    for (const [slug, n] of [['WARMER_LITE', 1], ['WARMER_PRO', 5], ['WARMER_MAX', 15]] as const) {
+      expect(card(slug).getByRole('group', { name: t.card.numbersAria(n) })).toHaveTextContent(String(n));
+    }
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(bodyText()).not.toMatch(/Not found|erro|tente novamente/i);
+  });
 });
 
 describe('WarmerPlansPage', () => {

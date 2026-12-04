@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { WarmerUnavailableError } from '../../../../shared/errors/internal/WarmerErrors';
 import { authHook } from '../../../../shared/http/hooks/authHook';
 import { tenantHook } from '../../../../shared/http/hooks/tenantHook';
 import { warmerPanelUseCases as useCases } from '../../infrastructure/warmerPanelContainer';
@@ -11,6 +12,7 @@ import {
   enableBody,
   idParams,
   overviewResponse,
+  plansResponse,
   sessionItemResponse,
   setActiveBody,
   termResponse,
@@ -32,6 +34,19 @@ export async function warmerRoutes(app: FastifyInstance): Promise<void> {
     preHandler: [authHook],
     schema: { tags, summary: 'Se o item aparece no menu (audiência do produto)', response: { 200: accessResponse } },
   }, async (request, reply) => reply.status(200).send(ok({ visible: await isWarmerVisible(request) })));
+
+  /*
+   * Vitrine: quem não tem o plano precisa ver, então fica fora do gate de produto (exceção em
+   * `UNGATED_PRODUCT_ROUTE_EXCEPTIONS`). Guarda = a de `/access` (membro da conta + audiência); fora dela, 404 como
+   * nas demais rotas. Só o limite gravado de cada plano: nenhum dado de conta, nenhum preço.
+   */
+  app.get('/plans', {
+    preHandler: [authHook],
+    schema: { tags, summary: 'Limites gravados de cada plano, para a vitrine', response: { 200: plansResponse } },
+  }, async (request, reply) => {
+    if (!(await isWarmerVisible(request))) throw new WarmerUnavailableError();
+    return reply.status(200).send(ok({ plans: await useCases.listPlanLimits.execute() }));
+  });
 
   app.get('/overview', {
     preHandler,

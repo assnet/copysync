@@ -10,6 +10,12 @@ export interface WarmerAccess {
   visible: boolean;
 }
 
+/** `GET /warmer/plans`: números aquecendo ao mesmo tempo que o plano dá hoje (limite gravado). */
+export interface WarmerPlanLimits {
+  planSlug: string;
+  numbers: number;
+}
+
 export interface WarmerNumber {
   id: string;
   state: WarmerNumberState;
