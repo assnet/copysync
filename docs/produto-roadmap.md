@@ -36,7 +36,7 @@ pelo do cliente, reescreve o texto com IA e reposta nos grupos dele, no horário
 | 16 | 🎧 Níveis de suporte | Suporte 24/7, prioritário ou exclusivo conforme o plano; só muda fila/SLA, nada no código além do entitlement | `tenants` (entitlement `support_tier`) | ⏳ |
 | 17 | 🎯 Caçador de Ofertas | Procura sozinho, no catálogo de comissão da Shein, as ofertas com melhor retorno (comissão × chance de venda), refina com ou sem IA e envia só as melhores para 1 grupo, de tempos em tempos | `campaigns/hunter` ([`cacador-de-ofertas.md`](cacador-de-ofertas.md)) | ✅ prévia só super admin (job desligado até o smoke); MAX |
 | 18 | 📇 Saver | Lê os membros dos grupos de WhatsApp do cliente, guarda cada contato uma vez na base da plataforma (vínculo com o grupo, data e hora da extração) e exporta CSV/vCard; tenant só vê contagens | `saver` ([doc](saver.md)) | 🟡 api 0.100.0 · app 0.123.0: API e painel prontos, visível só ao super admin (`SAVER_AUDIENCE`); falta smoke com sessão real e planos na central |
-| 19 | 🔥 Aquecedor de Chip | Os números dos assinantes trocam mensagens automáticas só entre si, em ritmo humano e com rampa por dia, para criar histórico de uso em chips novos; pausa sozinho quando há sinal de restrição e avisa por e-mail | `warmer` | 🟡 em desenvolvimento; nasce visível só ao super admin (`WARMER_AUDIENCE`) e com o motor desligado (`WARMER_ENGINE_JOB_ENABLED`) |
+| 19 | 🔥 Aquecedor de Chip | Os números dos assinantes trocam mensagens automáticas só entre si, em ritmo humano e com rampa por dia, para criar histórico de uso em chips novos; pausa sozinho quando há sinal de restrição e avisa por e-mail | `warmer` ([doc](aquecedor-de-chip.md)) | 🟡 api 0.108.0 · app 0.131.0: API, motor e painel prontos; visível só ao super admin (`WARMER_AUDIENCE`) e com o motor desligado (`WARMER_ENGINE_JOB_ENABLED`); falta smoke com ≥ 3 números reais, deploy da central 1.111.0 e ofertas na Cakto |
 
 ## Produtos (menu)
 
@@ -49,7 +49,7 @@ Produto novo nasce aqui antes de entrar no menu. Números referem-se à tabela a
 | CRM & Automação | em breve | chat/atendimento, fluxos por blocos, assistentes de IA (`/chat` já existe, só super admin; ingestão por entitlement `chat_enabled`, ver `chat-ingestao-por-entitlement.md`) |
 | Gestor de Grupos | em breve | 5, 10, 14 |
 | Saver | disponível só para super admin (audiência) | 18 — planos próprios `SAVER_LITE`/`SAVER_PRO`/`SAVER_MAX` (seção "Planos do Saver"); tagline "Exporte os contatos dos seus grupos" |
-| Aquecedor de Chip | em desenvolvimento, só para super admin (audiência) | 19 — planos próprios `WARMER_LITE`/`WARMER_PRO`/`WARMER_MAX` (seção "Planos do Aquecedor") |
+| Aquecedor de Chip | disponível só para super admin (audiência) | 19 — planos próprios `WARMER_LITE`/`WARMER_PRO`/`WARMER_MAX` (seção "Planos do Aquecedor") |
 | Lotar Grupos | em breve | a definir (entrada de novos membros nos grupos do cliente) |
 
 ## Ferramentas operacionais da plataforma
@@ -198,10 +198,12 @@ permissões `WARMER_{LITE|PRO|MAX}`. Chave `warmer_*` ausente = **zero** (nunca 
 - **Cliente vê**, por número: liga/desliga, vagas, estado, dia e fase. Contadores, pares, nota de saúde, configuração do
   motor e conteúdo são só do super admin.
 - Preço é só vitrine, nunca no banco; a vitrine anual mostra o equivalente mensal com o aviso "cobrado anualmente".
-- **Audiência inicial**: só super admin, pela flag em `/admin/plan-entitlements` (valor inicial `WARMER_AUDIENCE`).
+- **Audiência inicial**: só super admin, pela flag em `/admin/plan-entitlements` (valor inicial `WARMER_AUDIENCE`). Com ela
+  fechada, o produto some do menu e as rotas respondem 404.
 
-**Bloqueiam a venda**: seed na central (permissões, planos, templates de e-mail) e ofertas na Cakto; links
-`/redirect/warmer-*` com as URLs de pagamento; termo de uso com revisão jurídica (o número do cliente fica visível a outros
+**Bloqueiam a venda** (ordem em [`aquecedor-de-chip.md`](aquecedor-de-chip.md#checklist-de-deploy)): deploy da central 1.111.0
+(código pronto na branch `hub/copysync-warmer`), ofertas na Cakto e seed com os seis ids; links `/redirect/warmer-*` com as URLs
+de pagamento e `WARMER_CHECKOUT_ENABLED`; termo de uso com revisão jurídica (o número do cliente fica visível a outros
 assinantes; sem garantia contra bloqueio); `PRODUCT_ACCESS_GATE_MODE=enforce`; smoke com números reais.
 Adiados: cobrança do número extra pela central, nota de saúde para o cliente, promover sessão dedicada a completa.
 Registro completo: `.specs/features/chip-warmer/context.md`.
@@ -218,7 +220,7 @@ Registro completo: `.specs/features/chip-warmer/context.md`.
 7. **Planos e limites** — pode entrar cedo como tabela, com enforcement crescendo por feature.
 8. **Saver** — depois do acesso por produto (`product-access`); produto próprio com planos `SAVER_*`.
 9. **Aquecedor de Chip** — depois do acesso por produto: produto e planos `WARMER_*`, sessão dedicada, motor (planejador e
-   executor), painel do super admin, tela do cliente e, por fim, central e venda.
+   executor), painel do super admin e tela do cliente (feitos na api 0.108.0 · app 0.131.0); faltam smoke real, central e venda.
 
 ## Copy de referência (tela de login e marketing)
 

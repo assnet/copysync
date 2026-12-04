@@ -47,7 +47,8 @@ direto: quem quer trocar de plano ou assina o anual pagaria a oferta errada. Sem
 Ofertas: [`plano-lancamento-hub-copysync.md`](plano-lancamento-hub-copysync.md#ofertas-do-copysync-na-cakto).
 
 **Por produto**: um cartão de plano + tabela de limites para cada produto com acesso (`features/subscription/productLimits.ts`
-agrupa por `limits[].product`; sessões só no primeiro cartão; chaves `saver_*` no cartão do Saver). CTA leva à vitrine do
+agrupa por `limits[].product`; sessões só no primeiro cartão; chaves `saver_*` no cartão do Saver;
+no do Aquecedor, uma linha só: vagas em uso × plano + extras). CTA leva à vitrine do
 próprio produto (`PRODUCT_PLANS_PATH`); produto sem vitrine fica sem botão. Tenant legado vê a mesma tela de antes.
 
 ## O que não fazer

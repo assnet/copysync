@@ -1,6 +1,6 @@
 # Aquecedor de Chip — Design
 
-**Spec**: `spec.md` · **Decisões**: `context.md` · **Status**: Draft (aguarda aprovação)
+**Spec**: `spec.md` · **Decisões**: `context.md` · **Status**: Implementado em 2026-12-03 (api 0.108.0 · app 0.131.0). Corrigido onde o código divergiu de propósito; resumo no §11
 Nomes técnicos: produto `WARMER`, módulo `api/src/modules/warmer/`, painel `app/src/features/warmer/` e
 `features/warmerAdmin/`, rotas `/warmer/*` e `/admin/warmer/*`, tabelas `warmer_*`. Nada leva o nome do app.
 
@@ -40,13 +40,13 @@ graph TD
     R2[/admin/warmer/* super admin/] --> UC2[Painel, configurações, conteúdo]
   end
   subgraph "worker (1 réplica por JobLease)"
-    P[WarmerPlannerJob] -->|cria conversa + 1º turno| DB[(warmer_*)]
-    M[WarmerMaintenanceJob] -->|nota, fecho do dia, retenção, órfãos| DB
+    P[planejador: WarmerLeasedJob] -->|cria conversa + 1º turno| DB[(warmer_*)]
+    M[manutenção: WarmerLeasedJob] -->|nota, fecho do dia, retenção, órfãos| DB
   end
   subgraph "cada worker (sessões que ele possui)"
     X[WarmerExecutorJob] -->|claim: turno vencido de sessão própria| DB
     X -->|lido → digitando → enviar| ENG[engine local]
-    L[WarmerInboundListener] -->|MESSAGE_RECEIVED / DELIVERED / READ / SESSION_DISCONNECTED| DB
+    L[WarmerEngineListener] -->|MESSAGE_RECEIVED / DELIVERED / READ / FAILED / SESSION_*| DB
   end
   ENG -.-> WA((WhatsApp)) -.-> L
   CHAT[chat: use cases de ingestão] -->|deve ignorar?| SUP[IChatIngestSuppression]
@@ -64,7 +64,8 @@ Fluxo de uma conversa A↔B (A no worker 1, B no worker 2):
 1. Planejador escolhe o par, monta os turnos (roteiro ou IA) e grava `warmer_dialogues` + mensagens; a 1ª com `dueAt`.
 2. Executor do worker 1 pega o turno de A (`FOR UPDATE SKIP LOCKED`, `ownerWorkerId = eu AND leaseUntil > now()`),
    marca `SENDING`, faz `sendPresence('composing')` pelo tempo sorteado, envia, grava `SENT` + id externo.
-3. Worker 1 recebe `MESSAGE_DELIVERED`/`MESSAGE_READ` → grava `deliveredAt`/`readAt`.
+3. Worker 1 recebe `MESSAGE_DELIVERED`/`MESSAGE_READ` → grava `deliveredAt`/`readAt`. `MESSAGE_FAILED` (recusa do servidor
+   depois do envio) → o turno vira `FAILED` e o número é avaliado.
 4. Worker 2 recebe `MESSAGE_RECEIVED` de A em sessão de B → grava `receivedAt`, define `readDueAt` e o `dueAt` do
    turno seguinte (de B). O chat de B consulta a supressão e ignora.
 5. Executor do worker 2 marca como lida no prazo e, no `dueAt`, repete o passo 2 com B.
@@ -78,13 +79,13 @@ Fluxo de uma conversa A↔B (A no worker 1, B no worker 2):
 | Planos e presets | `tenants/domain/{planPresets,planCatalog,entitlementKeys}.ts`, `services/subscriptionLimits.ts` | Família `WARMER` igual à `SAVER` |
 | Audiência | `tenants/domain/featureAudience.ts`, `infrastructure/featureAudience.ts`, `saverAudienceHook` | Chave `warmer`; hook igual |
 | Claim por dono | `campaigns/.../PrismaOfferDispatchRepository.claimDue`, `saver/.../PrismaSaverExtractionQueue.ts:76-80` | Mesmo SQL de dono + `SKIP LOCKED` |
-| Job + flag + papel | `app/processJobs.ts`, `server.ts:330-336`, `OfferHuntSchedulerJob.ts`, `PrismaJobLease` | 3 jobs novos em `WORKER_JOBS` |
+| Job + flag + papel | `app/processJobs.ts`, `server.ts`, `PrismaJobLease` | 1 entrada em `WORKER_JOBS` (`warmerEngine`), que sobe executor, três passos sob lease e listener |
 | Configuração com 409 | `PrismaWorkerScalingSettingsRepository.ts:29-51`, `workerScalingSettingsProvider` | Chave `warmer_engine`, refresh 30 s, `.current()` a cada uso |
 | Leitura de produto em job | `productAccessReader()` (Saver) | Planejador só considera tenant com `WARMER` ativo |
 | Presença, lido, envio | `IMessagingEngine` `:262-285` | Sem método novo, exceto figurinha |
 | Gate de ingestão | `messaging/.../ingestGate/chatIngestComposition.ts` | Compor a supressão no mesmo lugar |
-| IA | `IAiTextGenerator` | Atrás de `IWarmerDialogueWriter` |
-| E-mail | `IEmailSender`, `hubEmailMapping.ts` | `SESSION_DISCONNECTED` já existe; template novo para pausa |
+| IA | `IPlatformAiTextGenerator` (novo em `assistants`, sem conta) | Atrás de `IWarmerDialogueWriter` |
+| E-mail | `IEmailSender`, `hubEmailMapping.ts` | Quatro templates próprios (§10) |
 | Upload | `chunkedUpload` (`docs/chat-midias-anexos.md`) | Acervo de mídia |
 | Painel admin | `features/workersAdmin` (config + 409), `featureUsage` (abas, cursor, gráfico), `infraCosts` (`CursorResetNotice`) | Copiar estrutura |
 | Painel tenant | `features/saver` (`SaverRoute`, `plans/`, `SessionStatusChip`) | Copiar estrutura |
@@ -93,7 +94,8 @@ Fluxo de uma conversa A↔B (A no worker 1, B no worker 2):
 ## 4. Dados
 
 Migrations (uma por assunto): `add_session_ingestion_mode`, `create_warmer_tables`, `add_audit_actions_warmer`,
-`add_warmer_plan_presets` (`ON CONFLICT DO NOTHING`), `add_warmer_checkout_redirect_links`, `seed_warmer_scripts`.
+`add_warmer_plan_presets` (`ON CONFLICT DO NOTHING`), `seed_warmer_scripts`. Os links de compra **não** têm migration: as URLs da Cakto
+ainda não existem; o super admin os cadastra em `/admin/redirect-links`.
 
 ```
 Session            + ingestionMode  SessionIngestionMode  @default(FULL)   // FULL | WARMER
@@ -102,7 +104,9 @@ WarmerNumber       id, tenantId, sessionId @unique, phone, dedicated,
                    status   ACTIVE | PAUSED | REMOVED
                    pauseReason  USER | PROTECTION | RESTRICTION | PLAN_LIMIT | ADMIN | null
                    enrolledAt, activeDays, lastActiveDayKey, nextPlanAt,
+                   dialoguesInitiated,               -- posição no anel (`RING`)
                    breakerState CLOSED | OPEN | HALF_OPEN, breakerUntil, breakerReason, consecutiveFailures,
+                   breakerOpenedAt,                  -- disjuntor geral e medição de entrega
                    healthScore, healthAt, removedAt
                    índice único parcial (phone) WHERE status <> 'REMOVED'    -- SQL cru
                    @@index([status, nextPlanAt])  @@index([tenantId, status])
@@ -112,16 +116,20 @@ WarmerPair         id, lowNumberId, highNumberId @@unique, dialogues, lastDialog
 WarmerDialogue     id, pairId, initiatorId, responderId, strategy, source SCRIPT | AI, scriptId?,
                    turns, status RUNNING | DONE | ABORTED, abortReason, startedAt, finishedAt
                    @@index([status, startedAt])
+                   índices únicos parciais: uma conversa RUNNING por iniciador e por destinatário
 
 WarmerMessage      id, dialogueId, turn, senderId, recipientId, senderSessionId, recipientSessionId,
                    kind TEXT | IMAGE | VOICE | STICKER, body, mediaAssetId?,
                    status PLANNED | DUE | SENDING | SENT | FAILED | SKIPPED,
-                   dueAt, typingMs, claimToken, claimedAt, externalMessageId,
+                   dueAt, typingMs, claimToken, claimedAt, externalMessageId, inboundExternalId,
                    sentAt, deliveredAt, receivedAt, readDueAt, readAt, errorCode, createdAt
-                   @@index([status, dueAt])  @@index([senderSessionId, status, dueAt])
-                   @@index([recipientSessionId, readDueAt])  @@index([externalMessageId])  @@index([createdAt, id])
+                   -- deliveredAt = primeiro sinal de chegada (recebida, entregue ou lida); receivedAt = só o destinatário
+                   @@unique([dialogueId, turn])  @@index([status, dueAt])  @@index([recipientSessionId, readDueAt])
+                   @@index([externalMessageId])  @@index([inboundExternalId])
+                   @@index([sentAt])  @@index([senderId, sentAt])  @@index([recipientId, sentAt])
+                   índice único parcial (senderId) WHERE status = 'SENDING'
 
-WarmerNumberDaily  numberId + dayKey @@unique, sent, received, delivered, read, failed, rateLimited,
+WarmerNumberDaily  numberId + dayKey @@id, sent, received, delivered, read, failed, rateLimited,
                    disconnects, newPartners, healthScore
 
 WarmerScript       id, title, turns Json, enabled, updatedById, updatedAt        -- da plataforma, sem tenantId
@@ -132,6 +140,7 @@ WarmerRestrictionEvent  id, numberId, tenantId, signal, evidence Json, detectedA
                    resolvedAt, resolvedByUserId, resolution RESUMED | REMOVED | null
                    signal: SESSION_FORBIDDEN | UNDELIVERED_OUTBOUND | UNREACHABLE_INBOUND | RATE_LIMIT_REPEATED | SEND_REJECTED
                    @@index([numberId, detectedAt])  @@index([resolvedAt])
+                   índice único parcial (numberId) WHERE resolvedAt IS NULL
 ```
 
 `evidence` guarda só contagens, ids de mensagem e códigos de erro (nunca texto nem telefone de terceiros).
@@ -202,17 +211,19 @@ Os números acima são **ponto de partida do agente**, não medida validada: o d
 | Use case | Entrada → saída |
 | --- | --- |
 | `GetWarmerOverviewUseCase` | tenant → vagas, números (estado, motivo, dia, fase), termo pendente |
-| `EnableWarmerNumberUseCase` | sessão → número `ACTIVE` (trava `warmer-limit:<tenant>`, termo, telefone único) |
-| `PauseWarmerNumber` / `Resume` / `Remove` | número → estado |
+| `EnableWarmerNumberUseCase` | sessão → número `ACTIVE` (trava `warmer-limit:<tenant>`, termo, telefone único), com 2 min até a 1ª conversa |
+| `SetWarmerNumberActive` / `RemoveWarmerNumber` | número → estado |
 | `AcceptWarmerTermUseCase` | versão → aceite |
 | `ConnectDedicatedSessionUseCase` | nome, telefone declarado → sessão `ingestionMode WARMER` (trava de vaga) |
+| `EnrollConnectedDedicatedSessionsUseCase` | dedicadas já conectadas → habilitadas; chamado pelo evento, pelo overview e pela manutenção |
 | `PlanWarmerDialoguesUseCase` | agora → conversas criadas (um passo do planejador) |
 | `ExecuteDueWarmerSendUseCase` | workerId → 1 turno enviado/falho |
 | `ExecuteDueWarmerReadUseCase` | workerId → mensagens marcadas como lidas |
 | `RecordWarmerInboundUseCase` | evento recebido → `receivedAt` + próximo turno |
 | `RecordWarmerReceiptUseCase` | entregue/lido → campos |
+| `RecordWarmerSendRejectedUseCase` | recusa do servidor depois do envio → turno `FAILED`, disjuntor, detector |
 | `HandleWarmerSessionDownUseCase` | sessão caiu → disjuntor, conversas `ABORTED` |
-| `RunWarmerMaintenanceUseCase` | → órfãos, fecho do dia, nota, limite de plano, retenção, disjuntor geral |
+| `RunWarmerMaintenanceUseCase` | `FREQUENT` (1 min): presos, sessões excluídas, prazos, entrega, disjuntor geral · `HOUSEKEEPING` (15 min): plano, nota, desconectados, retenção |
 | `DetectWarmerRestrictionUseCase` | número → evento + pausa `RESTRICTION` + conversas `ABORTED` + avisos; chamado pelo executor (falha/429), pela queda de sessão e pela manutenção (janela de entrega) |
 | `ResolveWarmerRestrictionUseCase` | `ADMIN` do tenant ou super admin → meia-abertura + evento fechado |
 | `NotifyWarmerUseCase` | número + tipo → e-mail aos `ADMIN` do tenant e, em restrição, aos super admins (teto 24 h por público) |
@@ -220,12 +231,13 @@ Os números acima são **ponto de partida do agente**, não medida validada: o d
 | Admin: `GetWarmerAdminOverview`, `ListWarmerNumbers`, `AdminWarmerNumberAction`, `ListWarmerExchanges`, `Get/UpdateWarmerEngineSettings`, `SetWarmerExtraNumbers`, `WarmerScriptUseCases`, `WarmerMediaAssetUseCases` | cursor opaco assinado; ações auditadas |
 
 **Infra**: `warmerContainer.ts` (composição tardia), `repositories/Prisma*`, `mappers/PrismaWarmerMapper.ts`,
-`jobs/{WarmerPlannerJob,WarmerExecutorJob,WarmerMaintenanceJob,startWarmerJobs}.ts`,
-`listeners/WarmerInboundListener.ts`, `adapters/{AiWarmerDialogueWriter,HubWarmerNotifier}.ts`,
+`warmerEngineContainer.ts` (monta e sobe o motor), `warmerPanelContainer.ts`,
+`jobs/{WarmerExecutorJob,WarmerLeasedJob}.ts`, `listeners/WarmerEngineListener.ts`, `adapters/{AiWarmerDialogueWriter,HubWarmerNotifier}.ts`,
 `suppression/CachedWarmerPeerSuppression.ts`.
 
-**Apresentação**: `routes/warmer.routes.ts` (`[authHook, tenantHook, warmerAudienceHook]`),
-`routes/warmerAdmin.routes.ts` (`[authHook, superAdminHook]`), `schemas/`, `presenters/`.
+**Apresentação**: `routes/warmer.routes.ts` (`[authHook, warmerAudienceHook, tenantHook]` + gate de produto: a audiência vem antes,
+para responder 404 sem revelar o módulo), `routes/warmerAdmin.routes.ts` (`[authHook, warmerSuperAdminHook]`, 403 em vez do 401
+do `superAdminHook`, que o painel trata como sessão vencida), `schemas/`, `presenters/`.
 
 | Rota | Quem | Faz |
 | --- | --- | --- |
@@ -240,12 +252,13 @@ Os números acima são **ponto de partida do agente**, não medida validada: o d
 | `GET /admin/warmer/overview` · `/numbers` · `/exchanges` · `/exchanges/:id` | super admin | Painel |
 | `POST /admin/warmer/numbers/:id/actions` | super admin | Pausar, retomar, remover, rearmar |
 | `GET` · `PUT /admin/warmer/settings` | super admin | Configuração (409 por `expectedUpdatedAt`) |
-| `PUT /admin/warmer/tenants/:tenantId/extra-numbers` | super admin | Números extras |
+| `GET` · `PUT /admin/warmer/tenants/:tenantId/extra-numbers` | super admin | Números extras |
 | `/admin/warmer/scripts*` · `/admin/warmer/media*` | super admin | Conteúdo |
 
 Erros (`shared/errors/internal/WarmerErrors.ts`): `WARMER_UNAVAILABLE` 404, `WARMER_TERM_REQUIRED` 409,
-`WARMER_NUMBER_ALREADY_ENROLLED` 409, `WARMER_SESSION_NOT_ELIGIBLE` 422, `WARMER_SETTINGS_CONFLICT` 409;
-limite usa `PlanLimitReachedError` existente.
+`WARMER_NUMBER_ALREADY_ENROLLED` 409, `WARMER_SESSION_NOT_ELIGIBLE` 422, `WARMER_NUMBER_NOT_FOUND` 404,
+`WARMER_ACTION_NOT_ALLOWED` 409, `WARMER_SETTINGS_INVALID` 400, `WARMER_SETTINGS_CONFLICT` 409, `WARMER_CURSOR_INVALID` 400;
+limite usa `PlanLimitReachedError` existente, que é **403**.
 
 ### Mudanças fora do módulo (mínimas)
 
@@ -253,16 +266,18 @@ limite usa `PlanLimitReachedError` existente.
 | --- | --- |
 | `messaging/domain/contracts/ISessionProfileReader.ts` (novo) | `profileOf(sessionId): 'FULL' \| 'WARMER'` |
 | `engines/baileys/socketProfile.ts` (novo, puro) | Perfil → opções de socket + quais listeners registrar |
-| `BaileysMessagingEngineAdapter.ts` `openSocketOnce` | Ler o perfil antes do `makeWASocket`; `WARMER`: `syncFullHistory: false`, `shouldSyncHistoryMessage: () => false`, `shouldIgnoreJid` (grupo, lista, canal, status); não registrar `contacts.*`, `chats.*`, `presence.update`, `messages.reaction`, `messaging-history.set`; `messages.upsert` sem metadado de grupo nem download |
+| `BaileysMessagingEngineAdapter.ts` `openSocketOnce` | Ler o perfil antes do `makeWASocket`; erro ou 2 s de demora = `FULL`; `WARMER`: `syncFullHistory: false`, `shouldSyncHistoryMessage: () => false`, `shouldIgnoreJid` (grupo, lista, canal, status); não registrar `contacts.*`, `chats.*`, `presence.update`, `messages.reaction`, `messaging-history.set`; `messages.upsert` sem metadado de grupo nem download; busca o nome do perfil ao conectar (sem ele não há "digitando") |
+| `BaileysErrorTranslator.ts`, `InternalMessagingEvent.ts` | 429 no envio vira `EngineRateLimitedError` (o chat o devolve como 503, como antes); recusa depois do envio vira `MESSAGE_FAILED` com `reason`/`errorCode`; `SESSION_DISCONNECTED` ganha `wasConnected` |
+| `PrismaSessionRepository.updateStatus` | `lastDisconnectedAt` gravado uma vez por queda (`droppedAt`): o detector e o aviso dependem da data certa |
 | `IMessagingEngine.ts` + adapters | `OutboundMediaKind` ganha `'sticker'` (Baileys envia; Telegram recusa com `ENGINE_OPERATION_UNSUPPORTED`) |
 | `chat/domain/contracts/IChatIngestSuppression.ts` (novo) | `shouldSkip({ sessionId, tenantId, peerPhone })` |
-| `IngestIncomingMessageUseCase`, `IngestHistorySyncUseCase`, upsert de contato, política de mídia | Consultar a supressão antes de gravar |
+| `IngestIncomingMessageUseCase`, `IngestHistorySyncUseCase`, estado da conversa, presença, recibo, reação, política de mídia | Consultar a supressão antes de gravar. `contacts.upsert` fica de fora: é a agenda do aparelho |
 | `chatIngestComposition.ts` | Injetar a implementação do warmer (padrão: nunca suprime) |
 | `PrismaSessionRepository.createWithinLimit` | `count` com `ingestionMode: 'FULL'` |
-| Seletores de sessão de Afiliados/Chat/Saver (leitores) | Filtrar `ingestionMode = FULL` |
-| `processJobs.ts`, `server.ts`, `env.ts` | `warmerPlanner`, `warmerExecutor`, `warmerMaintenance`; `WARMER_ENGINE_JOB_ENABLED`, `WARMER_AUDIENCE` |
+| Seletores de sessão de Afiliados/Chat/Saver (leitores) | `PRODUCT_SESSION_WHERE` (`ingestionMode <> WARMER`) na API e `productSessions()` no painel |
+| `processJobs.ts`, `server.ts`, `env.ts` | `warmerEngine`; `WARMER_ENGINE_JOB_ENABLED` (ligar no `http` e no `worker`), `WARMER_AUDIENCE` |
 
-Supressão: `CachedWarmerPeerSuppression` mantém o conjunto de telefones ativos e de sessões dedicadas com validade de
+Supressão: `CachedWarmerPeerSuppression` mantém o conjunto de telefones não removidos (pausado ainda recebe resposta) e de sessões dedicadas com validade de
 60 s; a fonte é o banco (cache derivado, como `CachedProductAccessReader`). Regra: sessão dedicada → sempre ignora;
 sessão habilitada + par ativo → ignora. Falha de leitura → **não** suprime (o chat nunca perde mensagem real).
 
@@ -273,11 +288,11 @@ do número**, pausa e só volta por decisão humana.
 
 | Sinal | Evidência | Quando roda |
 | --- | --- | --- |
-| `SESSION_FORBIDDEN` | `SESSION_DISCONNECTED` com motivo deslogado/proibido em número `ACTIVE` | Na queda da sessão |
-| `UNDELIVERED_OUTBOUND` | Na janela: ≥ `minUndelivered` enviadas sem `deliveredAt`, para ≥ `minDistinctPeers` parceiros, e esses parceiros receberam de outros no mesmo período | Manutenção (a cada ciclo) |
+| `SESSION_FORBIDDEN` | `SESSION_DISCONNECTED` com motivo deslogado/proibido em número `ACTIVE`, sem logout, desconexão ou exclusão pedidos na plataforma | Na queda da sessão |
+| `UNDELIVERED_OUTBOUND` | Na janela: ≥ `minUndelivered` enviadas sem `deliveredAt` (nenhum sinal de chegada, destinatário conectado desde antes do envio), para ≥ `minDistinctPeers` parceiros, e esses parceiros receberam de outros no mesmo período | Manutenção (a cada ciclo) |
 | `UNREACHABLE_INBOUND` | ≥ `minDistinctPeers` parceiros saudáveis com envio sem entrega para ele, sessão dele `CONNECTED` | Manutenção |
 | `RATE_LIMIT_REPEATED` | ≥ `rateLimitsPerDay` limites de taxa no dia | No executor |
-| `SEND_REJECTED` | ≥ `sendRejections` recusas seguidas com código não transitório | No executor |
+| `SEND_REJECTED` | ≥ `sendRejections` recusas seguidas em 24 h: `MESSAGE_SEND_FAILED` de texto, `FORBIDDEN` ou `ACCOUNT_RESTRICTED` (463) | No executor e na recusa depois do envio |
 
 Culpa: falta de entrega só conta contra o lado que falha com **vários** parceiros que estão bem com os demais; um
 par isolado não acusa ninguém. Ao detectar: número `PAUSED/RESTRICTION`, evento gravado, auditoria
@@ -322,12 +337,13 @@ app/src/services/{warmer,adminWarmer}.service.ts
     Sem biblioteca nova.
 - Cliente: número com restrição mostra chip "Possível restrição", texto curto do que fazer e botão "Retomar" (com confirmação).
 - Privacidade (`privacyFlags.ts`): `warmer.sessionName`, `warmer.phone`; `warmerAdmin.tenantName`,
-  `warmerAdmin.phone`, `warmerAdmin.messageText`.
+  `warmerAdmin.phone`, `warmerAdmin.messageText`, `warmerAdmin.platformEmails`.
 - Persistência: filtros e rascunho das configurações em `usePersistedState` (`tab`); rascunho descartado ao gravar ou em 409.
 - Gráficos `@mui/x-charts` com `chartColors(mode)`; ícones por `AppIcon`; ícone sozinho com Tooltip + `aria-label`;
   claro, escuro e sistema; todo texto em `strings.ts`.
 - Vitrine: `plans/catalog.ts` com mensal, anual (equivalente mensal + total cobrado), extra R$ 24,90;
-  `catalog.test.ts` trava a quantidade de números contra o preset da API. Checkout por `/redirect/warmer-*`.
+  `catalog.test.ts` trava a quantidade de números contra o preset da API. Checkout por `/redirect/warmer-*`, atrás de
+  `WARMER_CHECKOUT_ENABLED` (nasce `false`: botão "Em breve").
 - Assinatura: `subscription/productLimits.ts` e `strings.ts` passam a conhecer `WARMER`.
 
 ## 7. Erros
@@ -349,14 +365,15 @@ app/src/services/{warmer,adminWarmer}.service.ts
 | Decisão | Escolha | Motivo |
 | --- | --- | --- |
 | Conversa inteira planejada de uma vez | Sim; só o 1º turno nasce `DUE` | Texto coerente; os demais turnos ganham `dueAt` ao receber o anterior |
-| Casar recebimento | Por `externalMessageId`; se não casar, pela mensagem `SENT` mais antiga sem `receivedAt` do par | Igualdade do id nos dois lados não foi verificada |
+| Casar recebimento | Por `externalMessageId`; se não casar, pelo 1º turno do par em aberto com o mesmo texto (mídia: sem comparar texto) | O id é o mesmo nos dois lados; a reserva cobre recebimento antes de o id do envio ser gravado |
+| "Chegou" | Recebida **ou** entregue **ou** lida; o primeiro sinal grava `deliveredAt` | O recibo depende do aparelho do destinatário estar ativo: sozinho acusaria número saudável |
 | Um turno por vez por número | Sim | Evita rajada; `nextPlanAt` por número |
 | Pares | Linha só quando o par conversa | Evita N² linhas |
 | "Todos com todos" | Meta de cobertura ao longo dos dias, limitada por `newPartnersPerDay` | Contato novo em massa no mesmo dia é o padrão que o WhatsApp pune |
-| IA com `tenantId` | Adapter próprio; **se a porta não permitir forçar a IA da plataforma, a IA fica desligada** (`aiPercent: 0`) até a porta ganhar esse modo | Nunca gastar a cota ou a chave do cliente |
+| IA sem conta | Porta nova `IPlatformAiTextGenerator`: sempre o provedor da plataforma. Não grava `ai_usage_logs` (exige conta): o custo sai só em log | Nunca gastar a cota ou a chave do cliente |
 | Figurinha | `kind` novo na porta, sem `relayMessage` | Tipo de mídia comum do Baileys |
 | Nota de voz | Arquivo já pronto em OGG/Opus no acervo | Sem ffmpeg no módulo |
-| Auditoria | `WARMER_NUMBER_ENABLED/PAUSED/REMOVED`, `WARMER_TERM_ACCEPTED`, `WARMER_SETTINGS_UPDATED`, `WARMER_ADMIN_ACTION`, `WARMER_EXTRA_NUMBERS_SET`, `WARMER_CONTENT_CHANGED`, `WARMER_GLOBAL_BREAKER_TRIPPED` | Enum `AuditAction` + união em `IAuditLogRepository.ts` |
+| Auditoria | `WARMER_NUMBER_ENABLED/PAUSED/REMOVED`, `WARMER_TERM_ACCEPTED`, `WARMER_SETTINGS_UPDATED`, `WARMER_ADMIN_ACTION`, `WARMER_EXTRA_NUMBERS_SET`, `WARMER_CONTENT_CHANGED`, `WARMER_GLOBAL_BREAKER_TRIPPED`, `WARMER_RESTRICTION_DETECTED`, `WARMER_RESTRICTION_RESOLVED` | Enum `AuditAction` + união em `IAuditLogRepository.ts` |
 | Teto do worker | Sessão dedicada conta normalmente | Ocupa socket de verdade |
 
 ## 9. Riscos
@@ -367,8 +384,8 @@ app/src/services/{warmer,adminWarmer}.service.ts
 | Conjunto pequeno no início (só números do super admin) | `allowSameTenantPairs`, teto por par |
 | Adapter Baileys é grande e frágil (2.623 linhas) | Mudança isolada em `socketProfile.ts` puro + um ponto de leitura; `FULL` inalterado por teste |
 | Mudança nos use cases de ingestão do chat | Supressão padrão = nunca; fail-open; testes dos dois caminhos |
-| Crescimento de `warmer_messages` | Retenção em lotes; índices por `createdAt, id` |
-| Template de e-mail novo depende da central | Seed e templates no plano (T46, T47); `notifications.enabled: false` até o deploy da central |
+| Crescimento de `warmer_messages` | Retenção em lotes por conversa encerrada (`startedAt`); as mensagens caem em cascata |
+| Template de e-mail novo depende da central | Seed e templates no plano (T48, T49); `notifications.enabled: false` até o deploy da central |
 | Detector acusar número saudável (falso positivo) | Exige vários parceiros saudáveis; par isolado não acusa; limiares no painel; retomada em 1 clique; evento guarda a evidência |
 | Mapa ilegível com muitos números | Teto de 60, foco em um número, matriz como segunda leitura |
 
@@ -414,3 +431,22 @@ Ordem de ponta a ponta:
 
 Sem os passos 2–3 o CopySync continua funcionando por concessão manual (`PUT /admin/tenants/:id/products/WARMER`),
 que é o modo previsto enquanto o módulo é só do super admin.
+
+## 11. Divergências do desenho original
+
+O texto acima já está corrigido. O que mudou na execução e por quê:
+
+| Tema | Desenho | Código | Motivo |
+| --- | --- | --- | --- |
+| Limite de vagas | 409 | 403 `PLAN_LIMIT_REACHED` | `PlanLimitReachedError` do projeto já é 403 |
+| Super admin sem plano | não definido | 0 vagas | O motor ignora conta sem produto; piloto = liberar a conta |
+| Posição no `RING` | rodada global | `WarmerNumber.dialoguesInitiated` | Sem contador global para concorrer; entrada e saída de número não embaralham |
+| Entrega | recibo no remetente | primeiro sinal entre recebida, entregue e lida | Recibo sozinho acusava número saudável |
+| Disjuntor em meia-abertura | fecha no envio aceito | só fecha em conversa `DONE` | Envio aceito não prova que chegou |
+| Recusa depois do envio | não prevista | `MESSAGE_FAILED` + `RecordWarmerSendRejectedUseCase` | O `sendMessage` resolve antes da resposta do servidor |
+| Jobs | três entradas e três classes | uma entrada, `WarmerLeasedJob` genérico, manutenção em duas cadências | Custo fixo a cada minuto, consulta por conta só a cada 15 |
+| Audiência × produto | audiência depois do gate (Saver) | audiência antes | 404 sem revelar o módulo |
+| `PAUSE` do super admin | só número ativo | também toma o lugar de `USER`, `PROTECTION` e `PLAN_LIMIT` | Senão o cliente desfaria a pausa do suporte |
+| Telefone trocado | não previsto | estado `PHONE_CHANGED` | A sessão pode ser pareada com outro número |
+| Links de compra | migration | cadastro em `/admin/redirect-links` | URLs da Cakto ainda não existem |
+| Liberação de conta | só API e números extras | diálogo "Liberar conta" no admin | O piloto depende dela |

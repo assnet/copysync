@@ -31,6 +31,45 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.108.0] — 2026-12-03 — Aquecedor de Chip: motor e API (app 0.131.0)
+
+### Added
+
+#### Backend (api/) — `warmer` ([`docs/aquecedor-de-chip.md`](../docs/aquecedor-de-chip.md))
+
+- **`modules/warmer/`** (novo) — produto `WARMER`: os números dos assinantes trocam mensagens só entre si, em ritmo humano. Nasce visível só ao super admin e com o motor desligado.
+- **`domain/services/*`** — regras puras: ritmo, rampa por dias ativos, janela, estratégias `COVERAGE`/`RING`/`AFFINITY`, disjuntor, nota de saúde, detector de restrição, mapa de trocas, saneamento de texto e configuração do motor (`engineSettings.ts`, validada campo a campo).
+- **`PlanWarmerDialoguesUseCase.ts`**, **`ExecuteDueWarmerSendUseCase.ts`**, **`ExecuteDueWarmerReadUseCase.ts`**, **`RecordWarmerInboundUseCase.ts`**, **`RecordWarmerReceiptUseCase.ts`**, **`RunWarmerMaintenanceUseCase.ts`** — planejador único lendo números de todos os workers, executor por dono da sessão (`FOR UPDATE SKIP LOCKED`), recebimento, recibos e manutenção. Envio tentado nunca é repetido.
+- **`DetectWarmerRestrictionUseCase.ts`**, **`ResolveWarmerRestrictionUseCase.ts`**, **`RecordWarmerSendRejectedUseCase.ts`**, **`HandleWarmerSessionDownUseCase.ts`** — possível restrição pausa o número, que só volta por decisão humana, com uma conversa de teste. Falha com um parceiro só não acusa ninguém.
+- **`warmerEngineContainer.ts`**, **`jobs/*`**, **`listeners/WarmerEngineListener.ts`**, **`app/processJobs.ts`**, **`app/server.ts`** — motor do processo (`warmerEngine`), só `worker`/`all`; frequência guardada em `job_leases`.
+- **`AiWarmerDialogueWriter.ts`**, **`WarmerDialogueContent.ts`**, **`WarmerMediaAssetUseCases.ts`** — roteiros, IA da plataforma com orçamento diário e acervo de mídia.
+- **`NotifyWarmerUseCase.ts`**, **`HubWarmerNotifier.ts`**, **`hubEmailMapping.ts`** — quatro templates da central (1.111.0), 1 por número, tipo e público a cada 24 h, nunca com telefone.
+- **`warmer.routes.ts`**, **`warmerAdmin.routes.ts`** — `/warmer/*` (audiência antes do gate: 404) e `/admin/warmer/*` (super admin).
+- **`shared/config/env.ts`** — `WARMER_AUDIENCE` (só valor inicial) e `WARMER_ENGINE_JOB_ENABLED` (padrão `false`; ligar no `http` e no `worker`).
+
+#### Backend (api/) — outros módulos
+
+- **`tenants`** (`planPresets.ts`, `planCatalog.ts`, `resolveProductAccess.ts`, `entitlementKeys.ts`, `featureAudience.ts`, `subscriptionLimits.ts`) — planos `WARMER_LITE/PRO/MAX` (1/5/15 números), `warmer_extra_numbers` por conta, audiência `warmer` e vagas em uso em `GET /subscription`.
+- **`sessions`** (`SessionIngestionMode.ts`, `productSessionFilter.ts`, `PrismaSessionRepository.ts`) — `ingestionMode` em todo item de sessão; a sessão só de aquecimento fica fora de `whatsapp_sessions` e dos leitores de Afiliados, Chat e Saver.
+- **`messaging`** (`socketProfile.ts`, `BaileysMessagingEngineAdapter.ts`) — perfil leve de socket, sem histórico, grupos, contatos nem download. `FULL` inalterado. `sticker` em `OutboundMediaKind` (Telegram recusa).
+- **`chat`** (`IChatIngestSuppression.ts`, `SuppressedIncomingMediaPolicy.ts`) — conversa de aquecimento não vira contato, conversa, mensagem nem mídia. Falha de leitura não suprime.
+- **`assistants`** (`IPlatformAiTextGenerator.ts`, `PlatformAiTextService.ts`) — texto da própria plataforma, sem conta; consumo só no log `platform ai usage`.
+
+#### Migrations (aditivas)
+
+- `20261204090000_add_session_ingestion_mode`, `20261204090100_create_warmer_tables`, `20261204090200_add_audit_actions_warmer`, `20261204090300_add_warmer_plan_presets`, `20261204090500_seed_warmer_scripts`.
+
+### Changed
+
+- **`BaileysErrorTranslator.ts`** — limite de taxa no envio tem erro próprio (`EngineRateLimitedError`); `SendMessageUseCase` o devolve como 503, então chat e fila de ofertas não mudam.
+- **`BaileysMessagingEngineAdapter.ts`**, **`InternalMessagingEvent.ts`** — recusa do WhatsApp depois do envio emite `MESSAGE_FAILED` com `reason` e `errorCode` (antes era ignorada); `SESSION_DISCONNECTED` informa `wasConnected`.
+
+### Fixed
+
+- **`PrismaSessionRepository.ts`** — `lastDisconnectedAt` era empurrado a cada reconexão que falhava; agora marca a queda uma vez por episódio.
+
+---
+
 ## [0.106.2] — 2026-12-01 — Sessões WhatsApp surdas: ack da stanza `<status>`
 
 ### Fixed

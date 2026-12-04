@@ -1,8 +1,9 @@
 # Acesso por produto
 
-Cada tenant pode ter um ou mais **produtos** (Afiliados, Chat, Saver), cada um com plano próprio vindo da central.
+Cada tenant pode ter um ou mais **produtos** (Afiliados, Chat, Saver, Aquecedor), cada um com plano próprio vindo da central.
 O gate de produto decide quais rotas e processos o tenant usa. Plano e tarefas: `.specs/features/product-access/`.
 Billing: [`arquitetura-central-billing.md`](arquitetura-central-billing.md). Saver: [`saver.md`](saver.md).
+Aquecedor: [`aquecedor-de-chip.md`](aquecedor-de-chip.md).
 
 ## Produtos
 
@@ -11,6 +12,7 @@ Billing: [`arquitetura-central-billing.md`](arquitetura-central-billing.md). Sav
 | `AFFILIATES` | Afiliados | `COPYSYNC_LITE/PRO/MAX` | `Tenant.planSlug` + `Tenant.subscriptionExpiresAt` (como sempre) |
 | `CHAT` | Chat / CRM | não tem | acompanha `AFFILIATES` (`ACCESS_FOLLOWS`); nenhuma linha `CHAT` é gravada |
 | `SAVER` | Saver | `SAVER_LITE/PRO/MAX` | linha em `tenant_products` |
+| `WARMER` | Aquecedor de Chip | `WARMER_LITE/PRO/MAX` | linha em `tenant_products` |
 
 Regra pura em `tenants/domain/services/resolveProductAccess.ts`. Nomes em código descrevem o recurso, nunca a marca.
 
@@ -18,11 +20,11 @@ Regra pura em `tenants/domain/services/resolveProductAccess.ts`. Nomes em códig
 
 - Tabela `tenant_products` (`tenantId`, `product`, `status` ACTIVE|INACTIVE, `planSlug`, `expiresAt`, `source`
   BILLING|ADMIN, `inactiveSince`), única por `(tenantId, product)`. Criada **sem backfill e sem INSERT**.
-- **Sem linha**: produto legado (`AFFILIATES`, `CHAT`) = **ativo**; produto novo (`SAVER`) = **inativo**.
+- **Sem linha**: produto legado (`AFFILIATES`, `CHAT`) = **ativo**; produto novo (`SAVER`, `WARMER`) = **inativo**.
 - Com linha: ativo só se `status = 'ACTIVE'`.
 - Linha `AFFILIATES` inativa só nasce quando o tenant segue ativo por outro produto (cliente novo só-Saver, ou
   Afiliados cortado com Saver pago). Plano desconhecido que dá acesso conta **a favor de Afiliados**.
-- Plano de Afiliados nunca dá Saver: Saver exige linha `SAVER` ativa.
+- Plano de Afiliados nunca dá produto novo: `SAVER` e `WARMER` exigem a própria linha ativa.
 
 ## Modo do gate (`PRODUCT_ACCESS_GATE_MODE`)
 
@@ -55,9 +57,12 @@ ilimitado). `SetTenantProductUseCase` e o provisionamento de produto novo logam 
   rota (nunca `push`: módulos compartilham um `const preHandler`). Antes de portões por rota, como o do caçador: sem
   produto o tenant vê `PRODUCT_UNAVAILABLE`, não `OFFER_HUNTER_UNAVAILABLE`. Rota sem `tenantHook` não recebe gate.
 - Classificação em `app/routes.ts`: `AFFILIATES` (ofertas, caçador, fila, grupos de disparo, monitoramento, rodízio,
-  vitrine, story, credenciais, extensão, IA do tenant), `CHAT` (chat e WebSocket), `SAVER` (`/saver`). Sem gate: auth,
+  vitrine, story, credenciais, extensão, IA do tenant), `CHAT` (chat e WebSocket), `SAVER` (`/saver`),
+  `WARMER` (`/warmer`, menos `GET /warmer/access`). Sem gate: auth,
   tenants, me, users, sessions, subscription, uploads, provisioning, billing, admin e públicas.
-- **Super admin passa** (piloto no próprio tenant sem plano). Sem `tenantContext` (rota pública do plugin): passa.
+- **Super admin passa** (piloto no próprio tenant sem plano; no Aquecedor passa, mas conta sem o produto tem 0 vagas).
+  Sem `tenantContext` (rota pública do plugin): passa.
+- No Aquecedor a audiência roda **antes** do `tenantHook` e deste gate: fechada = 404, sem revelar o produto.
 - **Falha de leitura**: produto legado segue em qualquer modo, com log `error` (pico de banco não derruba Afiliados de
   todo tenant); produto novo → 503 genérico `SERVICE_TEMPORARILY_UNAVAILABLE` (nunca libera às cegas).
 - Leitor: `CachedProductAccessReader` (cache por processo, TTL 45 s, só cache de leitura). Composição em
@@ -77,6 +82,7 @@ leitor com cache envolto em `FailOpenProductAccessReader` (falha = liberado + `w
 | Captura do monitoramento | `ignored` (sessão segue conectada: é do tenant) |
 | Chat (ingestão e listeners) | `ProductAwareChatEntitlementGate` em `enforce`, com ou sem `CHAT_INGEST_ENTITLEMENT_GATE_ENABLED`: Chat inativo = chat desligado ([`chat-ingestao-por-entitlement.md`](chat-ingestao-por-entitlement.md)) |
 | Caçador, processamento de capturas | sem filtro (envio barrado no claim) |
+| Motor do Aquecedor | em **qualquer** modo do gate: conta sem linha `WARMER` ativa fica fora do planejamento e tem os números pausados (`PLAN_LIMIT`); falha de leitura = fora do ciclo, nada pausado. Sessão dedicada segue conectada |
 | Sessões, adoção, `HubOutboxWorker`, retenção da extensão, `/redirect/<slug>` | nada: sessão é do tenant, não do produto |
 
 **Extensão por cookie**: rotas de sync ML e Shein não têm `tenantContext`. `extensionAffiliatesHook`, logo após
@@ -87,7 +93,7 @@ leitor com cache envolto em `FailOpenProductAccessReader` (falha = liberado + `w
 
 - `resolvePlan(planSlug, permissions)` (`tenants/domain/planCatalog.ts`) → `{ product, planSlug }`. Afiliados: igual a
   antes (`resolveEffectivePlanSlug`). Saver: permissão `SAVER_{TIER}` (a mais alta vence), senão slug
-  `copysync-saver-{lite|pro|max}-{mensal|anual}` ou interno `SAVER_{TIER}`.
+  `copysync-saver-{lite|pro|max}-{mensal|anual}` ou interno `SAVER_{TIER}`. Aquecedor: o mesmo com `warmer`/`WARMER_{TIER}`.
 - Evento de Afiliados: caminho de antes, sem mudança de ordem. Evento de produto novo: upsert da linha, preset sem as
   chaves compartilhadas, merge; nunca escreve `Tenant.planSlug`/`subscriptionExpiresAt`.
 - Cliente novo só-Saver: `ProvisionTenantUseCase` com `initialProducts` cria o tenant com `planSlug` nulo, linha do
@@ -99,7 +105,7 @@ leitor com cache envolto em `FailOpenProductAccessReader` (falha = liberado + `w
 `PUT /admin/tenants/:tenantId/products/:product` (só super admin), corpo `{ status, planSlug? }` →
 `SetTenantProductUseCase`: grava `source=ADMIN`, aplica o preset (sem compartilhadas), refaz o merge, `AuditLog`
 `TENANT_PRODUCT_CHANGED`, invalida o cache. `planSlug` obrigatório ao ligar produto novo e precisa ser do próprio
-produto. `CHAT` não é aceito. Serve para pilotos do Saver antes de os planos existirem na central.
+produto. `CHAT` não é aceito. Serve para pilotos do Saver e do Aquecedor antes de os planos existirem na central.
 
 ## Chaves compartilhadas
 
@@ -107,7 +113,8 @@ produto. `CHAT` não é aceito. Serve para pilotos do Saver antes de os planos e
 `writeMergedSharedEntitlements` (`tenants/infrastructure/productEntitlements.ts`) as grava: união dos presets dos
 produtos com acesso (maior vence; `null` = ilimitado vence tudo). O plano de Afiliados no merge vem **sempre de
 `Tenant.planSlug`** (a linha `AFFILIATES` só guarda status). Afiliados ativo sem plano (legado ilimitado) = não grava
-nada. Usado por admin, propagação de preset, webhook e reconciliação.
+nada. Usado por admin, propagação de preset, webhook e reconciliação. Os presets `WARMER_*` trazem 0/0: nunca aumentam nem tiram
+sessão de outro produto. `warmer_extra_numbers` é da conta, fora de preset e de `/admin/plan-entitlements`.
 
 ## Admin de presets por produto
 
@@ -136,4 +143,4 @@ de preset de produto novo vai por `tenant_products.planSlug` (linha ativa), pula
 - Gravar `whatsapp_sessions`/`telegram_sessions` fora do merge, ou ler o plano de Afiliados da linha `AFFILIATES`.
 - Liberar produto novo quando a leitura falha; bloquear legado quando a leitura falha.
 - Preço ou regra de cobrança aqui: o produto vem só do `planSlug`/`permissions` da central.
-- Marca em chave, tipo ou rota (`AFFILIATES`, `SAVER`, nunca `COPYSYNC_…` em nome novo).
+- Marca em chave, tipo ou rota (`AFFILIATES`, `SAVER`, `WARMER`, nunca `COPYSYNC_…` em nome novo).

@@ -1,6 +1,6 @@
 # Aquecedor de Chip — Especificação
 
-**Status**: Draft com decisões do dono de 2026-12-03 (`context.md`); aguarda aprovação · api 0.107.0 → 0.108.0, app 0.130.0 → 0.131.0 (conferir no início da execução)
+**Status**: Implementado em 2026-12-03 (api 0.108.0 · app 0.131.0, branch `feature/chip-warmer`); falta o smoke com números reais (T41), o deploy e a venda. Corrigido para bater com o código; referência de uso: `docs/aquecedor-de-chip.md`
 **Roadmap**: `docs/produto-roadmap.md:51` (`Aquecedor de Chip | em breve | a definir`) — a T1 preenche o item antes de qualquer código.
 **Depende de**: `product-access` (em `feature/rebranding-app`), `session-lease`/`worker-role` (job por dono da sessão).
 **Molde**: produto Saver (`.specs/features/saver/`, `docs/saver.md`).
@@ -44,9 +44,12 @@ configurar nada, e com o motor inteiro sob controle do super admin.
 | Existe `tenant_entitlements` (chave por tenant) | `prisma/schema.prisma:1523` |
 | Não há lib de i18n: texto em `strings.ts` por feature | `docs/padrao-ui-painel.md`; `features/saver/strings.ts` |
 
-**Não verificado (vira critério de smoke, não premissa)**: id da mensagem igual nos dois lados; quanto de RAM o
-perfil leve economiza; se `IAiTextGenerator` permite forçar a IA da plataforma; se a sincronização de preset
-preserva chave por tenant fora do preset.
+**Resolvido na execução**: o id externo é o mesmo nos dois lados (com reserva por par + texto se não for);
+`IAiTextGenerator` não permite forçar a IA da plataforma, então nasceu `IPlatformAiTextGenerator`; a sincronização de preset
+preserva a chave por conta fora do preset.
+
+**Ainda não verificado (smoke)**: quanto de RAM o perfil leve economiza; "digitando" e nome do perfil em sessão dedicada;
+frequência do código 463 em contato novo.
 
 ## Fora de escopo
 
@@ -69,10 +72,10 @@ preserva chave por tenant fora do preset.
 **História**: como dono da plataforma, quero o Aquecedor como produto próprio, com planos por quantidade de números
 e visível só ao super admin, para testar com números reais antes de vender.
 
-1. WHEN o tenant não tem linha ativa de `WARMER` THEN as rotas `/warmer/*` SHALL responder 403 `PRODUCT_UNAVAILABLE` em qualquer modo do gate (WARM-01).
+1. WHEN o tenant não tem linha ativa de `WARMER` THEN as rotas `/warmer/*` SHALL responder 403 `PRODUCT_UNAVAILABLE` em qualquer modo do gate; com a audiência fechada vale antes o 404 do item 5 (WARM-01).
 2. WHEN chega evento de billing com oferta `copysync-warmer-{lite|pro|max}-{mensal|anual}` ou permissão `WARMER_{TIER}` THEN o sistema SHALL ativar `WARMER` com o plano certo, sem tocar no plano de Afiliados (WARM-02).
 3. WHEN o preset é aplicado THEN `warmer_numbers` SHALL ser 1/5/15 e `whatsapp_sessions`/`telegram_sessions` SHALL ser 0 explícito (WARM-02).
-4. WHEN `warmer_numbers` está ausente THEN o limite SHALL ser 0; vagas = `warmer_numbers` + `warmer_extra_numbers` (WARM-03).
+4. WHEN `warmer_numbers` está ausente THEN o limite SHALL ser 0; vagas = `warmer_numbers` + `warmer_extra_numbers`; conta sem o produto ativo tem 0 vagas, também para o super admin (WARM-03).
 5. WHEN a audiência `warmer` está em "Só super admin" e o usuário não é super admin THEN `GET /warmer/access` SHALL devolver `visible: false`, as demais rotas SHALL responder 404 e o menu SHALL omitir o produto (WARM-04).
 6. WHEN `WARMER_ENGINE_JOB_ENABLED` é falso, o processo não é `worker`/`all`, ou a chave geral do motor está desligada THEN nenhuma mensagem SHALL ser planejada nem enviada (WARM-05).
 7. WHEN o super admin grava números extras de um tenant THEN o sistema SHALL gravar `warmer_extra_numbers` em `tenant_entitlements` e auditar (WARM-06).
@@ -86,29 +89,30 @@ e visível só ao super admin, para testar com números reais antes de vender.
 
 1. WHEN abre `/warmer` THEN SHALL ver as sessões WhatsApp do tenant, cada uma com liga/desliga, estado, dia/fase e o total de vagas usadas (WARM-10, WARM-16).
 2. WHEN liga uma sessão conectada e há vaga THEN o número SHALL entrar como `ACTIVE` no dia 1 (WARM-11).
-3. WHEN não há vaga THEN SHALL responder 409 `PLAN_LIMIT_REACHED` e a tela SHALL levar aos planos (WARM-11).
+3. WHEN não há vaga THEN SHALL responder 403 `PLAN_LIMIT_REACHED` (padrão do projeto, com `meta.key` e `meta.limit`) e a tela SHALL levar aos planos (WARM-11).
 4. WHEN é a primeira habilitação do tenant, ou a versão do termo mudou THEN SHALL exigir aceite de um `ADMIN`; aceite é só inclusão, com versão, usuário e data (WARM-12).
-5. WHEN escolhe "Conectar número só para aquecer" THEN SHALL criar sessão com perfil leve, contando em `warmer_numbers` e não em `whatsapp_sessions`, e inscrevê-la ao conectar (WARM-13).
+5. WHEN escolhe "Conectar número só para aquecer" THEN SHALL criar sessão com perfil leve, contando em `warmer_numbers` e não em `whatsapp_sessions`, e inscrevê-la ao conectar; a vaga é da sessão desde a criação e só volta ao excluí-la (WARM-13).
 6. WHEN pausa, retoma ou remove THEN o estado SHALL mudar na hora; remover libera a vaga e conversas em andamento são encerradas (WARM-14).
 7. WHEN o telefone já está ativo por outro tenant THEN SHALL responder 409 `WARMER_NUMBER_ALREADY_ENROLLED` sem revelar quem (WARM-15).
-8. WHEN a sessão é Telegram ou não está conectada THEN o liga/desliga SHALL ficar indisponível com o motivo (WARM-11).
-9. WHEN o plano cai ou o produto é desligado THEN os números além do limite SHALL ficar `PAUSED` com motivo `PLAN_LIMIT` (os mais novos primeiro); nada é apagado (WARM-17).
+8. WHEN a sessão não está conectada THEN o liga/desliga SHALL ficar indisponível com o motivo; sessão Telegram não aparece na lista e a API a recusa (WARM-11).
+8b. WHEN a sessão de um número é pareada com outro telefone THEN o motor SHALL parar de usá-lo e a tela SHALL oferecer trocar pelo número atual (WARM-11).
+9. WHEN o plano cai ou o produto é desligado THEN os números além do limite SHALL ficar `PAUSED` com motivo `PLAN_LIMIT` (os mais novos primeiro); nada é apagado, e voltam sozinhos quando couber (WARM-17).
 10. WHEN o cliente consulta um número THEN a resposta SHALL trazer só estado, motivo, dia e fase: nunca contadores, parceiros, texto ou nota (WARM-16).
 
-**Teste independente**: com `WARMER_LITE`, ligar a 1ª sessão funciona; a 2ª devolve 409; pausar não libera vaga, remover libera.
+**Teste independente**: com `WARMER_LITE`, ligar a 1ª sessão funciona; a 2ª devolve 403; pausar não libera vaga, remover libera.
 
 ### P1: Motor de troca ⭐ MVP
 
 **História**: como dono, quero que os números ativos conversem entre si em cadeia, com ritmo humano, até todos terem trocado com todos.
 
 1. WHEN há ≥ 2 números elegíveis THEN o planejador SHALL criar conversas (2 a N turnos) entre pares, segundo a estratégia configurada (WARM-20).
-2. WHEN a estratégia é `RING` THEN SHALL formar A→B→C→…→A e girar o deslocamento a cada rodada, cobrindo todos os pares em N−1 rodadas; `COVERAGE` prioriza o par mais antigo/nunca feito; `AFFINITY` mantém poucos contatos frequentes e abre contato novo aos poucos (WARM-21).
+2. WHEN a estratégia é `RING` THEN SHALL formar A→B→C→…→A com todos os ativos e andar uma posição a cada conversa iniciada pelo número (`dialoguesInitiated`), passando por todos os outros em N−1 conversas; `COVERAGE` prioriza o par mais antigo/nunca feito; `AFFINITY` mantém poucos contatos frequentes e abre contato novo aos poucos (WARM-21).
 3. WHEN um turno vence THEN só o worker dono da sessão remetente SHALL executá-lo, uma única vez, sem repetir envio após falha (WARM-22).
 4. WHEN vai responder THEN o número SHALL marcar a mensagem anterior como lida, esperar, mostrar "digitando" por tempo proporcional ao texto e só então enviar; todos os tempos sorteados em faixas (WARM-23).
 5. WHEN está fora da janela de horário/dias configurada THEN nada SHALL ser planejado; turno vencido fora da janela espera a próxima (WARM-23).
 6. WHEN o número atinge o teto diário de mensagens ou de contatos novos da sua fase THEN SHALL parar até o dia seguinte (WARM-24).
-7. WHEN o destinatário recebe THEN o worker dono dele SHALL confirmar o recebimento; entrega e leitura SHALL ser registradas pelos eventos do remetente (WARM-25).
-8. WHEN não há entrega ou resposta no prazo THEN a conversa SHALL ser encerrada como `ABORTED` com o motivo e contar para a saúde dos dois lados (WARM-26).
+7. WHEN o destinatário recebe THEN o worker dono dele SHALL confirmar o recebimento; entrega e leitura SHALL ser registradas pelos eventos do remetente. "Chegou" = o primeiro entre recebida, entregue e lida (WARM-25).
+8. WHEN não há entrega ou resposta no prazo THEN a conversa SHALL ser encerrada como `ABORTED` com o motivo; pesa na nota pela falta de entrega e, se era conversa de teste com os dois lados no ar, reabre o disjuntor (WARM-26).
 9. WHEN há menos de 2 elegíveis THEN o motor SHALL ficar ocioso sem erro; par do mesmo tenant só se a configuração permitir (WARM-27).
 10. WHEN o worker cai no meio de um turno THEN o turno SHALL ser fechado como falho pela manutenção, nunca reenviado (WARM-22).
 
@@ -116,16 +120,16 @@ e visível só ao super admin, para testar com números reais antes de vender.
 
 ### P1: Proteção e saúde ⭐ MVP
 
-1. WHEN um número soma falhas de envio seguidas, recebe limite de taxa, cai por logout/proibido ou tem entrega abaixo do limiar THEN o disjuntor SHALL abrir: sem envios até o prazo; depois meia-abertura com uma conversa de teste (WARM-30).
+1. WHEN um número soma falhas de envio seguidas, recebe limite de taxa, cai por logout/proibido (só com o detector desligado) ou tem entrega abaixo do limiar THEN o disjuntor SHALL abrir: sem envios até o prazo; depois meia-abertura com uma conversa de teste (WARM-30).
 2. WHEN a parcela de números com disjuntor aberto na última hora passa do limiar THEN o motor inteiro SHALL pausar, registrar `error` e exigir religar manual (WARM-31).
 3. WHEN o dia fecha (e a cada hora) THEN SHALL calcular a nota 0–100 por número a partir de entrega, leitura, resposta, falhas, limites de taxa e desconexões; nota baixa reduz o teto diário, nota crítica pausa (WARM-32).
 4. WHEN o número pausa por proteção ou fica desconectado além do prazo THEN SHALL enviar e-mail aos `ADMIN` do tenant, no máximo 1 por número e tipo a cada 24 h, sem bloquear o motor (WARM-70).
 5. WHEN o detector de restrição vê um dos sinais abaixo THEN SHALL pausar o número com motivo `RESTRICTION`, encerrar as conversas dele, registrar o evento com a evidência e **não** retomar sozinho (WARM-33):
-   - sessão derrubada com "deslogado"/"proibido" enquanto aquecia;
+   - sessão derrubada com "deslogado"/"proibido" enquanto aquecia, sem pedido na plataforma (desvincular pelo celular chega igual e conta);
    - mensagens enviadas a ≥ 2 parceiros diferentes sem entrega, enquanto esses parceiros seguem recebendo de outros;
    - ≥ 2 parceiros saudáveis sem conseguir entregar para ele, com a sessão dele conectada;
    - limite de taxa repetido no mesmo dia;
-   - recusa de envio não transitória repetida.
+   - recusa de envio não transitória repetida, no próprio envio ou depois dele (código 463; as outras recusas contam só no disjuntor).
 6. WHEN a falta de entrega envolve só um par THEN o detector SHALL não culpar nenhum dos dois (fica com o disjuntor comum) (WARM-33).
 7. WHEN há restrição detectada THEN SHALL enviar e-mail aos `ADMIN` do tenant e aos super admins, com o número, o sinal e o horário; o do super admin traz também a conta (WARM-70, WARM-71).
 8. WHEN o `ADMIN` do tenant ou o super admin retoma um número com restrição THEN SHALL voltar em meia-abertura (uma conversa de teste) e fechar o evento (WARM-33).
@@ -149,13 +153,13 @@ e visível só ao super admin, para testar com números reais antes de vender.
 ### P1: Painel do super admin ⭐ MVP
 
 1. WHEN abre `/admin/warmer` THEN SHALL ver números ativos, conversas e mensagens do dia, taxa de entrega, disjuntores abertos, cobertura de pares e tendência (WARM-60).
-2. WHEN abre Números THEN SHALL ver conta, telefone, estado, fase, nota, enviadas/recebidas do dia e disjuntor, paginado por cursor; pode pausar, retomar, remover e rearmar o disjuntor, com auditoria (WARM-61).
+2. WHEN abre Números THEN SHALL ver conta, telefone, estado, fase, nota, enviadas/recebidas do dia e disjuntor, paginado por cursor; pode pausar, retomar, remover e rearmar o disjuntor, com auditoria; a pausa dele também trava número já pausado pelo cliente (WARM-61).
 3. WHEN abre Trocas THEN SHALL ver conversas e mensagens (remetente, destinatário, tipo, texto, horários, estado, erro) com filtros e cursor (WARM-62).
 4. WHEN grava as configurações THEN SHALL validar, exigir confirmação com o que mudou, recusar com 409 se outro gravou antes e auditar (WARM-63).
 5. WHEN a tela mostra conta, telefone ou texto THEN SHALL ter flag de borrar própria (WARM-64).
-6. WHEN mensagens passam do prazo de retenção THEN a manutenção SHALL apagá-las; os totais diários ficam (WARM-65).
+6. WHEN conversas encerradas passam do prazo de retenção THEN a manutenção SHALL apagá-las com as mensagens; totais diários, pares e restrições ficam (WARM-65).
 7. WHEN abre o Mapa (aba inicial) THEN SHALL ver cada número como um ponto colorido pelo estado e cada par como uma ligação cuja espessura é o volume, separando o que foi de A para B do que foi de B para A, para a janela escolhida (24 h, 7 dias, 30 dias) (WARM-66).
-8. WHEN troca para a visão em matriz THEN SHALL ver linhas = quem envia, colunas = quem recebe, célula mais forte = mais mensagens, célula vazia = par que ainda não conversou; a cobertura (%) aparece no topo (WARM-66).
+8. WHEN troca para a visão em matriz THEN SHALL ver linhas = quem envia, colunas = quem recebe, célula mais forte = mais mensagens, célula vazia = par que ainda não conversou; a cobertura (%) aparece no topo, contando só par em que os dois lados enviaram (WARM-66).
 9. WHEN passa o cursor ou toca em um número THEN SHALL destacar só as ligações dele e mostrar enviadas, recebidas, falhas, fase e nota; o clique abre o detalhe do número (WARM-66).
 10. WHEN há mais números do que cabem (teto de 60) THEN SHALL mostrar os mais ativos e permitir focar em um número para ver só os parceiros dele (WARM-66).
 11. WHEN um número está com restrição detectada THEN o mapa SHALL marcá-lo e a lista de Números SHALL mostrar o sinal, a evidência e o horário (WARM-33, WARM-61).
@@ -198,16 +202,16 @@ Status, grupos de aquecimento, salvar contato nos dois lados (pesquisa de API an
 
 | ID | História | Status |
 | --- | --- | --- |
-| WARM-01..07 | Produto, planos e audiência | Em tarefas |
-| WARM-10..17 | Habilitar números | Em tarefas |
-| WARM-20..27 | Motor de troca | Em tarefas |
-| WARM-30..33 | Proteção, saúde e detector de restrição | Em tarefas |
-| WARM-40..42 | Conteúdo | Em tarefas |
-| WARM-50..53 | Leveza e isolamento | Em tarefas |
-| WARM-60..66 | Painel do super admin e mapa de trocas | Em tarefas |
-| WARM-70..71 | E-mail ao cliente e ao super admin | Em tarefas |
-| WARM-80 | Documentação, versões | Em tarefas |
-| WARM-81 | Seed na central (permissões, planos, templates) | Em tarefas |
+| WARM-01..07 | Produto, planos e audiência | ✅ código · ⏳ smoke |
+| WARM-10..17 | Habilitar números | ✅ código · ⏳ smoke |
+| WARM-20..27 | Motor de troca | ✅ código · ⏳ smoke |
+| WARM-30..33 | Proteção, saúde e detector de restrição | ✅ código · ⏳ smoke |
+| WARM-40..42 | Conteúdo | ✅ código · ⏳ smoke |
+| WARM-50..53 | Leveza e isolamento | ✅ código · ⏳ smoke |
+| WARM-60..66 | Painel do super admin e mapa de trocas | ✅ código · ⏳ smoke |
+| WARM-70..71 | E-mail ao cliente e ao super admin | ✅ código · ⏳ smoke |
+| WARM-80 | Documentação, versões | ✅ |
+| WARM-81 | Seed na central (permissões, planos, templates) | ✅ código na central (`hub/copysync-warmer`, 1.111.0) · ⏳ deploy e ids da Cakto |
 
 **Cobertura**: 45 requisitos, 45 mapeados em `tasks.md`, 0 sem tarefa.
 
@@ -218,7 +222,8 @@ Status, grupos de aquecimento, salvar contato nos dois lados (pesquisa de API an
 - [ ] Números em workers diferentes conversam entre si (conferir `ownerWorkerId` distinto no par).
 - [ ] Bloquear um número nos parceiros dispara o detector: pausa, "Possível restrição" na tela do cliente e dois e-mails.
 - [ ] O mapa mostra, sem explicação, quem ainda não conversou com quem.
-- [ ] Seed da central rodado em banco descartável duas vezes sem duplicar; evento de compra `copysync-warmer-pro-mensal` ativa o produto no CopySync.
-- [ ] Derrubar uma sessão abre o disjuntor e para os envios dela em ≤ 1 ciclo do planejador.
+- [x] Seed da central rodado em banco descartável duas vezes sem duplicar (release 1.111.0 da central).
+- [ ] Evento de compra `copysync-warmer-pro-mensal` ativa o produto no CopySync (compra real; a resolução do plano tem teste unitário).
+- [ ] Derrubar uma sessão para os envios dela em ≤ 1 ciclo do planejador: pelo painel, sem restrição; pelo celular, "Possível restrição".
 - [ ] Usuário comum não vê menu nem recebe dado do módulo com a audiência fechada.
 - [ ] `full` gate verde; teste de independência do módulo verde.

@@ -44,6 +44,25 @@ O mesmo passo 3 é usado para reconectar uma sessão existente (`ConnectSessionD
   "Aguardando capacidade"); o ticker conecta quando abrir vaga. Em `PROCESS_ROLE=http`, worker que não responde: 503
   `ENGINE_NOT_READY` (RPC 10 s; comando de texto 60 s). Ver `arquitetura-escala.md` §3.2–§3.3.
 
+## Perfil da sessão (`ingestionMode`)
+
+Coluna `sessions.ingestionMode`, devolvida em todo item de sessão. Valor desconhecido = `FULL`.
+
+| | `FULL` (padrão) | `WARMER` (só de aquecimento) |
+| --- | --- | --- |
+| Criada por | `POST /sessions` | `POST /warmer/dedicated-sessions` ([`aquecedor-de-chip.md`](aquecedor-de-chip.md)) |
+| Limite | `whatsapp_sessions` / `telegram_sessions` | vaga do Aquecedor; fora de `GET /sessions/limits` |
+| Socket | completo | leve: só 1:1, sem histórico, grupos, contatos nem mídia recebida |
+| Outros produtos | sim | não: fora das listas, e o id mandado direto é recusado |
+
+- Conectar, reconectar, desconectar e excluir são as **mesmas rotas**; o painel reusa o passo "conectar" do assistente. A tela de
+  Sessões mostra as dedicadas com o chip "Só aquecimento".
+- O modo nasce com a sessão e não muda (promover dedicada a completa é P2).
+- Leitor novo de sessão para um produto: `PRODUCT_SESSION_WHERE` (`sessions/infrastructure/productSessionFilter.ts`) ou
+  `session.isDedicatedToWarming()` na API e `productSessions()` no painel. Adoção, lease, boot, teto do worker e suspensão da
+  conta **não** filtram: lá toda sessão conta.
+- `lastDisconnectedAt` marca a queda **uma vez por episódio**: reconexão que falha não empurra a data.
+
 ## Regras e limites
 
 - `phoneMismatch`: só com os dois números; ignora sufixo do JID e trata como igual número com/sem o nono dígito (JID de
