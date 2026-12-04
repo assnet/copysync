@@ -26,6 +26,8 @@ export interface PostingWindowFieldProps {
   value: PostingWindowValue;
   onChange: (value: PostingWindowValue) => void;
   disabled?: boolean;
+  /** Textos de quem usa a faixa para algo que não é postagem de oferta. */
+  copy?: Partial<Pick<typeof t, 'sliderAria' | 'helpShort' | 'help' | 'helpAria' | 'overnightHelp'>>;
 }
 
 /**
@@ -33,7 +35,8 @@ export interface PostingWindowFieldProps {
  * noturna = complemento) + chips de dias. Resumo numa pílula de vidro; a regra completa no tooltip.
  * O último dia marcado não sai (mask 0 é inválido).
  */
-export function PostingWindowField({ value, onChange, disabled }: PostingWindowFieldProps) {
+export function PostingWindowField({ value, onChange, disabled, copy }: PostingWindowFieldProps) {
+  const text = { ...t, ...copy };
   const theme = useTheme();
   const daysLabelId = useId();
   const { window: win, weekdaysMask } = value;
@@ -58,7 +61,7 @@ export function PostingWindowField({ value, onChange, disabled }: PostingWindowF
       <Box
         role="status"
         aria-live="polite"
-        aria-label={`${rangeAria}. ${days}`}
+        aria-label={`${copy ? range : rangeAria}. ${days}`}
         sx={{
           ...glassPillSx(theme),
           gap: 1,
@@ -87,7 +90,7 @@ export function PostingWindowField({ value, onChange, disabled }: PostingWindowF
         max={DAY_MINUTES}
         step={WINDOW_STEP}
         minDistance={WINDOW_STEP}
-        ariaLabel={t.sliderAria}
+        ariaLabel={text.sliderAria}
         minLabel={win.overnight ? t.end : t.start}
         maxLabel={win.overnight ? t.start : t.end}
         formatValue={formatMinuteOfDay}
@@ -99,10 +102,10 @@ export function PostingWindowField({ value, onChange, disabled }: PostingWindowF
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, mt: 0.75, mb: 1.5 }}>
         <Typography variant="caption" component="p" sx={{ color: valid ? 'text.secondary' : toneText(theme, 'error') }}>
-          {valid ? t.helpShort : t.empty}
+          {valid ? text.helpShort : t.empty}
         </Typography>
-        <Tooltip title={t.help} describeChild arrow enterTouchDelay={0} leaveTouchDelay={4000}>
-          <IconButton size="small" aria-label={t.helpAria} sx={{ color: 'text.secondary', flexShrink: 0 }}>
+        <Tooltip title={text.help} describeChild arrow enterTouchDelay={0} leaveTouchDelay={4000}>
+          <IconButton size="small" aria-label={text.helpAria} sx={{ color: 'text.secondary', flexShrink: 0 }}>
             <AppIcon icon={Info} size="sm" />
           </IconButton>
         </Tooltip>
@@ -112,7 +115,7 @@ export function PostingWindowField({ value, onChange, disabled }: PostingWindowF
         checked={win.overnight}
         onChange={toggleOvernight}
         title={t.overnight}
-        description={t.overnightHelp}
+        description={text.overnightHelp}
         disabled={disabled}
       />
 
