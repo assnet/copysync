@@ -24,6 +24,18 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - **`services/saverAdmin.service.ts`**, **`adminTypes.ts`** (novo) — rotas novas de `/admin/saver` (visão geral, contas, busca, motor) e concessão pela rota de produtos.
 - **`privacyFlags.ts`** — grupo "Saver (super admin)"; nome e endereço de conta das telas novas usam `saverAdmin.tenantNames`.
 
+#### app — "Recursos por plano": limites do Saver e do Aquecedor ([`docs/acesso-por-produto.md`](docs/acesso-por-produto.md))
+
+- **`pages/admin/AdminPlanEntitlementsPage.tsx`**, **`features/planEntitlementsAdmin/types.ts`**, **`usePlanEntitlementsAdmin.ts`**, **`services/adminPlanEntitlements.service.ts`** — uma tabela por produto (Afiliados, Saver, Aquecedor de Chip), cada uma com os planos do produto. Limites de grupos, contatos e leituras do Saver, atualização diária e `warmer_numbers` passam a ser editáveis; a confirmação diz quantas contas mudam e que reduzir abaixo do uso não apaga nada.
+- **`features/planEntitlementsAdmin/PlanLimitCell.tsx`** (novo) — campo de limite com salvar explícito e a opção "Ilimitado" nas chaves que aceitam (`null` no corpo).
+- **`features/planEntitlementsAdmin/strings.ts`** — coluna "Só super admin" do Saver e do Aquecedor: ligada, as contas com o plano ativo continuam vendo; desligada, toda conta vê o produto no menu (vitrine) e só usa quem tem o plano. Dica, confirmação e aviso de sucesso dizem isso nos dois sentidos (antes, ao desligar, falavam em "planos marcados").
+
+#### app — `saverAdmin`: ajustes da revisão e do QA
+
+- **`components/AccountsTable.tsx`**, **`ReleaseAccountDialog.tsx`**, **`adminTypes.ts`** — a lista de contas mostra só grupos e leituras em 24 h; contatos ficam no diálogo ("Indisponível agora" quando a contagem não vem). Rótulos dos planos e o aviso de plano menor que o uso vêm de `planLimits` da API (presets reais), não do catálogo da vitrine. Conta que paga pela cobrança: aviso e confirmação de suspender dizem que a cobrança devolve o plano em até 1 hora.
+- **`components/UsageBar.tsx`** — uso maior que o limite (limite reduzido depois) diz "Acima do limite" em vez de "No limite".
+- **`components/OverviewTab.tsx`** — o aviso do motor quebra linha no celular (o nome da variável do servidor fazia o aviso rolar de lado em 375 px).
+
 ### Changed — app 0.134.0 — Saver: vitrine de planos com garantia e destaque de nuvem
 
 #### app ([`docs/saver.md`](docs/saver.md), [`docs/planos.md`](docs/planos.md))

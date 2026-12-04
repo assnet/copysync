@@ -44,6 +44,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - **`modules/tenants/application/use-cases/SearchTenantsByProductUseCase.ts`**, **`domain/contracts/ITenantProductSearch.ts`**, **`infrastructure/repositories/PrismaTenantProductSearch.ts`** — busca de contas para liberar um produto, genérica por `ProductKey`; o Saver usa com `SAVER`.
 - **`shared/errors/internal/SaverExportErrors.ts`** — `SaverSettingsInvalidError`, `SaverSettingsConflictError`, `SaverAdminReadUnavailableError`.
 
+#### Backend (api/) — `tenants`: limites do Saver e do Aquecedor editáveis por plano ([`docs/acesso-por-produto.md`](../docs/acesso-por-produto.md))
+
+- **`modules/tenants/domain/adminEditableEntitlements.ts`**, **`domain/entitlementKeys.ts`** — `saver_groups`, `saver_contacts`, `saver_group_scans_per_day` e `saver_auto_refresh_enabled` (planos `SAVER_*`) e `warmer_numbers` (planos `WARMER_*`) entram na allowlist de `/admin/plan-entitlements`, cada chave só nos planos do produto dono. `null` (ilimitado) só é aceito em `saver_groups` e `saver_contacts`; leituras por dia seguem com teto de 500.
+- **`application/use-cases/SetPlanEntitlementUseCase.ts`**, **`infrastructure/repositories/PrismaPlanEntitlementPresetRepository.ts`**, **`presentation/routes/planEntitlementAdmin.routes.ts`** — `PUT` aceita JSON `null` nas chaves com ilimitado e propaga para as contas com o plano ativo, sem apagar nada de quem já usa mais que o novo limite.
+- **`application/use-cases/ListAdminPlanEntitlementsUseCase.ts`**, **`domain/contracts/IPlanEntitlementPresetRepository.ts`** — `GET` devolve `product`, `editablePlans`, `unlimitedPlans` (separa ilimitado de plano sem preset) e `tenantCounts` (contas ativas por plano, para a confirmação do painel).
+
 ### Changed
 
 #### Backend (api/) — `saver` e `warmer`
@@ -52,6 +58,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - **`modules/saver/presentation/hooks/saverAudienceHook.ts`** — com "Só super admin" ligado, membro de conta com o produto `SAVER` ativo vê (`GET /saver/access`) e usa o módulo, como no Aquecedor; antes só o super admin passava e a conta liberada à mão não enxergava o Saver. Conta sem o produto e o piloto do super admin não mudam.
 - **`modules/saver/application/use-cases/GetSaverOverviewUseCase.ts`**, **`infrastructure/saverContainer.ts`** — `queueRunning` do resumo do tenant passa a ser flag do job **e** chave geral desligada (leitura do banco a cada pedido; falha de leitura vale só a flag).
 - **`modules/warmer/application/use-cases/SearchWarmerTenantsUseCase.ts`**, **`infrastructure/warmerPanelContainer.ts`** — a busca de contas do Aquecedor passa a usar a genérica de `tenants`; `PrismaWarmerTenantSearch.ts` removido. Contrato de `GET /admin/warmer/tenants` inalterado.
+
+### Fixed
+
+#### Backend (api/) — `saver`: revisão do painel do super admin
+
+- **`infrastructure/repositories/PrismaSaverAdminReader.ts`**, **`application/use-cases/SaverAdminUseCases.ts`** — `GET /admin/saver/accounts` não conta contatos por página (`usage.contacts.used` = `null` na lista); o detalhe `GET /admin/saver/accounts/:tenantId` traz a contagem (ou `contactsUnavailable` quando ela não vem a tempo) e `planLimits` com os presets reais de cada plano.
 
 ## [0.108.3] — 2026-12-04 — Aquecedor: padrões do motor iguais à configuração de produção
 
