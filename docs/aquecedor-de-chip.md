@@ -214,7 +214,7 @@ Variáveis em `hubEmailMapping.ts`, **iguais** às da central: variável fora da
   mapa). Mapa = roda e matriz da mesma resposta, 24 h/7/30 dias, até 60 números. Cobertura = pares em que **os dois** lados
   enviaram ÷ pares possíveis.
 - Privacidade: `warmer.sessionName`, `warmer.phone`, `warmerAdmin.tenantName`, `warmerAdmin.phone`, `warmerAdmin.messageText`,
-  `warmerAdmin.platformEmails`.
+  `warmerAdmin.platformEmails`, `warmerAdmin.userName` (quem resolveu a restrição).
 - Vitrine: preço só em `features/warmer/plans/catalog.ts`. O botão de assinar abre `/redirect/warmer-<plano>-<mensal|anual>`.
 
 ## Rotas

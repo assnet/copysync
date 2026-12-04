@@ -6,12 +6,12 @@ import { WARMER_LIMIT_KEYS } from '../../domain/services/warmerLimits';
 export class PrismaWarmerExtraNumbersStore implements IWarmerExtraNumbersStore {
   constructor(private readonly prisma: Pick<PrismaClient, 'tenant' | 'tenantEntitlement'>) {}
 
-  async findTenant(tenantId: string): Promise<{ name: string; planSlug: string | null } | null> {
+  async findTenant(tenantId: string): Promise<{ name: string; status: string; planSlug: string | null } | null> {
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
-      select: { name: true, tenantProducts: { where: { product: 'WARMER' }, select: { planSlug: true } } },
+      select: { name: true, status: true, tenantProducts: { where: { product: 'WARMER' }, select: { planSlug: true } } },
     });
-    return tenant && { name: tenant.name, planSlug: tenant.tenantProducts[0]?.planSlug ?? null };
+    return tenant && { name: tenant.name, status: tenant.status, planSlug: tenant.tenantProducts[0]?.planSlug ?? null };
   }
 
   async set(tenantId: string, extraNumbers: number): Promise<void> {

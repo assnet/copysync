@@ -25,7 +25,7 @@ const tab = (path = '/admin/warmer/numbers') =>
   renderWithTheme(<PrivacyProvider><MemoryRouter initialEntries={[path]}><NumbersTab /></MemoryRouter></PrivacyProvider>);
 const rows = () => screen.queryAllByTestId('warmer-number-row');
 const page = (items: unknown[], nextCursor: string | null = null) => ({ items, nextCursor });
-const access = (over = {}) => ({ tenantId: 't1', tenantName: 'Loja Azul', productActive: true, planSlug: 'WARMER_PRO', planNumbers: 5, extraNumbers: 0, slots: { used: 2, limit: 5 }, ...over });
+const access = (over = {}) => ({ tenantId: 't1', tenantName: 'Loja Azul', tenantStatus: 'ACTIVE', productActive: true, planSlug: 'WARMER_PRO', planNumbers: 5, extraNumbers: 0, slots: { used: 2, limit: 5 }, ...over });
 const NO_FILTER = { tenantId: '', status: '', pauseReason: '', breakerState: '', search: '' };
 
 beforeEach(() => {
@@ -122,6 +122,23 @@ describe('NumbersTab', () => {
     expect(svc.getNumber).toHaveBeenCalledWith('n1');
   });
 
+  it('restrição resolvida diz quem resolveu, sem mostrar id, e o nome pode ser borrado', async () => {
+    window.localStorage.setItem('privacy.blur', JSON.stringify(['warmerAdmin.userName']));
+    const done = { resolvedAt: '2026-12-03T16:00:00.000Z', resolution: 'RESUMED' } as const;
+    svc.listRestrictions.mockResolvedValue(page([
+      restriction({ ...done, id: 'r1', resolvedByUserId: 'u1', resolvedByName: 'Ana Souza' }),
+      restriction({ ...done, id: 'r2', resolvedByUserId: 'u2' }),
+      restriction({ ...done, id: 'r3' }),
+    ]));
+    tab('/admin/warmer/numbers?numberId=n1');
+    const drawer = within(await screen.findByRole('dialog', { name: s.detail.title }));
+    expect(await drawer.findByText('Ana Souza')).toHaveAttribute('data-blurred');
+    expect(drawer.getByText(new RegExp(s.restrictions.resolvedByDeleted))).toBeInTheDocument();
+    expect(drawer.getByText(new RegExp(s.restrictions.resolvedBySystem))).toBeInTheDocument();
+    expect(drawer.queryByText(/u2/)).not.toBeInTheDocument();
+    window.localStorage.removeItem('privacy.blur');
+  });
+
   it('só número aquecendo mostra a hora da próxima conversa', async () => {
     const nextPlanAt = '2026-12-03T12:00:00.000Z';
     svc.getNumber.mockResolvedValue({ number: adminNumber({ status: 'PAUSED', state: 'PAUSED', pauseReason: 'USER', nextPlanAt }), last7Days: counters() });
@@ -213,6 +230,19 @@ describe('NumbersTab', () => {
     expect(await screen.findByRole('button', { name: r.planOption('MAX', 15), pressed: true })).toBeInTheDocument();
     expect(svc.getExtraNumbers).toHaveBeenLastCalledWith('t9');
     expect(field).toHaveValue('Loja Rosa');
+  });
+
+  it.each([['SUSPENDED', r.accountStatus.SUSPENDED], ['CANCELLED', r.accountStatus.CANCELLED]])('conta %s: o aviso fica no diálogo depois de escolher', async (tenantStatus, label) => {
+    svc.getExtraNumbers.mockResolvedValue(access({ tenantStatus }));
+    tab(WARMER_RELEASE_PATH);
+    expect(await screen.findByText(`${label}. ${r.accountBlocked}`)).toBeInTheDocument();
+  });
+
+  it('conta ativa não mostra aviso de situação', async () => {
+    svc.getExtraNumbers.mockResolvedValue(access());
+    tab(WARMER_RELEASE_PATH);
+    await screen.findByRole('button', { name: r.suspend });
+    expect(screen.queryByText(new RegExp(r.accountBlocked))).not.toBeInTheDocument();
   });
 
   it('com uma conta já escolhida, digitar por cima procura outra', async () => {

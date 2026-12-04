@@ -267,6 +267,8 @@ export interface WarmerRestriction {
   detectedAt: string;
   resolvedAt: string | null;
   resolvedByUserId: string | null;
+  /** null com `resolvedByUserId` = usuário apagado; sem ele = sistema. */
+  resolvedByName: string | null;
   resolution: 'RESUMED' | 'REMOVED' | null;
 }
 
@@ -357,6 +359,7 @@ export interface WarmerTenantMatch {
 export interface WarmerTenantExtraNumbers {
   tenantId: string;
   tenantName: string;
+  tenantStatus: WarmerTenantMatch['status'];
   productActive: boolean;
   /** Último plano do Aquecedor, mesmo suspenso; null = nunca liberado. */
   planSlug: string | null;

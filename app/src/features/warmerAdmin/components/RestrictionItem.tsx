@@ -1,6 +1,7 @@
 import { Box, Button, Stack, Typography, useTheme } from '@mui/material';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
 import { AppIcon } from '@/components';
+import { Blurred, useBlur } from '@/features/privacy';
 import { formatDateTime } from '../tabFormat';
 import { evidenceText } from '../numberRules';
 import { warmerStateColor } from '../stateStyle';
@@ -21,6 +22,7 @@ function resolutionText({ resolvedAt, resolution }: WarmerRestriction): string |
 export function RestrictionItem({ restriction: r, onOpenNumber }: { restriction: WarmerRestriction; onOpenNumber?: () => void }) {
   const mode = useTheme().palette.mode;
   const resolved = resolutionText(r);
+  const blurUser = useBlur('warmerAdmin.userName');
   return (
     <Box component="li" sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.75 }}>
       <Stack direction="row" gap={1} alignItems="center" sx={{ color: warmerStateColor(resolved ? 'PAUSED' : 'RESTRICTED', mode) }}>
@@ -42,7 +44,10 @@ export function RestrictionItem({ restriction: r, onOpenNumber }: { restriction:
       </Typography>
       {resolved && (
         <Typography variant="caption" color="text.secondary" component="p" sx={{ overflowWrap: 'anywhere' }}>
-          {`${resolved} · ${r.resolvedByUserId ? s.resolvedBy(r.resolvedByUserId) : s.resolvedBySystem}`}
+          {`${resolved} · ${s.resolvedBy} `}
+          {r.resolvedByName
+            ? <Blurred when={blurUser} inline>{r.resolvedByName}</Blurred>
+            : r.resolvedByUserId ? s.resolvedByDeleted : s.resolvedBySystem}
         </Typography>
       )}
     </Box>

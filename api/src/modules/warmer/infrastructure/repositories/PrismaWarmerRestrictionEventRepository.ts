@@ -91,11 +91,18 @@ export class PrismaWarmerRestrictionEventRepository implements IWarmerRestrictio
         number: { select: { phone: true, session: { select: { name: true } } } },
       },
     });
+    // Sem chave estrangeira de propósito: o evento sobrevive ao usuário.
+    const userIds = [...new Set(rows.flatMap((r) => r.resolvedByUserId ?? []))];
+    const users = userIds.length === 0
+      ? []
+      : await this.prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } });
+    const nameOf = new Map(users.map((u) => [u.id, u.name]));
     return rows.map(({ tenant, number, ...row }) => ({
       ...PrismaWarmerMapper.restrictionEvent(row),
       tenantName: tenant.name,
       sessionName: number.session.name,
       phone: number.phone,
+      resolvedByName: nameOf.get(row.resolvedByUserId ?? '') ?? null,
     }));
   }
 }

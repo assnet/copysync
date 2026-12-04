@@ -16,7 +16,7 @@ export const adminNumber = (over: Partial<WarmerAdminNumber> = {}): WarmerAdminN
 export const restriction = (over: Partial<WarmerRestriction> = {}): WarmerRestriction => ({
   id: 'r1', numberId: 'n1', tenantId: 't1', tenantName: 'Loja Azul', sessionName: 'Vendas', phone: '5511999990001',
   signal: 'UNDELIVERED_OUTBOUND', evidence: { windowMinutes: 180, peers: 3, undelivered: 5 },
-  detectedAt: '2026-12-03T15:00:00.000Z', resolvedAt: null, resolvedByUserId: null, resolution: null, ...over,
+  detectedAt: '2026-12-03T15:00:00.000Z', resolvedAt: null, resolvedByUserId: null, resolvedByName: null, resolution: null, ...over,
 });
 
 export const exchange = (over: Partial<WarmerExchange> = {}): WarmerExchange => ({

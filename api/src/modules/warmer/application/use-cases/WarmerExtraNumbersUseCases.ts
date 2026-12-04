@@ -10,13 +10,15 @@ export const WARMER_MAX_EXTRA_NUMBERS = 500;
 
 export interface IWarmerExtraNumbersStore {
   /** `planSlug` do produto `WARMER`, mesmo suspenso. null = conta inexistente. */
-  findTenant(tenantId: string): Promise<{ name: string; planSlug: string | null } | null>;
+  findTenant(tenantId: string): Promise<{ name: string; status: string; planSlug: string | null } | null>;
   set(tenantId: string, extraNumbers: number): Promise<void>;
 }
 
 export interface WarmerExtraNumbersDTO {
   tenantId: string;
   tenantName: string;
+  /** Situação da conta, não do produto. */
+  tenantStatus: string;
   productActive: boolean;
   /** Último plano do produto; null = nunca liberado ou liberado sem plano. */
   planSlug: string | null;
@@ -47,6 +49,7 @@ export class GetWarmerExtraNumbersUseCase {
     return {
       tenantId,
       tenantName: tenant.name,
+      tenantStatus: tenant.status,
       productActive,
       planSlug: tenant.planSlug,
       planNumbers,

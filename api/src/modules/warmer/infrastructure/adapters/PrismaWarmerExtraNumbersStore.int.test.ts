@@ -28,8 +28,9 @@ describe('PrismaWarmerExtraNumbersStore', () => {
         { tenantId, product: 'WARMER', status: 'INACTIVE', planSlug: 'WARMER_MAX', source: 'ADMIN' },
       ],
     });
-    expect(await store.findTenant(tenantId)).toEqual({ name: fx.run, planSlug: 'WARMER_MAX' });
-    expect(await store.findTenant(bare)).toEqual({ name: fx.run, planSlug: null });
+    expect(await store.findTenant(tenantId)).toEqual({ name: fx.run, status: 'ACTIVE', planSlug: 'WARMER_MAX' });
+    await prisma.tenant.update({ where: { id: bare }, data: { status: 'SUSPENDED' } });
+    expect(await store.findTenant(bare)).toEqual({ name: fx.run, status: 'SUSPENDED', planSlug: null });
     expect(await store.findTenant('nao-existe')).toBeNull();
   });
 });

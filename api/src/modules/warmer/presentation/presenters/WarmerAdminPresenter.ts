@@ -89,6 +89,7 @@ export const WarmerAdminPresenter = {
       detectedAt: r.detectedAt.toISOString(),
       resolvedAt: iso(r.resolvedAt),
       resolvedByUserId: r.resolvedByUserId,
+      resolvedByName: r.resolvedByName,
       resolution: r.resolution,
     };
   },

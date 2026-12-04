@@ -79,7 +79,7 @@ describe('números extras', () => {
     const snapshot: Record<string, unknown> = { warmer_numbers: 5 };
     const audit = fakeAudit();
     const store = {
-      findTenant: vi.fn(async () => (over.exists === false ? null : { name: 'Loja', planSlug: 'WARMER_PRO' })),
+      findTenant: vi.fn(async () => (over.exists === false ? null : { name: 'Loja', status: 'SUSPENDED', planSlug: 'WARMER_PRO' })),
       set: vi.fn(async (_tenantId: string, extra: number) => { snapshot.warmer_extra_numbers = extra; }),
     };
     const deps = { ...slotSources(snapshot, over.hasProduct ?? true), store, numbers: { slotUsage: vi.fn(async () => ({ used: 2, active: 2 })) }, audit };
@@ -89,7 +89,7 @@ describe('números extras', () => {
   it('soma às vagas do plano e audita a troca', async () => {
     const { deps, audit } = setup();
     expect(await new SetWarmerExtraNumbersUseCase(deps).execute(platformActor(), 't1', 3)).toEqual({
-      tenantId: 't1', tenantName: 'Loja', productActive: true, planSlug: 'WARMER_PRO', planNumbers: 5, extraNumbers: 3, slots: { used: 2, limit: 8 },
+      tenantId: 't1', tenantName: 'Loja', tenantStatus: 'SUSPENDED', productActive: true, planSlug: 'WARMER_PRO', planNumbers: 5, extraNumbers: 3, slots: { used: 2, limit: 8 },
     });
     expect(audit.entries).toEqual([{ tenantId: 't1', userId: 'root', action: 'WARMER_EXTRA_NUMBERS_SET', meta: { from: 0, to: 3 } }]);
   });

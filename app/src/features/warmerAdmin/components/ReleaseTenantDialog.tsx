@@ -113,6 +113,9 @@ function ReleaseForm({ tenantId, view, onDone, onReload, onClose }: FormProps) {
             void save();
           }}
         >
+          {view.tenantStatus !== 'ACTIVE' && (
+            <Alert severity="warning">{`${s.accountStatus[view.tenantStatus]}. ${s.accountBlocked}`}</Alert>
+          )}
           <Stack component="dl" gap={0.5} sx={{ m: 0, p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
             <Fact label={s.status} value={view.productActive ? s.active : s.inactive} />
             {view.productActive && <Fact label={s.currentPlan} value={current?.name ?? s.customPlan(view.planNumbers)} />}

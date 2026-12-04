@@ -22,6 +22,8 @@ export interface WarmerRestrictionRow extends WarmerRestrictionEvent {
   tenantName: string;
   sessionName: string;
   phone: string;
+  /** null = em aberto, resolvida pelo sistema ou usuário apagado (`resolvedByUserId` diferencia). */
+  resolvedByName: string | null;
 }
 
 export interface WarmerRestrictionKey {

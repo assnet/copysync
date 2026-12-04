@@ -11,6 +11,7 @@ export const warmerReleaseStrings = {
   searchNone: 'Nenhuma conta encontrada.',
   searchFailed: 'Não foi possível procurar agora. Digite de novo para tentar.',
   accountStatus: { SUSPENDED: 'Conta suspensa', CANCELLED: 'Conta cancelada' },
+  accountBlocked: 'O Aquecedor só funciona quando a conta voltar a ficar ativa.',
   tenantMissing: 'Escolha uma conta para continuar.',
   notFound: 'Essa conta não existe mais. Escolha outra.',
   status: 'Situação',

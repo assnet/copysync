@@ -253,6 +253,30 @@ describe('super admin', () => {
     expect((await call('GET', `/admin/warmer/restrictions?open=true&numberId=${a.id}`)).data).toEqual({ items: [], nextCursor: null });
   });
 
+  it('restrição resolvida traz o nome de quem resolveu; sistema e usuário apagado vêm sem nome', async () => {
+    const n = await fx.enrolled();
+    const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 12, minute));
+    const gone = await prisma.user.create({ data: { email: `${fx.run}-gone@int.test`, name: 'gone', passwordHash: 'x' } });
+    await prisma.warmerRestrictionEvent.createMany({
+      data: [users.root, gone.id, null].map((resolvedByUserId, i) => ({
+        numberId: n.id, tenantId: n.tenantId, signal: 'SEND_REJECTED', evidence: {}, detectedAt: at(10 - i), resolvedAt: at(20), resolvedByUserId, resolution: 'RESUMED',
+      })),
+    });
+    await prisma.user.delete({ where: { id: gone.id } });
+    const { items } = (await call('GET', `/admin/warmer/restrictions?open=false&numberId=${n.id}`)).data;
+    expect(items.map((r: { resolvedByUserId: string; resolvedByName: string }) => [r.resolvedByUserId, r.resolvedByName]))
+      .toEqual([[users.root, 'root'], [gone.id, null], [null, null]]);
+  });
+
+  it('vagas da conta trazem a situação dela, na leitura e na gravação', async () => {
+    const tenantId = await fx.tenant();
+    const url = `/admin/warmer/tenants/${tenantId}/extra-numbers`;
+    expect((await call('GET', url)).data).toMatchObject({ tenantStatus: 'ACTIVE', productActive: false });
+    await prisma.tenant.update({ where: { id: tenantId }, data: { status: 'SUSPENDED' } });
+    expect((await call('GET', url)).data.tenantStatus).toBe('SUSPENDED');
+    expect((await call('PUT', url, { extraNumbers: 2 })).data).toMatchObject({ tenantStatus: 'SUSPENDED', extraNumbers: 2 });
+  });
+
   it('configuração: grava, recusa a versão velha com 409 e o campo errado com 400', async () => {
     const url = '/admin/warmer/settings';
     expect((await call('GET', url)).data).toMatchObject({ updatedAt: null, settings: { enabled: false } });

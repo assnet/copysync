@@ -138,8 +138,9 @@ export const warmerNumbersStrings = {
       REMOVED: (date: string) => `Número removido em ${date}`,
     },
     resolvedOther: (date: string) => `Resolvida em ${date}`,
-    resolvedBy: (id: string) => `Por: ${id}`,
-    resolvedBySystem: 'Por: sistema',
+    resolvedBy: 'Por:',
+    resolvedBySystem: 'sistema',
+    resolvedByDeleted: 'usuário removido',
     openNumber: 'Abrir número',
   },
   evidence: {
