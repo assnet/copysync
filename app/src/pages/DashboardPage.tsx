@@ -10,6 +10,7 @@ import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenant } from '@/contexts/TenantContext';
+import { productSessions } from '@/features/sessions/productSessions';
 import { sessionService } from '@/services/session.service';
 import { StatCard, SectionCard } from '@/components';
 import { SessionStatusChip } from '@/features/sessions/components/SessionStatusChip';
@@ -41,7 +42,7 @@ export function DashboardPage() {
   useEffect(() => {
     sessionService
       .list()
-      .then((r) => setSessions(r.sessions ?? []))
+      .then((r) => setSessions(productSessions(r.sessions)))
       .catch(() => setSessions([]))
       .finally(() => setLoading(false));
   }, []);

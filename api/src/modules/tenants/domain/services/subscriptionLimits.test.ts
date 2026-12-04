@@ -14,6 +14,7 @@ const usage: SubscriptionUsage = {
   saverGroups: 3,
   saverContacts: 120,
   saverGroupScans: 4,
+  warmerNumbers: 2,
 };
 
 const byKey = (items: ReturnType<typeof buildSubscriptionLimits>) => Object.fromEntries(items.map((i) => [i.key, i]));
@@ -119,5 +120,15 @@ describe('subscriptionLimits', () => {
     expect(r.saver_group_scans_per_day).toMatchObject({ kind: 'daily', used: 4, limit: 20, enabled: true });
     expect(r.saver_auto_refresh_enabled).toMatchObject({ used: null });
     expect(r.saver_auto_refresh_enabled).toMatchObject({ kind: 'feature', enabled: false });
+  });
+
+  it('vagas do Aquecedor só com o produto: plano + extras; ausente, null ou negativo = 0, nunca ilimitado', () => {
+    expect(buildSubscriptionLimits({ warmer_numbers: 5 }, usage, ['AFFILIATES', 'CHAT', 'SAVER']).some((i) => i.product === 'WARMER')).toBe(false);
+    const limitOf = (values: Record<string, unknown>) => byKey(buildSubscriptionLimits(values, usage, ['WARMER'])).warmer_numbers;
+    expect(limitOf({})).toMatchObject({ kind: 'count', product: 'WARMER', used: 2, limit: 0, enabled: false });
+    expect(limitOf({ warmer_numbers: null })).toMatchObject({ limit: 0, enabled: false });
+    expect(limitOf({ warmer_numbers: 5 })).toMatchObject({ limit: 5, used: 2 });
+    expect(limitOf({ warmer_numbers: 5, warmer_extra_numbers: 3 })).toMatchObject({ limit: 8, enabled: true });
+    expect(limitOf({ warmer_numbers: 5, warmer_extra_numbers: -3 }).limit).toBe(5);
   });
 });

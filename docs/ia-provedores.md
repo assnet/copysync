@@ -33,6 +33,14 @@ adapter direto. Toda chamada grava `ai_usage_logs` (sem prompt nem resposta). Er
 `AI_DAILY_LIMIT_REACHED` 429, `AI_PROVIDER_REJECTED` 422, `AI_PROVIDER_RATE_LIMITED` 429, `AI_PROVIDER_UNAVAILABLE` 503.
 Quem consome deve ter fallback (o gerador de ofertas cai no modelo fixo).
 
+### Texto da própria plataforma (sem tenant)
+
+`IPlatformAiTextGenerator`, via `assistantsContainer.platformAiTextGenerator()`: sempre o provedor da plataforma de menor
+`priority`, nunca a chave de um tenant, sem teto por tenant nem entitlement. Respeita `ai.platform.enabled`. Serve só a
+conteúdo que não é de cliente (conversas do aquecimento de números, `purpose: warmer.dialogue`); quem usa tem orçamento
+próprio e fallback. **Não grava `ai_usage_logs`** (a tabela exige `tenantId`): o consumo sai no log `platform ai usage`
+com tokens e modelo, e por isso não aparece em `/admin/costs`. Nunca usar para texto pedido por um tenant.
+
 ## Catálogo de provedores
 
 Fonte única: `assistants/domain/services/aiProviderCatalog.ts` (função pura). Painel lê `GET /api/ai/catalog`

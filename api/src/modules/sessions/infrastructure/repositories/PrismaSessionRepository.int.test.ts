@@ -226,6 +226,48 @@ describe('markDisconnectedUnlessLeasedElsewhere — dono da sessão (OWN-04)', (
   });
 });
 
+describe('updateStatus com droppedAt — uma data por queda', () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 3, 12, minute));
+  const read = (id: string) =>
+    prisma.session.findUniqueOrThrow({ where: { id }, select: { status: true, lastDisconnectedAt: true } });
+  const drop = (id: string, minute: number, tenant = tenantId) =>
+    repo.updateStatus(id, tenant, { status: 'DISCONNECTED', droppedAt: at(minute) });
+
+  it('grava na queda, não empurra a data nas reconexões que falham e grava de novo na queda seguinte', async () => {
+    const id = await newSession({ lastConnectedAt: at(10), lastDisconnectedAt: at(5) });
+    await drop(id, 20);
+    expect(await read(id)).toEqual({ status: 'DISCONNECTED', lastDisconnectedAt: at(20) });
+    await drop(id, 22);
+    expect((await read(id)).lastDisconnectedAt).toEqual(at(20));
+    await repo.updateStatus(id, tenantId, { status: 'CONNECTED', lastConnectedAt: at(30) });
+    expect((await read(id)).lastDisconnectedAt).toEqual(at(20));
+    await drop(id, 40);
+    expect((await read(id)).lastDisconnectedAt).toEqual(at(40));
+  });
+
+  it('nunca conectada (QR não lido) ou já reconectada depois do fechamento: só o status muda', async () => {
+    const never = await newSession({ status: 'AWAITING_QR' });
+    await drop(never, 20);
+    expect(await read(never)).toEqual({ status: 'DISCONNECTED', lastDisconnectedAt: null });
+    const newer = await newSession({ lastConnectedAt: at(30), lastDisconnectedAt: null });
+    await drop(newer, 20);
+    expect((await read(newer)).lastDisconnectedAt).toBeNull();
+  });
+
+  it('data de desconexão pedida pelo usuário não é reescrita pelo fechamento que ela provoca', async () => {
+    const id = await newSession({ lastConnectedAt: at(10) });
+    await repo.updateStatus(id, tenantId, { status: 'LOGGED_OUT', lastDisconnectedAt: at(20) });
+    await repo.updateStatus(id, tenantId, { status: 'LOGGED_OUT', droppedAt: at(21) });
+    expect((await read(id)).lastDisconnectedAt).toEqual(at(20));
+  });
+
+  it('outra conta não altera nada', async () => {
+    const id = await newSession({ lastConnectedAt: at(10) });
+    await expect(drop(id, 20, 'outro-tenant')).rejects.toThrow();
+    expect(await read(id)).toEqual({ status: 'CONNECTED', lastDisconnectedAt: null });
+  });
+});
+
 describe('findWithInactiveTenant — varredura de tenant inativo (OWN-04)', () => {
   const others: string[] = [];
   const otherTenant = async (status: 'SUSPENDED' | 'CANCELLED') => {

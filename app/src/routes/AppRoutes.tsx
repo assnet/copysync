@@ -42,6 +42,11 @@ import { SaverRoute } from '@/features/saver/components/SaverRoute';
 import { SaverGroupsPage } from '@/features/saver/pages/SaverGroupsPage';
 import { SaverSettingsPage } from '@/features/saver/pages/SaverSettingsPage';
 import { SaverPlansPage } from '@/features/saver/pages/SaverPlansPage';
+import { WarmerRoute } from '@/features/warmer/components/WarmerRoute';
+import { WarmerNumbersPage } from '@/features/warmer/pages/WarmerNumbersPage';
+import { WarmerPlansPage } from '@/features/warmer/pages/WarmerPlansPage';
+import { WARMER_ADMIN_PATH, WARMER_ADMIN_TABS } from '@/features/warmerAdmin/paths';
+import { AdminWarmerPage } from '@/pages/admin/AdminWarmerPage';
 import { PlatformContactsPage } from '@/features/saverAdmin/PlatformContactsPage';
 import { StorefrontPage } from '@/features/storefront/StorefrontPage';
 import { OfferStoryPage } from '@/features/offerStory/OfferStoryPage';
@@ -56,7 +61,9 @@ import { LinkRotationPage } from '@/pages/link-rotation/LinkRotationPage';
 import { BroadcastGroupsPage } from '@/pages/broadcast-groups/BroadcastGroupsPage';
 import { PlansPage } from '@/pages/plans/PlansPage';
 import { AFFILIATE_CREDENTIALS_PATH, AFFILIATE_TUTORIALS_PATH, OFFER_WATERMARK_PATH, SAVER_ADMIN_PATH } from '@/features/navigation';
-import { PRODUCT_PLANS_PATH, ProductHomeRedirect, ProductRoute, SAVER_HOME_PATH, SAVER_PLANS_PATH } from '@/features/products';
+import {
+  PRODUCT_PLANS_PATH, ProductHomeRedirect, ProductRoute, SAVER_HOME_PATH, SAVER_PLANS_PATH, WARMER_HOME_PATH, WARMER_PLANS_PATH,
+} from '@/features/products';
 
 function LegacyAffiliateCredentialsRedirect() {
   const { search } = useLocation();
@@ -110,6 +117,13 @@ export function AppRoutes() {
               <Route path={`${SAVER_HOME_PATH}/settings`} element={<SaverSettingsPage />} />
             </Route>
             <Route path={SAVER_PLANS_PATH} element={<SaverPlansPage />} />
+          </Route>
+          {/* Aquecedor de Chip: audiência pela API (`/warmer/access`); vitrine fora do guard de produto */}
+          <Route element={<WarmerRoute />}>
+            <Route element={<ProductRoute product="WARMER" />}>
+              <Route path={WARMER_HOME_PATH} element={<WarmerNumbersPage />} />
+            </Route>
+            <Route path={WARMER_PLANS_PATH} element={<WarmerPlansPage />} />
           </Route>
           {/* Afiliados: sem o produto → vitrine dele. A vitrine fica fora do guard (senão laço). */}
           <Route element={<ProductRoute product="AFFILIATES" />}>
@@ -170,6 +184,10 @@ export function AppRoutes() {
             <Route path="/admin/redirect-links" element={<AdminRedirectLinksPage />} />
             <Route path="/admin/plan-entitlements" element={<AdminPlanEntitlementsPage />} />
             <Route path={SAVER_ADMIN_PATH} element={<PlatformContactsPage />} />
+            <Route path={WARMER_ADMIN_PATH} element={<Navigate to={WARMER_ADMIN_TABS[0]!.path} replace />} />
+            {WARMER_ADMIN_TABS.map(({ id, path }) => (
+              <Route key={id} path={path} element={<AdminWarmerPage />} />
+            ))}
           </Route>
         </Route>
       </Route>

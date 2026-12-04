@@ -4,13 +4,14 @@ import {
   CircularProgress, Chip, Dialog, DialogTitle, DialogContent,
   DialogContentText, DialogActions, Button, alpha, useTheme, Divider,
 } from '@mui/material';
-import { Link2, LogOut, Phone, QrCode, RefreshCw, Trash2, TriangleAlert, Unlink } from 'lucide-react';
+import { Flame, Link2, LogOut, Phone, QrCode, RefreshCw, Trash2, TriangleAlert, Unlink } from 'lucide-react';
 import { AppIcon } from '@/components';
 import { Blurred, useBlur } from '@/features/privacy';
 import { sessionService } from '@/services/session.service';
 import { SessionStatusChip } from './SessionStatusChip';
 import { SessionChannelChip } from './SessionChannelChip';
 import type { SessionItem, SessionStatus } from '@/types/api.types';
+import { isWarmerOnlySession } from '../productSessions';
 import { sessionStrings } from '../strings';
 import { channelOf, formatInternationalPhone, isAwaitingStatus, isTelegramSession } from '../utils';
 
@@ -159,6 +160,17 @@ export function SessionCard({ session, onRequestQr, onStatusChange, onDeleted }:
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                 <SessionChannelChip channel={channelOf(session.engine)} />
                 <SessionStatusChip status={status} awaitingCapacity={session.awaitingCapacity} />
+                {isWarmerOnlySession(session) && (
+                  <Tooltip title={t.warmerOnlyTooltip} describeChild enterTouchDelay={0}>
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      tabIndex={0}
+                      icon={<AppIcon icon={Flame} size="sm" />}
+                      label={t.warmerOnlyChip}
+                    />
+                  </Tooltip>
+                )}
                 {session.phoneMismatch && (
                   <Tooltip
                     title={(telegram ? t.mismatchTooltipTelegram : t.mismatchTooltip)(

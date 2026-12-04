@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { AppIcon } from '@/components';
 import { Blurred, useBlur } from '@/features/privacy';
 import type { SessionItem } from '@/types/api.types';
+import { isWarmerOnlySession } from '../productSessions';
 import { sessionStrings } from '../strings';
 import { channelOf, formatInternationalPhone, type SessionChannel } from '../utils';
 import { REDUCED_MOTION, brand, focusRing, ring } from '../sessionWizardStyle';
@@ -17,7 +18,7 @@ interface Props {
   /** Sem `session` ainda (carregando), define os textos; com ela, vem do `engine`. */
   channel?: SessionChannel;
   /**
-   * Fecha o assistente. Com ele (e só no WhatsApp) aparecem "Ir para o Monitoramento"
+   * Fecha o assistente. Com ele (e só no WhatsApp, fora da sessão só de aquecimento) aparecem "Ir para o Monitoramento"
    * (fecha e navega para `/monitoring`) e "Fazer isso depois" (só fecha).
    */
   onDone?: () => void;
@@ -34,6 +35,7 @@ export function SessionConnectedPanel({ session, channel, onDone }: Props) {
   const blurPhone = useBlur('sessions.sessionPhone');
   const phone = session?.phone ? formatInternationalPhone(session.phone) : null;
   const copy = telegram ? tg : t;
+  const warmerOnly = session !== null && isWarmerOnlySession(session);
 
   const ringSx = {
     position: 'absolute', inset: 0, borderRadius: '50%', pointerEvents: 'none',
@@ -72,7 +74,7 @@ export function SessionConnectedPanel({ session, channel, onDone }: Props) {
         <Box>
           <Typography variant="h6" component="h2" fontWeight={700}>{copy.title}</Typography>
           <Typography variant="body2" color="text.secondary" mt={0.5} sx={{ maxWidth: 420, mx: 'auto' }}>
-            {copy.body}
+            {warmerOnly ? t.warmerOnlyBody : copy.body}
           </Typography>
         </Box>
 
@@ -97,7 +99,7 @@ export function SessionConnectedPanel({ session, channel, onDone }: Props) {
         )}
       </Box>
 
-      {!telegram && onDone && (
+      {!telegram && !warmerOnly && onDone && (
         <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1, width: { xs: '100%', sm: 'auto' } }}>
           <Button
             variant="contained"

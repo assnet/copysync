@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { PLAN_PRESETS, PLAN_SLUGS, SAVER_PLAN_PRESETS, SAVER_PLAN_SLUGS, planPresetRows, presetOf, resolveEffectivePlanSlug, resolvePlanSlug } from './planPresets';
+import { PLAN_PRESETS, PLAN_SLUGS, SAVER_PLAN_PRESETS, SAVER_PLAN_SLUGS, WARMER_PLAN_PRESETS, WARMER_PLAN_SLUGS, planPresetRows, presetOf, resolveEffectivePlanSlug, resolvePlanSlug } from './planPresets';
 import { ALL_PLAN_SLUGS, resolvePlan } from './planCatalog';
 import { ADMIN_EDITABLE_ENTITLEMENT_KEYS } from './adminEditableEntitlements';
 import { ENTITLEMENT_KEYS as K } from './entitlementKeys';
+import { mergeSharedEntitlements } from './sharedEntitlements';
 
 /** Mesmos números da vitrine (`app/src/features/plans/catalog.ts` → `limits`) e do roadmap. Mudou lá, muda aqui. */
 const CATALOG_LIMITS = {
@@ -85,8 +86,8 @@ describe('PLAN_PRESETS', () => {
       ['COPYSYNC_PRO', 0],
       ['COPYSYNC_MAX', 10],
     ]);
-    // 3 de Afiliados + 3 do Saver
-    expect(new Set(rows.map((r) => r.planSlug)).size).toBe(6);
+    // 3 de Afiliados + 3 do Saver + 3 do Aquecedor
+    expect(new Set(rows.map((r) => r.planSlug)).size).toBe(9);
   });
 
   it('gerações de oferta por dia: LITE 5, PRO 20, MAX ilimitado (null explícito, não ausente)', () => {
@@ -227,9 +228,34 @@ describe('SAVER_PLAN_PRESETS', () => {
     expect(resolvePlan(null, ['SAVER_PRO'])).toEqual({ product: 'SAVER', planSlug: 'SAVER_PRO' });
   });
 
-  it('presetOf cobre os dois produtos', () => {
+  it('presetOf cobre os produtos com plano', () => {
     expect(presetOf('SAVER_PRO')).toBe(SAVER_PLAN_PRESETS.SAVER_PRO);
+    expect(presetOf('WARMER_PRO')).toBe(WARMER_PLAN_PRESETS.WARMER_PRO);
     expect(presetOf('COPYSYNC_LITE')).toBe(PLAN_PRESETS.COPYSYNC_LITE);
     expect(presetOf('X')).toBeUndefined();
+  });
+});
+
+describe('WARMER_PLAN_PRESETS', () => {
+  it.each([['WARMER_LITE', 1], ['WARMER_PRO', 5], ['WARMER_MAX', 15]] as const)(
+    '%s: %i número(s), sessões 0 explícitas e nenhuma outra chave (o extra é do tenant)',
+    (slug, numbers) => {
+      const expected = { [K.WARMER_NUMBERS]: numbers, [K.WHATSAPP_SESSIONS]: 0, [K.TELEGRAM_SESSIONS]: 0 };
+      expect(WARMER_PLAN_PRESETS[slug]).toEqual(expected);
+      expect(Object.fromEntries(planPresetRows().filter((r) => r.planSlug === slug).map((r) => [r.key, r.value]))).toEqual(expected);
+    },
+  );
+
+  it('slugs em ALL_PLAN_SLUGS e fora de PLAN_SLUGS', () => {
+    for (const slug of WARMER_PLAN_SLUGS) {
+      expect(ALL_PLAN_SLUGS).toContain(slug);
+      expect(PLAN_SLUGS as readonly string[]).not.toContain(slug);
+    }
+  });
+
+  it('sessões: com Afiliados vale o maior; só com Aquecedor fica 0', () => {
+    expect(mergeSharedEntitlements([PLAN_PRESETS.COPYSYNC_MAX, WARMER_PLAN_PRESETS.WARMER_PRO]))
+      .toEqual({ [K.WHATSAPP_SESSIONS]: 2, [K.TELEGRAM_SESSIONS]: 2 });
+    expect(mergeSharedEntitlements([WARMER_PLAN_PRESETS.WARMER_MAX])).toEqual({ [K.WHATSAPP_SESSIONS]: 0, [K.TELEGRAM_SESSIONS]: 0 });
   });
 });

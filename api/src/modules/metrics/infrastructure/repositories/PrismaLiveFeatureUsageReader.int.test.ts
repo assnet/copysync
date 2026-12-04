@@ -97,6 +97,10 @@ beforeAll(async () => {
   await session(A, 'baileys', '2026-03-03 12:00:00', true); // removida também conta
   await session(B, 'engine-futura', '2026-03-03 12:00:00'); // engine desconhecida = WhatsApp
   await session(A, 'baileys', '2021-02-02 12:00:00');
+  // Só de aquecimento: não é uso do recurso, nem no período nem como primeiro dado
+  for (const at of ['2020-06-06 12:00:00', '2026-03-04 12:00:00']) {
+    await run(`UPDATE sessions SET "ingestionMode" = 'WARMER' WHERE id = '${await session(A, 'baileys', at)}'`);
+  }
 
   const domain = id('dom');
   await run(`INSERT INTO link_domains (id, hostname, "updatedAt") VALUES ('${domain}', '${domain}.test', now())`);

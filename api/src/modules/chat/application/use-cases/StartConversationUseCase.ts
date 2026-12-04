@@ -38,7 +38,8 @@ export class StartConversationUseCase {
 
   async execute(input: StartConversationInput): Promise<StartConversationOutput> {
     const session = await this.sessionRepo.findById(input.sessionId, input.tenantId);
-    if (!session) throw new NotFoundError('Session', input.sessionId);
+    // Sessão só de aquecimento não atende chat: para este produto ela não existe
+    if (!session || session.isDedicatedToWarming()) throw new NotFoundError('Session', input.sessionId);
 
     const contact = await this.contactRepo.findOrCreate({
       tenantId: input.tenantId,

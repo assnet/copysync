@@ -28,6 +28,7 @@ vi.mock('../../../chat/infrastructure/chatMediaContainer', () => ({
 }));
 vi.mock('../../../../shared/engine/activeEngine', () => ({ getActiveEngine: () => h.engine }));
 
+import { EngineRateLimitedError } from '../../../../shared/errors/internal/MessagingErrors';
 import { ChatOfferMessageSender } from './ChatOfferMessageSender';
 import { SendMessageUseCase } from '../../../chat/application/use-cases/SendMessageUseCase';
 import { chatMediaContainer } from '../../../chat/infrastructure/chatMediaContainer';
@@ -57,6 +58,11 @@ describe('ChatOfferMessageSender — uso do chat', () => {
     expect(out).toEqual({ chatMessageId: 'm1' });
     expect(h.engine.sendTextMessage).toHaveBeenCalledTimes(1);
     expect(recorder.increment).not.toHaveBeenCalled();
+  });
+
+  it('limite de taxa do canal chega à fila de ofertas com o código de sempre', async () => {
+    h.engine.sendTextMessage.mockRejectedValueOnce(new EngineRateLimitedError());
+    await expect(new ChatOfferMessageSender().send(offer)).rejects.toMatchObject({ code: 'ENGINE_TEMPORARILY_UNAVAILABLE' });
   });
 
   it('controle: o mesmo envio com origem PANEL e o mesmo contador soma 1', async () => {

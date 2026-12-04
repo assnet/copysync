@@ -37,7 +37,10 @@ function expiryLine(sub: SubscriptionResponse, expiresAt: string | null): string
 }
 
 /** Tagline do produto (mesma do menu); Afiliados usa a do catálogo de planos. */
-const PRODUCT_TAGLINE: Record<string, string> = { SAVER: navigationStrings.products.saver.tagline };
+const PRODUCT_TAGLINE: Record<string, string> = {
+  SAVER: navigationStrings.products.saver.tagline,
+  WARMER: navigationStrings.products.chipWarmer.tagline,
+};
 
 export interface SubscriptionPlanCardProps {
   subscription: SubscriptionResponse;

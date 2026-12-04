@@ -67,13 +67,15 @@ export function AdminPlanEntitlementsPage() {
   };
   const audienceFeature = pendingAudience ? featureLabel(pendingAudience.key) : '';
 
-  const plans = pe.data?.plans ?? [];
   const rows = pe.data?.entitlements ?? [];
+  // Plano sem nenhum recurso editável seria uma coluna inteira de "—", empurrando as outras para fora da tela
+  const plans = (pe.data?.plans ?? []).filter((p) => rows.some((r) => r.type && (r.editablePlans?.includes(p) ?? true)));
   const pendingFeature = pending ? featureLabel(pending.key) : '';
   const pendingPlan = pending ? planName(pending.planSlug) : '';
 
   return (
-    <Box>
+    // Espaço no fim: o botão flutuante de suporte não cobre o controle da última linha.
+    <Box sx={{ pb: 10 }}>
       <PageHeader title={t.pageTitle} subtitle={t.pageSubtitle} />
 
       {pe.loading ? (
@@ -97,8 +99,8 @@ export function AdminPlanEntitlementsPage() {
                 aria-label={t.listTitle}
                 sx={{
                   '& .MuiTableCell-root': { px: { xs: 0.75, sm: 2 } },
-                  // Celular: sem largura mínima a coluna "Recurso" quebrava letra a letra; a tabela rola no container.
-                  '& .MuiTableCell-root:first-of-type': { overflowWrap: 'anywhere', minWidth: { xs: 176, sm: 'auto' } },
+                  // Sem largura mínima a coluna "Recurso" quebrava letra a letra; a tabela rola no container.
+                  '& .MuiTableCell-root:first-of-type': { overflowWrap: 'anywhere', minWidth: { xs: 176, sm: 220 } },
                 }}
               >
                 <TableHead>

@@ -407,6 +407,17 @@ const envSchema = z.object({
   // Só VALOR INICIAL da audiência do produto (chave `saver` nunca gravada); depois manda a flag
   // "Só super admin" em /admin/plan-entitlements. Não ler em código novo.
   SAVER_AUDIENCE: z.enum(['super_admin', 'entitled']).default('super_admin'),
+  // ── Aquecedor de Chip (.specs/features/chip-warmer, WARM-04/05) ─────────
+  // Só VALOR INICIAL da audiência do produto (chave `warmer` nunca gravada); depois manda a flag
+  // "Só super admin" em /admin/plan-entitlements. Não ler em código novo.
+  WARMER_AUDIENCE: z.enum(['super_admin', 'entitled']).default('super_admin'),
+  // Motor que planeja e envia as trocas. Ligar no `worker` (roda os jobs) E no `http` (não roda nada; só informa
+  // `engine.jobsEnabled` na visão geral do admin). Desligado por padrão: `.env` aponta para produção (escreve no banco
+  // e envia mensagem real). `true` só na Render.
+  WARMER_ENGINE_JOB_ENABLED: z
+    .string()
+    .transform((v) => v === 'true')
+    .default('false'),
   // Job que roda as caçadas agendadas, só em worker/all. Desligado por padrão; liga só na Render.
   OFFER_HUNTER_JOB_ENABLED: z
     .string()

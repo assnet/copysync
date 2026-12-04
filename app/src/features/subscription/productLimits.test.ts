@@ -14,6 +14,8 @@ describe('productLimits', () => {
     expect(productOfLimit(lim('whatsapp_sessions'))).toBeNull();
     expect(productOfLimit(lim('storefront_enabled'))).toBe('AFFILIATES');
     expect(productOfLimit(lim('saver_contacts'))).toBe('SAVER');
+    expect(productOfLimit(lim('warmer_numbers', 'WARMER'))).toBe('WARMER');
+    expect(productOfLimit(lim('warmer_numbers'))).toBe('WARMER');
   });
 
   it('API antiga ou lista vazia = um cartão de Afiliados com os campos do topo', () => {
@@ -44,12 +46,14 @@ describe('productLimits', () => {
 
   it('rótulo do produto', () => {
     expect(productLabel('SAVER')).toBe('Saver');
+    expect(productLabel('WARMER')).toBe('Aquecedor de Chip');
     expect(productLabel('AFFILIATES')).toBe('Afiliados');
   });
 
-  it('canais: Telegram só com produto que usa Telegram (Saver é só WhatsApp)', () => {
-    const card = (product: 'AFFILIATES' | 'SAVER') => ({ product, item: { product, planSlug: null, tier: null, expiresAt: null, source: null } });
+  it('canais: Telegram só com produto que usa Telegram (Saver e Aquecedor são só WhatsApp)', () => {
+    const card = (product: 'AFFILIATES' | 'SAVER' | 'WARMER') => ({ product, item: { product, planSlug: null, tier: null, expiresAt: null, source: null } });
     expect(subscriptionChannels([card('SAVER')])).toEqual(['whatsapp']);
+    expect(subscriptionChannels([card('WARMER')])).toEqual(['whatsapp']);
     expect(subscriptionChannels([card('AFFILIATES'), card('SAVER')])).toEqual(['whatsapp', 'telegram']);
     expect(subscriptionChannels([card('AFFILIATES')])).toEqual(['whatsapp', 'telegram']);
   });

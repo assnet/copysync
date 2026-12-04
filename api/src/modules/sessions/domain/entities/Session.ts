@@ -1,4 +1,5 @@
 import type { SessionStatus } from '../enums/SessionStatus';
+import { SessionIngestionMode } from '../enums/SessionIngestionMode';
 import { hasPhoneMismatch } from '../services/normalizeBrazilPhone';
 
 export interface SessionProps {
@@ -21,6 +22,8 @@ export interface SessionProps {
   connectRequestedAt?: Date | null;
   /** Validade do lease do socket; null ou passado = sem dono vivo. */
   leaseUntil?: Date | null;
+  /** Ausente = `FULL` (sessão completa). */
+  ingestionMode?: SessionIngestionMode;
 }
 
 /** Status em que a sessão com pedido vivo espera um processo com vaga. */
@@ -64,6 +67,7 @@ export class Session {
   public readonly updatedAt: Date;
   public readonly connectRequestedAt: Date | null;
   public readonly leaseUntil: Date | null;
+  public readonly ingestionMode: SessionIngestionMode;
 
   constructor(props: SessionProps) {
     this.id = props.id;
@@ -82,6 +86,7 @@ export class Session {
     this.updatedAt = props.updatedAt;
     this.connectRequestedAt = props.connectRequestedAt ?? null;
     this.leaseUntil = props.leaseUntil ?? null;
+    this.ingestionMode = props.ingestionMode ?? SessionIngestionMode.FULL;
   }
 
   /** O aparelho conectado não é o número que o operador declarou. */
@@ -132,6 +137,11 @@ export class Session {
       this.status === 'FAILED' ||
       this.status === 'LOGGED_OUT'
     );
+  }
+
+  /** Sessão só para aquecer: socket leve, fora do limite de sessões e dos outros produtos. */
+  isDedicatedToWarming(): boolean {
+    return this.ingestionMode === SessionIngestionMode.WARMER;
   }
 
   isTelegram(): boolean {

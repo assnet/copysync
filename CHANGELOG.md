@@ -9,6 +9,18 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Added — app 0.131.0 / api 0.108.0 — Aquecedor de Chip (só super admin)
+
+#### app / api ([`docs/aquecedor-de-chip.md`](docs/aquecedor-de-chip.md))
+
+- **`modules/warmer/`** (api) — produto `WARMER` com planos próprios: os números dos assinantes conversam só entre si, em ritmo humano e com volume que cresce por dia; descanso automático, detector de possível restrição e avisos por e-mail. Motor desligado por padrão (`WARMER_ENGINE_JOB_ENABLED` e `enabled`). Seis migrations aditivas. Detalhes em `api/CHANGELOG.md` [0.108.0].
+- **`/warmer`** (`features/warmer/*`) — liga/desliga por sessão, vagas, estado, dia e fase; termo com aceite versionado; assistente "Conectar número só para aquecer"; "Retomar" após possível restrição. Sem contador, parceiro ou nota.
+- **`/warmer/plans`** (`plans/catalog.ts`, `WarmerPlanCard.tsx`) — LITE/PRO/MAX com 1/5/15 números, mensal e anual (12x e à vista, preços do checkout); compra por `/redirect/warmer-*`.
+- **`/admin/warmer/*`** (`AdminWarmerPage.tsx`, `features/warmerAdmin/*`) — mapa de trocas (roda e matriz), visão geral, números e restrições, trocas, configurações do motor e conteúdo; "Liberar conta" dá, troca ou suspende o plano e os números extras (`ReleaseTenantDialog.tsx`).
+- **`features/navigation/model.ts`**, **`productAccess.ts`**, **`subscription/*`** — Aquecedor sai de "em breve": aparece só com audiência, com cadeado para quem não tem o produto; cartão próprio na Assinatura.
+- **`features/sessions/productSessions.ts`**, **`SessionCard.tsx`** — chip "Só aquecimento" e essas sessões fora de ofertas, monitoramento, caçador, chat e Saver.
+- **`privacyFlags.ts`** — `warmer.sessionName`, `warmer.phone`, `warmerAdmin.tenantName`, `warmerAdmin.phone`, `warmerAdmin.messageText`, `warmerAdmin.platformEmails`.
+
 ### Fixed — app 0.127.1 / api 0.104.1 — Monitoramento desligado descarta a fila
 
 #### app / api ([`docs/fila-de-envio.md`](docs/fila-de-envio.md) §2.2.3)

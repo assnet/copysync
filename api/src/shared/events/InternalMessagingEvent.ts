@@ -9,6 +9,16 @@ export interface MessageLinkPreview {
   thumbnailUrl?: string | null;
 }
 
+/** Recusa do canal depois do envio (`MESSAGE_FAILED.reason`). */
+export const MESSAGE_REJECTION_REASONS = {
+  /** A conta de quem enviou está restringida. */
+  ACCOUNT_RESTRICTED: 'ACCOUNT_RESTRICTED',
+  /** Recusada por outro motivo, ou por código sem significado confirmado. */
+  REJECTED: 'REJECTED',
+} as const;
+
+export type MessageRejectionReason = (typeof MESSAGE_REJECTION_REASONS)[keyof typeof MESSAGE_REJECTION_REASONS];
+
 /**
  * All internal events emitted by the messaging subsystem.
  * The rest of the application ONLY consumes these — never raw engine events.
@@ -17,7 +27,14 @@ export type InternalMessagingEvent =
   | { type: 'SESSION_CREATED'; sessionId: string; tenantId: string }
   | { type: 'SESSION_CONNECTING'; sessionId: string; tenantId: string }
   | { type: 'SESSION_CONNECTED'; sessionId: string; tenantId: string }
-  | { type: 'SESSION_DISCONNECTED'; sessionId: string; tenantId: string; reason?: string }
+  | {
+      type: 'SESSION_DISCONNECTED';
+      sessionId: string;
+      tenantId: string;
+      reason?: string;
+      /** false = tentativa de conexão que não chegou a abrir: a queda já foi avisada antes. Ausente = a engine não informa. */
+      wasConnected?: boolean;
+    }
   | { type: 'SESSION_LOGGED_OUT'; sessionId: string; tenantId: string }
   | { type: 'SESSION_QR_UPDATED'; sessionId: string; tenantId: string; qrCode: string }
   | {
@@ -99,7 +116,10 @@ export type InternalMessagingEvent =
       sessionId: string;
       tenantId: string;
       messageId?: string;
+      /** `MESSAGE_REJECTION_REASONS` quando o canal recusou mensagem que já tinha saído; outros valores são falha no envio. */
       reason: string;
+      /** Código do canal na recusa, só para diagnóstico: o significado está em `reason`. */
+      errorCode?: string;
     }
   | {
       type: 'PRESENCE_UPDATED';

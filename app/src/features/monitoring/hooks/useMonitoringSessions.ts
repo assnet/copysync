@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { productSessions } from '@/features/sessions/productSessions';
 import { sessionService } from '@/services/session.service';
 import type { SessionItem } from '@/types/api.types';
 
@@ -13,7 +14,7 @@ export function useMonitoringSessions() {
     setFailed(false);
     try {
       const data = await sessionService.list();
-      setSessions(data.sessions ?? []);
+      setSessions(productSessions(data.sessions));
     } catch {
       setFailed(true);
     } finally {

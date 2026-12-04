@@ -3,11 +3,11 @@
  *
  * - Produto legado (`AFFILIATES`, `CHAT`) sem linha em `tenant_products` = ativo: nenhum tenant de hoje perde acesso
  *   e não existe backfill.
- * - Produto novo (`SAVER`) sem linha = inativo.
+ * - Produto novo (`SAVER`, `WARMER`) sem linha = inativo.
  * - Linha presente: vale `status === 'ACTIVE'`.
  * - `CHAT` não tem plano próprio: acompanha a linha de `AFFILIATES` (`ACCESS_FOLLOWS`). Nenhuma linha `CHAT` é gravada.
  */
-export const PRODUCTS = ['AFFILIATES', 'CHAT', 'SAVER'] as const;
+export const PRODUCTS = ['AFFILIATES', 'CHAT', 'SAVER', 'WARMER'] as const;
 export type ProductKey = (typeof PRODUCTS)[number];
 
 export const LEGACY_PRODUCTS: readonly ProductKey[] = ['AFFILIATES', 'CHAT'];

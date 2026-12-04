@@ -3,7 +3,7 @@
  * Espelha `api/src/modules/tenants/domain/services/resolveProductAccess.ts`: o painel só lê
  * `products` de `GET /tenants`; quem decide é a API (403 `PRODUCT_UNAVAILABLE`).
  */
-export const PRODUCTS = ['AFFILIATES', 'CHAT', 'SAVER'] as const;
+export const PRODUCTS = ['AFFILIATES', 'CHAT', 'SAVER', 'WARMER'] as const;
 export type ProductKey = (typeof PRODUCTS)[number];
 
 /** Tenant carregado sem o campo `products` (API antiga): mesmo acesso de hoje. */
@@ -19,6 +19,10 @@ export const AFFILIATE_PLANS_PATH = '/affiliates/plans';
 export const SAVER_HOME_PATH = '/saver';
 export const SAVER_PLANS_PATH = '/saver/plans';
 
+/** Início e vitrine do Aquecedor de Chip. */
+export const WARMER_HOME_PATH = '/warmer';
+export const WARMER_PLANS_PATH = '/warmer/plans';
+
 /**
  * Tela inicial de cada produto. Só entra produto cuja rota já existe: registrar uma home sem
  * rota faria o fallback `*` cair em laço.
@@ -26,6 +30,7 @@ export const SAVER_PLANS_PATH = '/saver/plans';
 export const PRODUCT_HOME: Readonly<Partial<Record<ProductKey, string>>> = {
   AFFILIATES: '/dashboard',
   SAVER: SAVER_HOME_PATH,
+  WARMER: WARMER_HOME_PATH,
 };
 
 /** Vitrine de planos por produto. `CHAT` não tem plano próprio: acompanha Afiliados. */
@@ -33,6 +38,7 @@ export const PRODUCT_PLANS_PATH = {
   AFFILIATES: AFFILIATE_PLANS_PATH,
   CHAT: AFFILIATE_PLANS_PATH,
   SAVER: SAVER_PLANS_PATH,
+  WARMER: WARMER_PLANS_PATH,
 } as const satisfies Partial<Record<ProductKey, string>>;
 
 export function isProductKey(value: unknown): value is ProductKey {

@@ -41,7 +41,7 @@ export interface TenantItem {
   role: string;
   status: string;
   /**
-   * Produtos com acesso (`AFFILIATES`, `CHAT`, `SAVER`…). Aditivo: ausente = API antiga,
+   * Produtos com acesso (`AFFILIATES`, `CHAT`, `SAVER`, `WARMER`…). Aditivo: ausente = API antiga,
    * tratado como legado por `productsOfTenant` (`features/products`).
    */
   products?: string[];
@@ -94,6 +94,8 @@ export interface SessionItem {
   phoneMismatch?: boolean;
   /** Pedido de conexão vivo sem nenhum servidor com vaga para assumir a sessão. */
   awaitingCapacity?: boolean;
+  /** `WARMER` = conectada só para aquecer o número, fora dos outros produtos. Ausente (API antiga) = `FULL`. */
+  ingestionMode?: 'FULL' | 'WARMER';
 }
 
 export interface CreateSessionRequest {
@@ -891,7 +893,7 @@ export interface SubscriptionLimitItem {
 /** Produto com acesso (`GET /subscription` → `products[]`). Topo da resposta segue sendo Afiliados. */
 export interface SubscriptionProductItem {
   product: string;
-  /** Plano interno (`COPYSYNC_PRO`, `SAVER_PRO`); null = sem plano conhecido. */
+  /** Plano interno (`COPYSYNC_PRO`, `SAVER_PRO`, `WARMER_PRO`); null = sem plano conhecido. */
   planSlug: string | null;
   tier: SubscriptionPlanSlug | null;
   /** ISO; null = sem vencimento conhecido. */

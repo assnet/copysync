@@ -34,6 +34,17 @@ describe('PrismaTenantUsageReader — uso do dia', () => {
   });
 });
 
+describe('PrismaTenantUsageReader — sessões', () => {
+  it('sessão só de aquecimento não ocupa o limite de sessões', async () => {
+    const t = (await prisma.tenant.create({ data: { name: 'int sess', slug: `int-sess-usage-${Date.now()}` } })).id;
+    tenants.push(t);
+    await prisma.session.createMany({
+      data: [{ tenantId: t, name: 'completa' }, { tenantId: t, name: 'aquecer', ingestionMode: 'WARMER' }],
+    });
+    expect((await new PrismaTenantUsageReader(prisma).read(t)).sessions).toEqual({ whatsapp: 1, telegram: 0 });
+  });
+});
+
 describe('PrismaTenantUsageReader — Saver', () => {
   it('grupos não removidos, contatos distintos desses grupos e leituras de 24 h sem canceladas, só do tenant', async () => {
     const stamp = Date.now();
@@ -71,5 +82,23 @@ describe('PrismaTenantUsageReader — Saver', () => {
     });
     const usage = await new PrismaTenantUsageReader(prisma).read(t);
     expect(usage).toMatchObject({ saverGroups: 2, saverContacts: 2, saverGroupScans: 1 });
+  });
+});
+
+describe('PrismaTenantUsageReader — Aquecedor', () => {
+  it('vagas: dedicada conta uma vez, número de sessão completa conta, removido não', async () => {
+    const stamp = Date.now();
+    const t = (await prisma.tenant.create({ data: { name: 'int warmer usage', slug: `int-wm-usage-${stamp}` } })).id;
+    tenants.push(t);
+    const add = async (i: number, ingestionMode: string, status: string | null) => {
+      const s = await prisma.session.create({ data: { tenantId: t, name: 's', ingestionMode } });
+      if (status) await prisma.warmerNumber.create({ data: { tenantId: t, sessionId: s.id, phone: `97${stamp}${i}`, status } });
+    };
+    await add(1, 'WARMER', 'ACTIVE');
+    await add(2, 'WARMER', null);
+    await add(3, 'FULL', 'PAUSED');
+    await add(4, 'FULL', 'REMOVED');
+    await add(5, 'FULL', null);
+    expect((await new PrismaTenantUsageReader(prisma).read(t)).warmerNumbers).toBe(3);
   });
 });

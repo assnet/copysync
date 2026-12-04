@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   BadgePercent, Bookmark, ChartColumn, Send, Bot, Crown, EyeOff, Flame, Globe, LayoutDashboard, Link2,
-  Contact, GraduationCap, KeyRound, MessagesSquare, Network, Receipt, SlidersHorizontal, Server, Settings, Settings2, Signpost, Stamp, Tag, UserRoundPlus,
+  Contact, GraduationCap, KeyRound, MessagesSquare, Network, Receipt, SlidersHorizontal, Server, Settings, Settings2, Signpost, Smartphone, Stamp, Tag, UserRoundPlus,
   Users, UsersRound, Workflow,
 } from 'lucide-react';
 import { MODULE_ICONS } from './icons';
@@ -18,8 +18,12 @@ import { redirectLinksStrings } from '@/features/redirectLinks/strings';
 import { proxyAdminStrings } from '@/features/proxyAdmin/strings';
 import { tutorialsStrings } from '@/features/tutorials/strings';
 import { saverStrings } from '@/features/saver/strings';
+import { WARMER_ADMIN_PATH } from '@/features/warmerAdmin/paths';
+import { warmerStrings } from '@/features/warmer/strings';
 import { navigationStrings as s } from './strings';
-import { AFFILIATE_PLANS_PATH, SAVER_HOME_PATH, SAVER_PLANS_PATH, type ProductKey } from '@/features/products/productAccess';
+import {
+  AFFILIATE_PLANS_PATH, SAVER_HOME_PATH, SAVER_PLANS_PATH, WARMER_HOME_PATH, WARMER_PLANS_PATH, type ProductKey,
+} from '@/features/products/productAccess';
 
 /**
  * Modelo puro do menu lateral: só dados (ícone como componente Lucide, nunca JSX).
@@ -78,6 +82,8 @@ export interface BuildNavigationInput {
    * inteiro; `true` sem o produto no plano = cadeado (só a vitrine).
    */
   saverVisible: boolean;
+  /** Aquecedor de Chip no menu: vem de `GET /warmer/access` (`useWarmerAccess`), mesmas regras do Saver. */
+  warmerVisible: boolean;
   /** Produtos do tenant ativo (`useProductAccess`). Produto do menu fora da lista fica travado. */
   products: readonly ProductKey[];
 }
@@ -110,7 +116,7 @@ export { AFFILIATE_PLANS_PATH };
  * Item do menu → produto que dá acesso. CRM fica fora: hoje só o super admin vê o Chat e ele
  * passa pelo gate da API.
  */
-const NAV_PRODUCT_ACCESS: Readonly<Record<string, ProductKey>> = { affiliates: 'AFFILIATES', saver: 'SAVER' };
+const NAV_PRODUCT_ACCESS: Readonly<Record<string, ProductKey>> = { affiliates: 'AFFILIATES', saver: 'SAVER', 'chip-warmer': 'WARMER' };
 
 /** Base de contatos da plataforma (Saver, só super admin). */
 export const SAVER_ADMIN_PATH = '/admin/saver';
@@ -122,7 +128,9 @@ function lockIfMissing(product: NavProduct, products: readonly ProductKey[], pla
   return { ...product, locked: true, children: product.children.filter((c) => c.key === plansKey) };
 }
 
-export function buildNavigation({ isSuperAdmin, offerHunterVisible, watermarkVisible, saverVisible, products }: BuildNavigationInput): NavigationModel {
+export function buildNavigation({
+  isSuperAdmin, offerHunterVisible, watermarkVisible, saverVisible, warmerVisible, products,
+}: BuildNavigationInput): NavigationModel {
   const onlyAllowed = (links: NavLink[]) => links.filter((l) => !l.superAdminOnly || isSuperAdmin);
 
   const affiliatesFull: NavProduct = {
@@ -184,6 +192,18 @@ export function buildNavigation({ isSuperAdmin, offerHunterVisible, watermarkVis
     ],
   }, products, 'saver-plans');
 
+  const chipWarmer: NavProduct = lockIfMissing({
+    key: 'chip-warmer',
+    label: s.products.chipWarmer.label,
+    tagline: s.products.chipWarmer.tagline,
+    icon: Flame,
+    status: 'available',
+    children: [
+      { key: 'warmer-numbers', label: warmerStrings.menu.numbers, path: WARMER_HOME_PATH, icon: Smartphone },
+      { key: 'warmer-plans', label: warmerStrings.menu.plans, path: WARMER_PLANS_PATH, icon: Crown },
+    ],
+  }, products, 'warmer-plans');
+
   return {
     top: [{ key: 'dashboard', label: s.dashboard, path: '/dashboard', icon: LayoutDashboard }],
     products: [
@@ -191,7 +211,7 @@ export function buildNavigation({ isSuperAdmin, offerHunterVisible, watermarkVis
       crmAutomation,
       soon('group-manager', s.products.groupManager, Users),
       ...(saverVisible ? [saver] : []),
-      soon('chip-warmer', s.products.chipWarmer, Flame),
+      ...(warmerVisible ? [chipWarmer] : []),
       soon('group-filler', s.products.groupFiller, UserRoundPlus),
     ],
     platform: isSuperAdmin
@@ -204,6 +224,7 @@ export function buildNavigation({ isSuperAdmin, offerHunterVisible, watermarkVis
           { key: 'admin-usage', label: featureUsageStrings.navLabel, path: USAGE_PATH, icon: ChartColumn, matchPrefix: USAGE_PATH },
           { key: 'admin-redirect-links', label: redirectLinksStrings.navLabel, path: '/admin/redirect-links', icon: Signpost },
           { key: 'admin-saver', label: saverStrings.menu.platformContacts, path: SAVER_ADMIN_PATH, icon: Contact },
+          { key: 'admin-warmer', label: warmerStrings.menu.platform, path: WARMER_ADMIN_PATH, icon: Flame, matchPrefix: WARMER_ADMIN_PATH },
           { key: 'admin-plan-entitlements', label: s.links.planEntitlements, path: '/admin/plan-entitlements', icon: SlidersHorizontal },
         ]
       : [],

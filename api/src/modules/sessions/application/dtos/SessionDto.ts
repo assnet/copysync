@@ -1,4 +1,5 @@
 import type { SessionStatus } from '../../domain/enums/SessionStatus';
+import type { SessionIngestionMode } from '../../domain/enums/SessionIngestionMode';
 
 // ── Input DTOs ────────────────────────────────────────────────────────────────
 
@@ -22,6 +23,8 @@ export interface SessionItemDto {
   status: SessionStatus;
   /** Pedido vivo sem lease vivo, com a adoção ligada (aditivo). */
   awaitingCapacity: boolean;
+  /** `WARMER` = só de aquecimento: conecta e exclui, mas não aparece nos produtos. */
+  ingestionMode: SessionIngestionMode;
   lastConnectedAt: string | null;
   lastDisconnectedAt: string | null;
   lastSeenAt: string | null;

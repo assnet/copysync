@@ -7,6 +7,7 @@ import { initialStateFromRemote } from '../../domain/services/initialStateFromRe
 import type { MessageLinkPreview, RemoteChatState } from '../../../../shared/events/InternalMessagingEvent';
 import { toChatLinkPreview } from '../../domain/services/toChatLinkPreview';
 import type { IChatEntitlementGate } from '../../domain/contracts/IChatEntitlementGate';
+import type { IChatIngestSuppression } from '../../domain/contracts/IChatIngestSuppression';
 
 export interface HistoryMessageItem {
   /** ID externo da mensagem (Baileys key.id) — necessário para deduplicação */
@@ -81,6 +82,8 @@ export class IngestHistorySyncUseCase {
     private readonly messageRepo: IChatMessageRepository,
     /** Entitlement do chat. Ausente (flag desligada) = grava como hoje. */
     private readonly chatGate?: IChatEntitlementGate,
+    /** Conversa automática que o chat ignora. Ausente = nunca suprime. */
+    private readonly suppression?: IChatIngestSuppression,
   ) {}
 
   execute(input: IngestHistorySyncInput): void {
@@ -132,6 +135,10 @@ export class IngestHistorySyncUseCase {
 
     for (const item of items) {
       try {
+        // Cobre também o eco do texto enviado por `sendTextMessage`, que volta como `append`
+        const peerPhone = item.isGroup && item.groupJid ? null : item.from;
+        if (await this.suppression?.shouldSkip({ sessionId, peerPhone })) continue;
+
         // Deduplicação
         const existing = await this.messageRepo.findByExternalId(item.externalMessageId, tenantId);
         if (existing) continue;

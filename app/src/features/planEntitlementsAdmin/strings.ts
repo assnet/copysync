@@ -12,6 +12,7 @@ export const planEntitlementsAdminStrings = {
   planName: {
     COPYSYNC_LITE: 'LITE', COPYSYNC_PRO: 'PRO', COPYSYNC_MAX: 'MAX',
     SAVER_LITE: 'Saver LITE', SAVER_PRO: 'Saver PRO', SAVER_MAX: 'Saver MAX',
+    WARMER_LITE: 'Aquecedor LITE', WARMER_PRO: 'Aquecedor PRO', WARMER_MAX: 'Aquecedor MAX',
   } as Record<string, string>,
 
   /** Rótulo e descrição curta por chave; chave sem texto mostra o próprio nome técnico. */
@@ -48,6 +49,10 @@ export const planEntitlementsAdminStrings = {
       label: 'Saver',
       description: 'Produto Saver no menu. Quem tem o plano só vê quando a opção "Só super admin" está desligada.',
     },
+    warmer: {
+      label: 'Aquecedor de Chip',
+      description: 'Produto Aquecedor de Chip no menu. Quem tem o plano só vê quando a opção "Só super admin" está desligada.',
+    },
     offer_hunter_finds_per_day: {
       label: 'Achados por dia do Caçador',
       description: 'Quantas ofertas o Caçador pode encontrar por dia em cada cliente.',
@@ -67,7 +72,7 @@ export const planEntitlementsAdminStrings = {
   switchTooltip: (feature: string, plan: string, on: boolean) =>
     on ? `${feature} liberado no ${plan}. Clique para bloquear.` : `${feature} bloqueado no ${plan}. Clique para liberar.`,
 
-  /** Coluna "Só super admin": audiência do recurso (Caçador de Ofertas, Saver e as lojas Kabum, Magalu e AliExpress). */
+  /** Coluna "Só super admin": audiência do recurso (Caçador de Ofertas, Saver, Aquecedor e as lojas Kabum, Magalu e AliExpress). */
   audience: {
     none: '—',
     noneAria: 'Não se aplica a este recurso',

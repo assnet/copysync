@@ -4,7 +4,7 @@ import {
 import { Info } from 'lucide-react';
 import { AppIcon, SectionCard, TelegramIcon, WhatsAppIcon, brandColor } from '@/components';
 import type { SubscriptionLimitItem } from '@/types/api.types';
-import { minPlanFor, SAVER_MIN_TIER, subscriptionStrings, SUBSCRIPTION_LIMIT_KEYS, type SubscriptionChannel, type SubscriptionLimitKey } from '../strings';
+import { minPlanFor, SAVER_MIN_TIER, subscriptionStrings, SUBSCRIPTION_LIMIT_KEYS, WARMER_MIN_TIER, type SubscriptionChannel, type SubscriptionLimitKey } from '../strings';
 import { usageToneFor } from '../usageTone';
 
 const t = subscriptionStrings;
@@ -16,8 +16,8 @@ const isKnownKey = (key: string): key is SubscriptionLimitKey => (SUBSCRIPTION_L
 
 /** "A partir do X" pelo menor plano que libera a chave; nenhum libera → "Não incluso". */
 function lockedLabel(key: SubscriptionLimitKey): string {
-  const saverTier = SAVER_MIN_TIER[key];
-  if (saverTier) return t.limits.availableFrom(saverTier);
+  const productTier = SAVER_MIN_TIER[key] ?? WARMER_MIN_TIER[key];
+  if (productTier) return t.limits.availableFrom(productTier);
   const plan = minPlanFor(key);
   return plan ? t.limits.availableFrom(plan.name) : t.limits.notIncluded;
 }

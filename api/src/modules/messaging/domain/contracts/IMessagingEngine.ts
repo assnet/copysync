@@ -142,8 +142,12 @@ export interface SendReactionInput {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Como a mídia chega ao contato: foto, vídeo, nota de voz ou arquivo. */
-export type OutboundMediaKind = 'image' | 'video' | 'voice' | 'document';
+/**
+ * Como a mídia chega ao contato: foto, vídeo, nota de voz, arquivo ou figurinha (WebP, sem legenda
+ * nem menção). `sticker` não é oferecido pelo chat; canal sem suporte lança
+ * `EngineOperationUnsupportedError`.
+ */
+export type OutboundMediaKind = 'image' | 'video' | 'voice' | 'document' | 'sticker';
 
 /**
  * Arquivo pronto para envio, já classificado e processado. A engine lê do disco em stream —
@@ -259,6 +263,10 @@ export interface IMessagingEngine {
   submitLoginCode(input: SubmitLoginCodeInput): Promise<LoginStepResult>;
   /** Entrega a senha de duas etapas. Resultado: CONNECTED. */
   submitLoginPassword(input: SubmitLoginPasswordInput): Promise<LoginStepResult>;
+  /**
+   * Resolve quando a mensagem sai, não quando o canal a aceita: recusa posterior chega por `MESSAGE_FAILED`. Lança
+   * `EngineRateLimitedError` no limite de taxa (nada saiu). Vale também para `sendMediaMessage`.
+   */
   sendTextMessage(input: SendTextMessageInput): Promise<SendMessageResult>;
   /**
    * Gera o id que a próxima mensagem da sessão terá no WhatsApp, para o chat gravar antes do

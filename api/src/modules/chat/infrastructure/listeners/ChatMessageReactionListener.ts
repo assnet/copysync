@@ -1,5 +1,6 @@
 import { internalEventBus } from '../../../../shared/events/InternalEventBus';
 import type { IChatEntitlementGate } from '../../domain/contracts/IChatEntitlementGate';
+import type { IChatIngestSuppression } from '../../domain/contracts/IChatIngestSuppression';
 import { logger } from '../../../../shared/logger/logger';
 import { chatWsPublisher } from '../ws/ChatWebSocketPublisher';
 import type { IngestMessageReactionUseCase } from '../../application/use-cases/IngestMessageReactionUseCase';
@@ -20,10 +21,14 @@ type MessageReactionUpdatedEvent = Extract<InternalMessagingEvent, { type: 'MESS
 export function registerChatMessageReactionListener(
   ingestReaction: IngestMessageReactionUseCase,
   gate?: IChatEntitlementGate,
+  suppression?: IChatIngestSuppression,
 ): void {
   internalEventBus.on<MessageReactionUpdatedEvent>('MESSAGE_REACTION_UPDATED', async (payload) => {
     try {
       if (gate && !(await gate.isChatEnabled(payload.tenantId))) return; // tenant sem chat
+      // Só pela sessão: o autor pode estar num grupo, e o evento não diz. Entre dois números do conjunto
+      // a mensagem alvo nunca foi gravada, então a ingestão já devolve `null`.
+      if (await suppression?.shouldSkip({ sessionId: payload.sessionId })) return;
       const result = await ingestReaction.execute({
         tenantId:                payload.tenantId,
         sessionId:               payload.sessionId,

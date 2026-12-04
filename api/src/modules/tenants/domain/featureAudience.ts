@@ -3,15 +3,17 @@ import { ENTITLEMENT_KEYS } from './entitlementKeys';
 /**
  * Audiência por recurso (flag do admin em `/admin/plan-entitlements`, coluna "Só super admin"): `true` = só super
  * admin vê/usa; `false` = todo tenant com o entitlement (ou com o produto). Só as chaves daqui têm audiência: o caçador
- * (chave de entitlement), o Saver (`saver`, audiência de produto, não entitlement nem preset), as lojas Kabum, Magalu
+ * (chave de entitlement), o Saver e o Aquecedor (`saver`, `warmer`: audiência de produto, não entitlement nem preset), as lojas Kabum, Magalu
  * e AliExpress (chave de entitlement da loja) e a foto oficial e a marca d'água própria das ofertas.
  * Persistida em `platform_settings["feature_audience"]` como `{ <chave>: boolean }`; chave nunca gravada = valor
- * inicial: env (`OFFER_HUNTER_AUDIENCE`, `SAVER_AUDIENCE`) ou, nas lojas e nas chaves de imagem, `true` fixo (só super admin, sem env).
+ * inicial: env (`OFFER_HUNTER_AUDIENCE`, `SAVER_AUDIENCE`, `WARMER_AUDIENCE`) ou, nas lojas e nas chaves de imagem, `true` fixo (só super admin, sem env).
  */
 export const SAVER_AUDIENCE_KEY = 'saver' as const;
+export const WARMER_AUDIENCE_KEY = 'warmer' as const;
 export const FEATURE_AUDIENCE_KEYS = [
   ENTITLEMENT_KEYS.OFFER_HUNTER_ENABLED,
   SAVER_AUDIENCE_KEY,
+  WARMER_AUDIENCE_KEY,
   ENTITLEMENT_KEYS.MARKETPLACE_KABUM_ENABLED,
   ENTITLEMENT_KEYS.MARKETPLACE_MAGALU_ENABLED,
   ENTITLEMENT_KEYS.MARKETPLACE_ALIEXPRESS_ENABLED,

@@ -324,6 +324,7 @@ envio pego por quem não tem o socket (incidente de 2026-11-11, §5.1).
 | `InfraCostSnapshotJob` (`infraCostSnapshot`, `INFRA_COST_SNAPSHOT_ENABLED`, default `false`, só na Render) | `worker`/`all` (nunca `http`) | `JobLease` `infra-cost-snapshot` (tick 5 min, TTL 4 min, renovado antes de gravar, solto no stop), `infra-fx-rate` (busca da cotação, solto), `infra-cost-build` (até 01:00 UTC do dia seguinte; falha = 1 h) e `infra-cost-retention` (24 h, não solto). Hora gravada só se `infra_resource_hours` não tem a hora; sessão-hora e banda com guarda `lastHour`: troca de dono não dobra. Estado da cotação em `platform_settings["infra_fx_fetch_state"]`, nunca em memória ([`custos-infraestrutura.md`](custos-infraestrutura.md)) |
 | `OfferHuntSchedulerJob` (`offerHunterScheduler`, `OFFER_HUNTER_JOB_ENABLED`, default `false`, só na Render) | `worker`/`all` (nunca `http`) | `JobLease` `offer-hunter-scheduler` (tick 60 s, TTL 10 min, solto no fim do tick); posse por caçada em CAS (`claimToken`/`claimedUntil` 15 min), até 3 por tick e 1 por tenant ([`cacador-de-ofertas.md`](cacador-de-ofertas.md)) |
 | `FeatureUsageRollupJob` (`featureUsageRollup`, `FEATURE_USAGE_ROLLUP_ENABLED`, default `false`, só na Render) | `worker`/`all` (nunca `http`) | `JobLease` `feature-usage-rollup` (tick 15 min, TTL 10 min renovado antes de cada leitura/gravação, solto ao terminar; renovação recusada aborta o tick), `feature-usage-backfill` (TTL 10 min, solto; ≤ 7 dias por tick) e `feature-usage-retention` (24 h, não solto). Grupos de fonte independentes; janela de `finalizedThrough + 1` até hoje (≤ 7 dias; ontem sempre recalculado), reprocesso (dia, grupo) ≤ 30 com piso `reprocessFrom` ao descartar, revisita 1 dia/tick (hoje − 2 … hoje − 30); `replaceDay` só das chaves `LIVE` do dia, numa transação que trava antes a linha de cortes. 1º tick 15 min após o boot. Estado inteiro (cursores e marco do backfill por grupo, frescor por grupo, reprocesso, revisita) em `platform_settings["feature_usage_rollup"]`, nunca em memória ([`uso-dos-recursos.md`](uso-dos-recursos.md)) |
+| `warmerEngine` (`WARMER_ENGINE_JOB_ENABLED`, default `false`, só na Render; ligar também no `http`, que só informa o painel) | `worker`/`all` (nunca `http`) | Executor e listener em **todo** worker, sem lease: o claim do turno exige sessão remetente com lease vivo deste processo. `JobLease` `warmer-planner` e `warmer-maintenance` (1 min) e `warmer-housekeeping` (15 min): posse de 5/5/15 min enquanto roda e, ao terminar, encurtada até a próxima vez (não solta), para a frequência não crescer com os workers. O planejador pareia números de todos os processos; a "conversa entre workers" é a linha do turno no banco ([`aquecedor-de-chip.md`](aquecedor-de-chip.md)) |
 | `markActiveSessionsAsDisconnected()` no boot (só com `SESSION_BOOTSTRAP_ON_STARTUP=false`) | `worker`, só sessões sem lease válido | — |
 | `prisma migrate deploy` (`CMD pnpm start:migrate`) | todos; Prisma serializa por advisory lock | subir `http` antes das réplicas `worker` no deploy, para o código novo não rodar com schema velho |
 
@@ -652,7 +653,8 @@ ouvir grupos-fonte e postar em grupos-destino. Cortar o excesso reduz a carga po
 Ordem por ganho/esforço (1-4 sem migration):
 
 1. `shouldIgnoreJid` por sessão: só grupos-fonte e grupos-destino cadastrados passam.
-2. `Session.ingestionMode = FULL | MONITORED_GROUPS` (default `MONITORED_GROUPS`): desliga
+2. `Session.ingestionMode`: a coluna existe desde a api 0.108.0 com `FULL` (padrão) e `WARMER` (sessão só de
+   aquecimento, abaixo). Falta o valor `MONITORED_GROUPS` para as sessões de Afiliados: desliga
    chats, contacts, presence, reactions, history, receipts READ, mídia 1:1, avatar de participante.
    `FULL` mantém o inbox para quem precisar; o módulo `chat` vira opcional.
 3. `cachedGroupMetadata` com TTL (reaproveita `groupMetadataCache`); versão do Baileys em cache 24 h.
@@ -660,3 +662,10 @@ Ordem por ganho/esforço (1-4 sem migration):
 5. Auth state por chave: feito (`session_auth_keys`, mapa `dirty` em `BaileysAuthStatePersistence`). Resta o CAS (§3.1).
 6. Retenção: job apaga `ChatMessage` > N dias e mídia órfã; índice em `ChatMessage.status`.
 7. Remover SSE e o model `Message` legado.
+
+**Perfil por sessão (feito para `WARMER`, api 0.108.0).** `engines/baileys/socketProfile.ts` é puro: modo → opções do
+`makeWASocket` + eventos assinados. O adapter lê o modo (`ISessionProfileReader`, prazo de 2 s) a cada abertura de socket; erro
+ou demora = `FULL`. `WARMER`: sem histórico, ignora grupo, lista, canal e status, assina só `creds.update`,
+`connection.update`, `messages.upsert` e `messages.update`, não baixa mídia. `MONITORED_GROUPS` entra aqui como terceiro ramo,
+sem tocar no resto do adapter. Mudar o modo vale só na próxima abertura. Sessão `WARMER` conta no teto do worker como as outras;
+**a economia de memória ainda não foi medida** (roteiro de smoke em [`aquecedor-de-chip.md`](aquecedor-de-chip.md)).

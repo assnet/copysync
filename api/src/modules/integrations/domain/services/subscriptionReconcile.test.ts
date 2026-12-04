@@ -80,6 +80,7 @@ describe('pickGrantingSubscription', () => {
     expect(unknownPlanPermissions(['copysync_pro', 'X', 'X', ' COPYSYNC_LITE'])).toEqual(['copysync_pro', 'X', 'X']);
     // Permissão de produto conhecido (Saver) não gera aviso
     expect(unknownPlanPermissions(['SAVER_PRO', ' SAVER_MAX ', 'SAVER_GOLD', 'saver_lite'])).toEqual(['SAVER_GOLD', 'saver_lite']);
+    expect(unknownPlanPermissions(['WARMER_LITE', 'WARMER_PRO', 'WARMER_MAX'])).toEqual([]);
   });
 
   it('acesso só com plano desconhecido → planSlug null', () => {

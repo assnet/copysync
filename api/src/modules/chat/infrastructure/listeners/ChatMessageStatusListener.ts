@@ -1,5 +1,6 @@
 import { internalEventBus } from '../../../../shared/events/InternalEventBus';
 import type { IChatEntitlementGate } from '../../domain/contracts/IChatEntitlementGate';
+import type { IChatIngestSuppression } from '../../domain/contracts/IChatIngestSuppression';
 import { logger } from '../../../../shared/logger/logger';
 import { ChatMessageStatus } from '../../domain/enums/ChatMessageEnums';
 import { chatWsPublisher } from '../ws/ChatWebSocketPublisher';
@@ -21,14 +22,18 @@ type MessageReadEvent      = Extract<InternalMessagingEvent, { type: 'MESSAGE_RE
 export function registerChatMessageStatusListener(
   messageRepo: IChatMessageRepository,
   gate?: IChatEntitlementGate,
+  suppression?: IChatIngestSuppression,
 ): void {
   async function handleStatusUpdate(
     externalMessageId: string,
     tenantId: string,
+    sessionId: string,
     status: ChatMessageStatus,
   ): Promise<void> {
     try {
       if (gate && !(await gate.isChatEnabled(tenantId))) return; // tenant sem chat
+      // O recibo não traz o contato: só a sessão dedicada economiza a busca; no par a mensagem não existe aqui
+      if (await suppression?.shouldSkip({ sessionId })) return;
       const updated = await messageRepo.updateStatusByExternalId(
         externalMessageId,
         tenantId,
@@ -51,11 +56,11 @@ export function registerChatMessageStatusListener(
   }
 
   internalEventBus.on<MessageDeliveredEvent>('MESSAGE_DELIVERED', (payload) => {
-    handleStatusUpdate(payload.messageId, payload.tenantId, ChatMessageStatus.DELIVERED);
+    handleStatusUpdate(payload.messageId, payload.tenantId, payload.sessionId, ChatMessageStatus.DELIVERED);
   });
 
   internalEventBus.on<MessageReadEvent>('MESSAGE_READ', (payload) => {
-    handleStatusUpdate(payload.messageId, payload.tenantId, ChatMessageStatus.READ);
+    handleStatusUpdate(payload.messageId, payload.tenantId, payload.sessionId, ChatMessageStatus.READ);
   });
 
   logger.info('ChatMessageStatusListener registered');

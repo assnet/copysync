@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Fastify from 'fastify';
 import { SessionPresenter } from './SessionPresenter';
 import { sessionItemSchema, sessionStatusSchema } from '../schemas/sessionItem.schema';
+import { SessionIngestionMode } from '../../domain/enums/SessionIngestionMode';
 import { makeSession } from '../../application/use-cases/sessionTestFakes';
 
 const NOW = new Date('2026-11-04T12:00:00Z');
@@ -30,15 +31,19 @@ describe('SessionPresenter.toSessionItem awaitingCapacity', () => {
     expect(Object.keys(sessions[0]!).filter((k) => /owner|lease|connectRequested|adopt/i.test(k))).toEqual([]);
   });
 
-  it('schema de resposta serializa o campo', async () => {
+  it('schema de resposta serializa os campos de espera e de modo da sessão', async () => {
     const app = Fastify();
     app.addSchema(sessionStatusSchema);
     app.addSchema(sessionItemSchema);
     app.get('/s', { schema: { response: { 200: { $ref: 'SessionItem#' } } } }, async () =>
       SessionPresenter.toSessionItem(waiting(), null, { adoptionEnabled: true, now: NOW }),
     );
+    app.get('/d', { schema: { response: { 200: { $ref: 'SessionItem#' } } } }, async () =>
+      SessionPresenter.toSessionItem(makeSession({ ingestionMode: SessionIngestionMode.WARMER })),
+    );
     const res = await app.inject({ method: 'GET', url: '/s' });
-    expect(res.json()).toMatchObject({ awaitingCapacity: true, status: 'DISCONNECTED' });
+    expect(res.json()).toMatchObject({ awaitingCapacity: true, status: 'DISCONNECTED', ingestionMode: 'FULL' });
+    expect((await app.inject({ method: 'GET', url: '/d' })).json()).toMatchObject({ ingestionMode: 'WARMER' });
     await app.close();
   });
 });

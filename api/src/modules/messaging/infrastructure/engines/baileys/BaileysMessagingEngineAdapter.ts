@@ -21,6 +21,7 @@ import { logger as appLogger } from '../../../../../shared/logger/logger';
 import { env } from '../../../../../shared/config/env';
 import { waVersionResolver, WA_VERSION_REJECTED_STATUS } from './baileysWaVersion';
 import { attachStatusAck } from './ackStatusStanza';
+import { HANDLED_SOCKET_EVENTS, buildSocketProfile, type HandledSocketEvent } from './socketProfile';
 import { internalEventBus } from '../../../../../shared/events/InternalEventBus';
 import { EngineOperationUnsupportedError, EngineTemporarilyUnavailableError } from '../../../../../shared/errors/internal/MessagingErrors';
 import type {
@@ -50,6 +51,8 @@ import type {
   UpdateChatStateInput,
 } from '../../../domain/contracts/IMessagingEngine';
 import type { ISessionSocketControl } from '../../../domain/contracts/ISessionSocketControl';
+import type { ISessionProfileReader } from '../../../domain/contracts/ISessionProfileReader';
+import { SessionIngestionMode } from '../../../../sessions/domain/enums/SessionIngestionMode';
 import type { SessionStatus } from '../../../../sessions/domain/enums/SessionStatus';
 import type { ISessionRepository } from '../../../../sessions/domain/contracts/ISessionRepository';
 import type { ISessionAuthStateRepository } from '../../../../sessions/domain/contracts/ISessionAuthStateRepository';
@@ -69,6 +72,9 @@ import {
   translateGroupInviteError,
   translatePairingError,
   translateSendError,
+  translateTextSendError,
+  translateMediaSendError,
+  translateSendRejection,
 } from './BaileysErrorTranslator';
 import { normalizeGroupMembers } from './group/normalizeGroupMembers';
 import { resolveLocalLidPhones } from './group/resolveLocalLidPhones';
@@ -96,20 +102,6 @@ import type { IChatContactRepository } from '../../../../chat/domain/contracts/I
 import type { IChatConversationRepository } from '../../../../chat/domain/contracts/IChatConversationRepository';
 import type { IngestHistorySyncUseCase, HistoryMessageItem } from '../../../../chat/application/use-cases/IngestHistorySyncUseCase';
 import { ChatMessageType } from '../../../../chat/domain/enums/ChatMessageEnums';
-
-/** Every socket event this adapter subscribes to — detached when a socket is replaced. */
-const HANDLED_SOCKET_EVENTS = [
-  'creds.update',
-  'connection.update',
-  'messages.upsert',
-  'messages.update',
-  'messages.reaction',
-  'messaging-history.set',
-  'contacts.upsert',
-  'presence.update',
-  'chats.upsert',
-  'chats.update',
-] as const;
 
 /** Máximo de fotos de perfil buscadas ao listar participantes de um grupo. */
 const GROUP_AVATAR_FETCH_LIMIT = 200;
@@ -154,6 +146,10 @@ const QR_TIMEOUT_MS = 120_000;
 const QUOTE_AUTHOR_LOOKUP_TIMEOUT_MS = 3_000;
 /** Prazo da consulta do par LID↔telefone gravado no contato; estourou = miss (caminho de sempre). */
 const PERSISTED_LID_LOOKUP_TIMEOUT_MS = 500;
+/** Prazo da leitura do perfil na abertura; estourou = sessão completa. */
+const SESSION_PROFILE_TIMEOUT_MS = 2_000;
+/** Sem leitor, toda sessão é completa (teste e composição sem perfil). */
+const ALWAYS_FULL: ISessionProfileReader = { profileOf: async () => SessionIngestionMode.FULL };
 
 /** Resolve `null` se a promessa não terminar no prazo (a original segue e é descartada). */
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
@@ -220,6 +216,8 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
     private readonly leaseGate: ISessionLeaseGate = ALWAYS_LEASED,
     /** Download de mídia recebida (entrega D). Padrão: regra atual (`shouldAutoDownloadGroupMedia`). */
     private readonly mediaPolicy: IIncomingMediaPolicy = CURRENT_RULE_MEDIA_POLICY,
+    /** Perfil da sessão (completa × só aquecimento), lido a cada abertura de socket. */
+    private readonly profileReader: ISessionProfileReader = ALWAYS_FULL,
   ) {}
 
   async createSession(input: CreateSessionInput): Promise<void> {
@@ -627,7 +625,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
       // Pedido de reenvio (getMessage) de aparelho de grupo: sem o conteúdo o cartão não chega.
       if (result?.message) sentMediaCache().set(sessionId, sentId, result.message);
       return { messageId: sentId, sentAt: new Date() };
-    } catch (err) { throw translateEngineError(err); }
+    } catch (err) { throw translateTextSendError(err); }
   }
 
   async createOutboundMessageId(sessionId: string): Promise<string> {
@@ -688,7 +686,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
       if (!(err instanceof MediaTooLargeError)) {
         baileysLogger.warn({ ...log, err }, 'Failed to send media');
       }
-      throw translateSendError(err, 'media not accepted by engine');
+      throw translateMediaSendError(err);
     }
   }
 
@@ -1089,6 +1087,18 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
     }
   }
 
+  /** Falha ou demora = sessão completa: nunca deixar de ingerir mensagem por engano. */
+  private async readIngestionMode(sessionId: string): Promise<SessionIngestionMode> {
+    try {
+      const mode = await withTimeout(this.profileReader.profileOf(sessionId), SESSION_PROFILE_TIMEOUT_MS);
+      if (mode) return mode;
+      baileysLogger.warn({ sessionId }, 'Session profile read timed out — opening as full session');
+    } catch (err) {
+      baileysLogger.warn({ err, sessionId }, 'Session profile read failed — opening as full session');
+    }
+    return SessionIngestionMode.FULL;
+  }
+
   private async openSocketOnce(
     sessionId: string, tenantId: string, attempt: number, origin: 'user' | 'auto', token: OpeningToken,
   ): Promise<OpenSocketResult> {
@@ -1102,8 +1112,8 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
       return lease;
     }
     // Entre o acquire e o registry.set a sessão conta como local, senão a renovação larga o lease
-    const opened = await this.whileOpening(sessionId, token, async () => {
-      const version = await waVersionResolver.resolve();
+    const socketOpening = await this.whileOpening(sessionId, token, async () => {
+      const [version, mode] = await Promise.all([waVersionResolver.resolve(), this.readIngestionMode(sessionId)]);
       if (token.cancelled) {
         await this.finishCancelledOpen(sessionId, tenantId, token.cancelled, token);
         return null;
@@ -1120,6 +1130,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
         throw new EngineTemporarilyUnavailableError();
       }
       const { state, saveCreds } = auth;
+      const profile = buildSocketProfile(mode, { syncFullHistory: env.BAILEYS_SYNC_FULL_HISTORY });
 
       const socket = makeWASocket({
         // Sem versão resolvida a lib usa a embutida
@@ -1136,7 +1147,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
         // Cada QR vive 2 min (padrão da lib: 60 s no 1º e 20 s nos seguintes). O painel conta o
         // mesmo tempo (QR_TTL_MS em app/src/features/sessions/utils.ts): mudar aqui = mudar lá.
         qrTimeout: QR_TIMEOUT_MS,
-        syncFullHistory: env.BAILEYS_SYNC_FULL_HISTORY,
+        ...profile.socketOptions,
         // Responde o pedido de reenvio de criptografia da nossa mídia e do texto com prévia de link
         // (aparelho de grupo que não decifrou). Texto puro, reação e o resto seguem undefined.
         getMessage: async (key: proto.IMessageKey): Promise<proto.IMessage | undefined> =>
@@ -1161,25 +1172,33 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
       }
       const epoch = this.registry.nextEpoch();
       this.registry.set(sessionId, { socket, tenantId, epoch, reconnectAttempt: attempt });
-      return { socket, state, saveCreds, epoch };
+      return { socket, state, saveCreds, epoch, profile };
     });
-    if (!opened) {
+    if (!socketOpening) {
       if (origin === 'user' && token.cancelled !== 'supersede') throw new SessionLeaseHeldError(sessionId);
       return 'cancelled';
     }
-    const { socket, state, saveCreds, epoch } = opened;
+    const { socket, state, saveCreds, epoch, profile } = socketOpening;
     internalEventBus.emit('SESSION_CONNECTING', { type: 'SESSION_CONNECTING', sessionId, tenantId });
 
     /** True once this socket has been replaced by a newer one — its events must be ignored. */
     const isStale = (): boolean => !this.registry.isCurrentEpoch(sessionId, epoch);
 
-    socket.ev.on('creds.update', async () => {
+    /** Só registra os eventos que o perfil da sessão usa. */
+    const listen: WASocket['ev']['on'] = (event, listener) => {
+      if (profile.listeners.has(event as HandledSocketEvent)) socket.ev.on(event, listener);
+    };
+
+    listen('creds.update', async () => {
       if (isStale()) return;
       try { await saveCreds(); }
       catch (err) { baileysLogger.error({ err, sessionId }, 'Failed to persist credentials'); }
     });
 
-    socket.ev.on('connection.update', async (update: Partial<ConnectionState>) => {
+    /** Este socket chegou a conectar: separa a queda das reconexões que falham depois dela. */
+    let opened = false;
+
+    listen('connection.update', async (update: Partial<ConnectionState>) => {
       try {
         const { connection, lastDisconnect, qr } = update;
 
@@ -1216,6 +1235,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
         }
 
         if (connection === 'open') {
+          opened = true;
           this.registry.clearQr(sessionId);
           this.registry.clearPairingCode(sessionId);
           this.pairingPhones.delete(sessionId);
@@ -1229,9 +1249,16 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
           }
           internalEventBus.emit('SESSION_CONNECTED', { type: 'SESSION_CONNECTED', sessionId, tenantId });
           baileysLogger.info({ sessionId, phone }, 'Session connected');
+          if (profile.fetchPushName && !state.creds.me?.name) {
+            // Só a coleção que guarda o nome. Chave ainda não recebida: a lib repete quando ela chegar.
+            socket.resyncAppState(['critical_block'], true).catch((err: unknown) => {
+              baileysLogger.warn({ err, sessionId }, 'Push name sync failed — typing indicator may not show');
+            });
+          }
         }
 
         if (connection === 'close') {
+          const closedAt = new Date();
           const { shouldReconnect, shouldClearCredentials, takenOverByAnotherInstance, error } =
             translateDisconnect(sessionId, lastDisconnect?.error);
           // 405 = versão do cliente recusada: a próxima abertura busca a versão atual
@@ -1258,24 +1285,24 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
           }
 
           internalEventBus.emit('SESSION_DISCONNECTED', {
-            type: 'SESSION_DISCONNECTED', sessionId, tenantId, reason: error.code,
+            type: 'SESSION_DISCONNECTED', sessionId, tenantId, reason: error.code, wasConnected: opened,
           });
 
           if (shouldClearCredentials) {
             // WhatsApp revoked this device: the stored credentials can never connect
             // again.  Wipe them so the very same session (and therefore its whole chat
             // history) can be paired again with a fresh QR code.
-            await this.discardCredentials(sessionId, tenantId, error.code);
+            await this.discardCredentials(sessionId, tenantId, error.code, closedAt);
             return;
           }
 
           if (!shouldReconnect) {
             this.pairingPhones.delete(sessionId);
-            await this.updateSessionStatus(sessionId, tenantId, 'FAILED');
+            await this.updateSessionStatus(sessionId, tenantId, 'FAILED', closedAt);
             return;
           }
 
-          await this.updateSessionStatus(sessionId, tenantId, 'DISCONNECTED');
+          await this.updateSessionStatus(sessionId, tenantId, 'DISCONNECTED', closedAt);
 
           const nextAttempt = currentAttempt + 1;
           if (nextAttempt <= RECONNECT_MAX_ATTEMPTS) {
@@ -1316,9 +1343,20 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
         baileysLogger.error({ err, sessionId }, 'Unhandled connection.update error');
       }
     });
+    const emitRejection = (
+      key: proto.IMessageKey | null | undefined, status: number | null | undefined, stubParameters?: string[] | null,
+    ): void => {
+      if (status !== 0 || !key?.fromMe || !key.id) return;
+      internalEventBus.emit('MESSAGE_FAILED', {
+        type: 'MESSAGE_FAILED', sessionId, tenantId, messageId: key.id, ...translateSendRejection(stubParameters),
+      });
+    };
+
     // ── Incoming messages ──────────────────────────────────────────────────
-    socket.ev.on('messages.upsert', async ({ messages, type }) => {
+    listen('messages.upsert', async ({ messages, type }) => {
       if (isStale()) return;
+      // Recusa que chega enquanto a lib ainda segura o eco do envio vem fundida nele, sem `messages.update`.
+      for (const { key, status, messageStubParameters } of messages) emitRejection(key, status, messageStubParameters);
       try {
         // 'notify' = mensagem em tempo real.
         // 'append' = entrega offline: mensagens que chegaram enquanto a sessão estava
@@ -1328,7 +1366,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
         // tudo que chegou durante o deploy. O dedupe por externalMessageId no
         // IngestHistorySyncUseCase evita gravar duas vezes.
         if (type !== 'notify') {
-          if (type === 'append') {
+          if (type === 'append' && profile.ingestHistory) {
             setImmediate(async () => {
               try {
                 const items = await this.mapMessagesToHistoryItems(messages, socket, sessionId, tenantId);
@@ -1353,6 +1391,8 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
         const jidRaw = msg.key?.remoteJid;
         if (!jidRaw) continue;
         if (jidRaw.endsWith('@broadcast') || jidRaw === 'status@broadcast') continue;
+        // A lib já descarta a stanza; aqui cobre o que ela monta sozinha (ex.: chamada de grupo)
+        if (profile.socketOptions.shouldIgnoreJid?.(jidRaw)) continue;
 
         // Resolve LID (Linked Identity) → JID real usando remoteJidAlt fornecido pelo Baileys.
         // Quando o contato usa privacidade de número, o remoteJid vem como @lid;
@@ -1383,14 +1423,15 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
 
         let mediaUrl: string | null = null;
         if (
-          MEDIA_TYPES_WITH_BINARY.has(extracted.msgType)
+          profile.downloadMedia
+          && MEDIA_TYPES_WITH_BINARY.has(extracted.msgType)
           && await this.mediaAllowed(routing, sessionId, tenantId, extracted.msgType, fromMe, 'live')
         ) {
           mediaUrl = await downloadBaileysMedia(msg, socket, sessionId, extracted.mimeType);
         }
 
         // Prévia de link: pequena sempre (já veio na mensagem), grande sob a regra de download.
-        const linkPreview = extracted.linkPreview && msg.key.id
+        const linkPreview = profile.downloadMedia && extracted.linkPreview && msg.key.id
           ? await storeInboundLinkPreview({
             preview: extracted.linkPreview,
             sessionId,
@@ -1450,9 +1491,11 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
     //   status 3 (DELIVERY_ACK) → recipient device received it → DELIVERED
     //   status 4 (READ)         → recipient read it            → READ
     //   status 5 (PLAYED)       → recipient played audio/video → READ
-    socket.ev.on('messages.update', (updates) => {
+    //   status 0 (ERROR)        → server rejected it           → FAILED (ver translateSendRejection)
+    listen('messages.update', (updates) => {
       if (isStale()) return;
       for (const { key, update } of updates) {
+        emitRejection(key, update.status, update.messageStubParameters);
         if (!key.fromMe || !key.id || !update.status) continue;
 
         const status = update.status as number;
@@ -1477,7 +1520,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
     // ── Reações ─────────────────────────────────────────────────────────────
     // Único caminho de ingestão de reação: extractBaileysMessage devolve null para
     // reactionMessage no messages.upsert. Chega também o eco das nossas (emitOwnEvents).
-    socket.ev.on('messages.reaction', async (items) => {
+    listen('messages.reaction', async (items) => {
       if (isStale()) return;
       for (const item of items) {
         try {
@@ -1549,7 +1592,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
       });
     };
 
-    socket.ev.on('messaging-history.set', ({ messages: histMsgs, chats: histChats }) => {
+    listen('messaging-history.set', ({ messages: histMsgs, chats: histChats }) => {
       if (isStale()) return;
 
       // History sync é a única entrega em massa de estado de conversa: na lib instalada
@@ -1611,18 +1654,18 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
       });
     });
 
-    socket.ev.on('chats.upsert', (chats) => {
+    listen('chats.upsert', (chats) => {
       if (isStale()) return;
       for (const chat of chats) emitChatState(chat);
     });
 
-    socket.ev.on('chats.update', (update) => {
+    listen('chats.update', (update) => {
       if (isStale()) return;
       for (const chat of update) emitChatState(chat);
     });
 
     // ── Contacts upsert ──────────────────────────────────────────────────────
-    socket.ev.on('contacts.upsert', (contacts) => {
+    listen('contacts.upsert', (contacts) => {
       if (isStale()) return;
       setImmediate(async () => {
         const pending: Array<{ phone: string; name: string }> = [];
@@ -1664,7 +1707,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
     });
 
     // ── Presence / typing ────────────────────────────────────────────────────
-    socket.ev.on('presence.update', ({ id: jid, presences }) => {
+    listen('presence.update', ({ id: jid, presences }) => {
       if (isStale()) return;
       if (!jid || jid.endsWith('@g.us') || jid.endsWith('@broadcast') || jid.endsWith('@lid')) return;
       const phone = jid.split('@')[0];
@@ -2010,7 +2053,10 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
     currentRule: () => Promise<boolean> = () => this.shouldAutoDownloadGroupMedia(routing, sessionId, tenantId),
   ): Promise<boolean> {
     return this.mediaPolicy.shouldDownload(
-      { tenantId, sessionId, isGroup: routing.isGroup, groupJid: routing.groupJid ?? null, msgType, fromMe, origin },
+      {
+        tenantId, sessionId, isGroup: routing.isGroup, groupJid: routing.groupJid ?? null, msgType, fromMe, origin,
+        ...(routing.isGroup ? {} : { peerPhone: routing.from }),
+      },
       currentRule,
     );
   }
@@ -2074,7 +2120,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
    * The session row (and therefore every conversation and message bound to its id)
    * is left untouched — only `session_auth_states.statePayload` is cleared.
    */
-  private async discardCredentials(sessionId: string, tenantId: string, reason: string): Promise<void> {
+  private async discardCredentials(sessionId: string, tenantId: string, reason: string, closedAt: Date): Promise<void> {
     // Credencial revogada: o número pedido antes não vale para o novo pareamento
     this.pairingPhones.delete(sessionId);
     // Antes de limpar: um flush atrasado do handle regravaria as credenciais revogadas
@@ -2085,7 +2131,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
     } catch (err) {
       // Could not clear: leave the session FAILED rather than claiming it is pairable.
       baileysLogger.error({ err, sessionId }, 'Failed to clear revoked credentials');
-      await this.updateSessionStatus(sessionId, tenantId, 'FAILED');
+      await this.updateSessionStatus(sessionId, tenantId, 'FAILED', closedAt);
       return;
     }
 
@@ -2102,7 +2148,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
     }
 
     this.pairingRestarts.add(sessionId);
-    await this.updateSessionStatus(sessionId, tenantId, 'CONNECTING');
+    await this.updateSessionStatus(sessionId, tenantId, 'CONNECTING', closedAt);
 
     try {
       if ((await this.openSocket(sessionId, tenantId, 0, 'auto')) !== 'opened') {
@@ -2163,9 +2209,10 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
     internalEventBus.emit('SESSION_LOGGED_OUT', { type: 'SESSION_LOGGED_OUT', sessionId, tenantId });
   }
 
-  private async updateSessionStatus(sessionId: string, tenantId: string, status: SessionStatus): Promise<void> {
+  /** `closedAt`: o socket fechou sozinho; o repositório grava a queda uma vez por conexão (ver `droppedAt`). */
+  private async updateSessionStatus(sessionId: string, tenantId: string, status: SessionStatus, closedAt?: Date): Promise<void> {
     try {
-      await this.sessionRepo.updateStatus(sessionId, tenantId, { status });
+      await this.sessionRepo.updateStatus(sessionId, tenantId, { status, ...(closedAt ? { droppedAt: closedAt } : {}) });
     } catch (err) {
       if (err instanceof SessionNotFoundError) {
         // Sessão apagada: nada de modo código pendente

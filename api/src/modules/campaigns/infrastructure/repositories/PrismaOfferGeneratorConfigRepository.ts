@@ -5,6 +5,7 @@ import type {
   SaveOfferGeneratorConfigInput,
   SessionGroupConversation,
 } from '../../domain/contracts/IOfferGeneratorConfigRepository';
+import { PRODUCT_SESSION_WHERE } from '../../../sessions/infrastructure/productSessionFilter';
 import type { OfferDestinationView } from '../../domain/entities/OfferDestination';
 import type { OfferGeneratorConfig, OfferSessionRef } from '../../domain/entities/OfferGeneratorConfig';
 
@@ -89,7 +90,7 @@ export class PrismaOfferGeneratorConfigRepository implements IOfferGeneratorConf
 
   async findSession(tenantId: string, sessionId: string): Promise<OfferSessionRef | null> {
     const row = await this.prisma.session.findFirst({
-      where: { id: sessionId, tenantId, deletedAt: null },
+      where: { id: sessionId, tenantId, deletedAt: null, ...PRODUCT_SESSION_WHERE },
       select: { id: true, status: true, engine: true },
     });
     return row ? { id: row.id, status: row.status, engine: row.engine } : null;
@@ -108,7 +109,7 @@ export class PrismaOfferGeneratorConfigRepository implements IOfferGeneratorConf
     const unique = [...new Set(sessionIds)];
     if (unique.length === 0) return [];
     const rows = await this.prisma.session.findMany({
-      where: { id: { in: unique }, tenantId, deletedAt: null },
+      where: { id: { in: unique }, tenantId, deletedAt: null, ...PRODUCT_SESSION_WHERE },
       select: { id: true, status: true, engine: true },
     });
     const byId = new Map(rows.map((r) => [r.id, { id: r.id, status: r.status, engine: r.engine }]));

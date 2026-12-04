@@ -82,6 +82,6 @@ describe('AlwaysGrantedProductAccessReader', () => {
   it('libera tudo', async () => {
     const r = new AlwaysGrantedProductAccessReader();
     expect(await r.has()).toBe(true);
-    expect(await r.list()).toEqual(['AFFILIATES', 'CHAT', 'SAVER']);
+    expect(await r.list()).toEqual(['AFFILIATES', 'CHAT', 'SAVER', 'WARMER']);
   });
 });

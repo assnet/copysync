@@ -1,7 +1,16 @@
 import type { SendEmailInput } from '../../domain/contracts/IEmailSender';
 
 /** Templates que a central aceita desta aplicação (`POST /integrations/email/send`). */
-export type HubEmailTemplate = 'SET_PASSWORD' | 'RESET_PASSWORD' | 'TEAM_INVITE' | 'SESSION_DISCONNECTED' | 'LOGIN_VERIFICATION';
+export type HubEmailTemplate =
+  | 'SET_PASSWORD'
+  | 'RESET_PASSWORD'
+  | 'TEAM_INVITE'
+  | 'SESSION_DISCONNECTED'
+  | 'LOGIN_VERIFICATION'
+  | 'WARMER_NUMBER_PAUSED'
+  | 'WARMER_NUMBER_DISCONNECTED'
+  | 'WARMER_RESTRICTION_DETECTED'
+  | 'WARMER_RESTRICTION_ALERT';
 export type HubEmailVar = string | number | boolean;
 
 export interface HubEmailBody {
@@ -23,6 +32,11 @@ const VAR_ALLOWLIST: Record<HubEmailTemplate, readonly string[]> = {
   SESSION_DISCONNECTED: ['name', 'sessionName', 'disconnectedAt', 'reconnectUrl'],
   // Código do login suspeito (docs/seguranca-login.md): `code` sempre string de 6 dígitos.
   LOGIN_VERIFICATION: ['code', 'expiresInMinutes', 'name'],
+  // Aquecimento de números: datas em ISO; `signal` é rótulo legível, 1 a 80 caracteres em uma linha.
+  WARMER_NUMBER_PAUSED: ['name', 'sessionName', 'pausedAt', 'manageUrl'],
+  WARMER_NUMBER_DISCONNECTED: ['name', 'sessionName', 'disconnectedAt', 'reconnectUrl'],
+  WARMER_RESTRICTION_DETECTED: ['name', 'sessionName', 'detectedAt', 'manageUrl'],
+  WARMER_RESTRICTION_ALERT: ['name', 'sessionName', 'workspaceName', 'signal', 'detectedAt', 'adminUrl'],
 };
 
 /** Template interno (`IEmailSender.send`) → template da central + renomeação das chaves de `data`. */
@@ -32,6 +46,10 @@ const INTERNAL_TEMPLATES: Record<string, { template: HubEmailTemplate; rename: R
   TEAM_INVITE: { template: 'TEAM_INVITE', rename: { link: 'inviteUrl', tenantName: 'workspaceName' } },
   SESSION_DISCONNECTED: { template: 'SESSION_DISCONNECTED', rename: { link: 'reconnectUrl' } },
   LOGIN_VERIFICATION: { template: 'LOGIN_VERIFICATION', rename: {} },
+  WARMER_NUMBER_PAUSED: { template: 'WARMER_NUMBER_PAUSED', rename: { link: 'manageUrl' } },
+  WARMER_NUMBER_DISCONNECTED: { template: 'WARMER_NUMBER_DISCONNECTED', rename: { link: 'reconnectUrl' } },
+  WARMER_RESTRICTION_DETECTED: { template: 'WARMER_RESTRICTION_DETECTED', rename: { link: 'manageUrl' } },
+  WARMER_RESTRICTION_ALERT: { template: 'WARMER_RESTRICTION_ALERT', rename: { link: 'adminUrl' } },
 };
 
 /**
@@ -50,7 +68,14 @@ export function toHubLocale(raw: string | undefined): string {
 }
 
 /** Vars de link: a central exige URL absoluta https (relativa = 400). */
-export const HUB_LINK_VARS: readonly string[] = ['setPasswordUrl', 'resetPasswordUrl', 'inviteUrl', 'reconnectUrl'];
+export const HUB_LINK_VARS: readonly string[] = [
+  'setPasswordUrl',
+  'resetPasswordUrl',
+  'inviteUrl',
+  'reconnectUrl',
+  'manageUrl',
+  'adminUrl',
+];
 
 /** `true` se a URL é absoluta com esquema https. */
 export function isAbsoluteHttpsUrl(value: unknown): boolean {

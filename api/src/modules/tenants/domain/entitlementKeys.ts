@@ -88,6 +88,16 @@ export const ENTITLEMENT_KEYS = {
   SAVER_CONTACTS: 'saver_contacts',
   /** Saver: atualização diária automática dos grupos (PRO e MAX). Só `true` libera; ausente = desligado. */
   SAVER_AUTO_REFRESH_ENABLED: 'saver_auto_refresh_enabled',
+  /**
+   * Aquecedor de Chip (produto próprio): vagas de número do plano. LITE 1, PRO 5, MAX 15. Exceção à regra acima:
+   * ausente/`null` = 0, nunca ilimitado. Vagas efetivas = esta chave + `warmer_extra_numbers`.
+   */
+  WARMER_NUMBERS: 'warmer_numbers',
+  /**
+   * Aquecedor: vagas extras do tenant, gravadas pelo super admin. Nunca entra em preset: o sync do plano só faz
+   * upsert das chaves do preset, e é por isso que o extra sobrevive a renovação e troca de plano. Ausente = 0.
+   */
+  WARMER_EXTRA_NUMBERS: 'warmer_extra_numbers',
 } as const;
 
 export type EntitlementKey = (typeof ENTITLEMENT_KEYS)[keyof typeof ENTITLEMENT_KEYS];

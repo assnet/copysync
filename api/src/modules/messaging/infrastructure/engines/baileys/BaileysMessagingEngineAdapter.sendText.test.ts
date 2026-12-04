@@ -60,6 +60,20 @@ describe('BaileysMessagingEngineAdapter.sendTextMessage', () => {
     expect(sentMediaCache().get(S, out.messageId)).toEqual({ extendedTextMessage: { text: 'x' } });
   });
 
+  it('limite de taxa numa consulta antes do envio: ENGINE_RATE_LIMITED, em texto e em mídia', async () => {
+    const { adapter, sendMessage } = make();
+    const limited = Object.assign(new Error('rate-overlimit'), { output: { statusCode: 500 }, data: 429 });
+    sendMessage.mockRejectedValue(limited);
+    await expect(adapter.sendTextMessage({ sessionId: S, tenantId: 't1', to: '5511888887777', body: 'oi' }))
+      .rejects.toMatchObject({ code: 'ENGINE_RATE_LIMITED' });
+
+    Object.assign(BaileysSessionRegistry.get().get(S)!.socket, { refreshMediaConn: async () => { throw limited; } });
+    await expect(adapter.sendMediaMessage({
+      sessionId: S, tenantId: 't1', to: '5511888887777', messageId: 'M1',
+      media: { kind: 'image', filePath: '/x.jpg', mimeType: 'image/jpeg', sizeBytes: 1 },
+    } as never)).rejects.toMatchObject({ code: 'ENGINE_RATE_LIMITED' });
+  });
+
   it('com prévia e socket sem usuário: SESSION_NOT_CONNECTED sem enviar', async () => {
     const { adapter, sendMessage } = make();
     BaileysSessionRegistry.get().set(S, { socket: { sendMessage, ws: { isOpen: true } }, tenantId: 't1' } as never);

@@ -185,6 +185,13 @@ describe('buildBaileysMediaContent — conteúdo aceito pelo preparo da lib', ()
     expect(proto.documentMessage?.caption).toBe('segue');
   });
 
+  it('figurinha chega como stickerMessage WebP', async () => {
+    const proto = await preparar(buildBaileysMediaContent(media({ kind: 'sticker', filePath: arquivo, width: 512, height: 512 })));
+    expect(proto.stickerMessage?.mimetype).toBe('image/webp');
+    expect(proto.stickerMessage?.width).toBe(512);
+    expect(proto.imageMessage).toBeFalsy();
+  });
+
   it('vídeo chega com duração, dimensões e a miniatura decodificada', async () => {
     const proto = await preparar(buildBaileysMediaContent(media({
       kind: 'video', filePath: arquivo, mimeType: 'video/mp4',
@@ -195,6 +202,16 @@ describe('buildBaileysMediaContent — conteúdo aceito pelo preparo da lib', ()
     expect(proto.videoMessage?.height).toBe(720);
     expect(proto.videoMessage?.gifPlayback).toBe(false);
     expect(Buffer.from(proto.videoMessage?.jpegThumbnail ?? []).toString('base64')).toBe(MINIATURA);
+  });
+});
+
+describe('buildBaileysMediaContent — figurinha', () => {
+  it('sai como figurinha WebP, sem legenda, nome nem menção', () => {
+    expect(buildBaileysMediaContent(media({
+      kind: 'sticker', mimeType: 'application/octet-stream', caption: 'oi', fileName: 'x.webp', width: 512, height: 512,
+    }), ['5511999990001@s.whatsapp.net'])).toStrictEqual({
+      sticker: { url: ARQUIVO }, mimetype: 'image/webp', width: 512, height: 512,
+    });
   });
 });
 

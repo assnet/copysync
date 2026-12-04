@@ -4,16 +4,17 @@ import { UnitOfWork } from '../../../shared/database/UnitOfWork';
 import { FeatureAudienceReader, type FeatureAudienceDefaults } from '../application/services/FeatureAudienceReader';
 import type { FeatureAudienceTransaction } from '../application/use-cases/SetFeatureAudienceUseCase';
 import { ENTITLEMENT_KEYS } from '../domain/entitlementKeys';
-import { SAVER_AUDIENCE_KEY } from '../domain/featureAudience';
+import { SAVER_AUDIENCE_KEY, WARMER_AUDIENCE_KEY } from '../domain/featureAudience';
 import { PrismaFeatureAudienceRepository } from './repositories/PrismaFeatureAudienceRepository';
 
 /**
- * Valor inicial (chave nunca gravada): `OFFER_HUNTER_AUDIENCE`/`SAVER_AUDIENCE`, lidas a cada uso (`super_admin` = só
+ * Valor inicial (chave nunca gravada): `OFFER_HUNTER_AUDIENCE`/`SAVER_AUDIENCE`/`WARMER_AUDIENCE`, lidas a cada uso (`super_admin` = só
  * super admin). Lojas Kabum/Magalu/AliExpress, foto oficial e marca d'água: `true` fixo, sem env; liberar só pela flag em `/admin/plan-entitlements`.
  */
 export const featureAudienceDefaults: FeatureAudienceDefaults = () => ({
   [ENTITLEMENT_KEYS.OFFER_HUNTER_ENABLED]: env.OFFER_HUNTER_AUDIENCE !== 'entitled',
   [SAVER_AUDIENCE_KEY]: env.SAVER_AUDIENCE !== 'entitled',
+  [WARMER_AUDIENCE_KEY]: env.WARMER_AUDIENCE !== 'entitled',
   [ENTITLEMENT_KEYS.MARKETPLACE_KABUM_ENABLED]: true,
   [ENTITLEMENT_KEYS.MARKETPLACE_MAGALU_ENABLED]: true,
   [ENTITLEMENT_KEYS.MARKETPLACE_ALIEXPRESS_ENABLED]: true,

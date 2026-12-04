@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { PRODUCT_SESSION_WHERE } from '../../../sessions/infrastructure/productSessionFilter';
 import type {
   ISendQueueReader,
   SendQueueEntry,
@@ -57,7 +58,7 @@ export class PrismaSendQueueReader implements ISendQueueReader {
    */
   async read(tenantId: string, o: SendQueueReadOptions): Promise<SendQueueSnapshot> {
     const sessions = await this.prisma.session.findMany({
-      where: { tenantId, deletedAt: null, ...(o.sessionId ? { id: o.sessionId } : {}) },
+      where: { tenantId, deletedAt: null, ...PRODUCT_SESSION_WHERE, ...(o.sessionId ? { id: o.sessionId } : {}) },
       select: { id: true, name: true, status: true },
       orderBy: { createdAt: 'asc' },
     });

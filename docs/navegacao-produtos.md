@@ -8,7 +8,7 @@ para o cliente já ver o que vem. Catálogo e status dos produtos: seção "Prod
 ## Estrutura
 
 Fora dos produtos: **Dashboard** (`/dashboard`) no topo; seção **Plataforma** só super admin
-(`/admin/ai`, `/admin/link-domains`, `/admin/workers`, `/admin/redirect-links` — [`redirect-links.md`](redirect-links.md)); bloco inferior **Privacidade**
+(`/admin/ai`, `/admin/link-domains`, `/admin/workers`, `/admin/warmer` com abas por sub-rota, `/admin/redirect-links` — [`redirect-links.md`](redirect-links.md)); bloco inferior **Privacidade**
 (ação: abre o diálogo, não é rota), **Configurações** (`/settings/*`, `matchPrefix`).
 
 Filhos de Configurações ficam no `SettingsLayout` (`features/settings/components/`), não em `model.ts`:
@@ -30,7 +30,7 @@ Conta, IA e Extensão. Assinatura é do tenant (um `planSlug`), por isso fica aq
 | CRM & Automação | `soon` | Chat (só super admin) | `/chat` | |
 | Gestor de Grupos | `soon` | — | — | |
 | Saver | `available` só com audiência (`/saver/access`); sem o produto = cadeado | Grupos, Configurações, Planos; Base de contatos (admin, super admin) | `/saver`, `/saver/settings`, `/saver/plans`, `/admin/saver` | |
-| Aquecedor de Chip | `soon` | — | — | |
+| Aquecedor de Chip | `available` só com audiência (`/warmer/access`); sem o produto = cadeado | Números, Planos; Aquecedor (seção Plataforma, super admin) | `/warmer`, `/warmer/plans`, `/admin/warmer/*` | |
 | Lotar Grupos | `soon` | — | — | |
 
 Produto `soon` sem filho visível fica desabilitado (sem acordeão, `aria-disabled`, selo "Em breve").
@@ -42,14 +42,16 @@ numa linha quebra em 2 (`ProductNavItem`), nunca encurtar o nome. Sem `superAdmi
 **Produto travado** ([`acesso-por-produto.md`](acesso-por-produto.md)): `buildNavigation({ products })` recebe os produtos
 do tenant (`useProductAccess`, vindo de `GET /tenants`). Produto `available` sem acesso ganha `locked: true` e fica só com
 o item Planos; o acordeão mostra cadeado (`AppIcon` + `Tooltip`). Rotas do produto ficam sob `<ProductRoute product=…>`
-(sem acesso → vitrine do produto). Enquanto os tenants não carregam, menu e guards mostram carregamento. Saver: quando
-as telas existirem, o item segue `saverVisible` (`GET /saver/access`, audiência "Só super admin", [`saver.md`](saver.md)).
+(sem acesso → vitrine do produto). Enquanto os tenants não carregam, menu e guards mostram carregamento. Saver e
+Aquecedor seguem `saverVisible`/`warmerVisible` (`GET /saver/access` e `GET /warmer/access`, audiência "Só super admin", [`saver.md`](saver.md),
+[`aquecedor-de-chip.md`](aquecedor-de-chip.md)): invisível = o produto **some** do menu, sem cadeado nem "em breve". `WarmerRoute`
+usa a mesma consulta; a vitrine `/warmer/plans` fica dentro dele e fora do `ProductRoute`.
 
 ## Onde fica cada coisa
 
 | Peça | Arquivo | Nota |
 |---|---|---|
-| Textos (rótulos, selos, aria) | `app/src/features/navigation/strings.ts` | padrão i18n do painel; rótulos de produtos e itens de produto ficam aqui. Item da seção Plataforma usa o `navLabel` do `strings.ts` da própria feature (ex.: `infraCostsStrings.navLabel`, `featureUsageStrings.navLabel`) |
+| Textos (rótulos, selos, aria) | `app/src/features/navigation/strings.ts` | padrão i18n do painel; rótulos de produtos e itens de produto ficam aqui. Item da seção Plataforma usa o `navLabel` do `strings.ts` da própria feature (ex.: `infraCostsStrings.navLabel`, `featureUsageStrings.navLabel`); os itens do Aquecedor usam `warmerStrings.menu` |
 | Modelo | `app/src/features/navigation/model.ts` | `buildNavigation({ isSuperAdmin })` → seções e `NavProduct[]`; `findActiveEntry(path)`; tipo `NavProduct` com `status: 'available' \| 'soon'` |
 | Estado | `app/src/features/navigation/useNavigationState.ts` | produtos expandidos em `usePersistedState('navigation.expandedProducts', …, { scope: 'browser' })` |
 | Acordeão (sidebar aberta) | `app/src/app/nav/ProductNavItem.tsx` | cabeçalho do produto + filhos |
@@ -129,11 +131,12 @@ Registrada em 2026-11-03; plano por produto implementado em 2026-11-17 ([`acesso
   de um produto (número usado no Afiliados também atende CRM & Automação) e o usuário pode
   dedicar uma sessão por produto, se preferir. Limites de sessão seguem por tenant/plano
   (`whatsapp_sessions`), nunca por produto: com vários produtos vale a união (maior limite entre os planos ativos).
+- **Exceção**: a sessão só de aquecimento (`ingestionMode = WARMER`) serve apenas ao Aquecedor, fica fora de
+  `whatsapp_sessions` e dos seletores dos outros produtos ([`sessoes-conexao.md`](sessoes-conexao.md)).
 - Consequência para o menu: Configurações → Sessões fica fora dos produtos, no bloco inferior.
 
 ## Próximos passos
 
-- Itens do Saver (`/saver`, `/saver/settings`, `/saver/plans`) e `/admin/saver` (tasks T20–T26 do Saver).
 - Permissões por produto e por usuário do tenant; produto sem permissão some do menu.
 - Configurações por produto (ex.: `/affiliates/settings`) como filho do próprio produto.
 

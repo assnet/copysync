@@ -5,7 +5,7 @@ import {
   ChatMessageStatus,
   ChatMessageType,
 } from '../../domain/enums/ChatMessageEnums';
-import { MessageSendFailedError } from '../../../../shared/errors/internal/MessagingErrors';
+import { EngineRateLimitedError, MessageSendFailedError } from '../../../../shared/errors/internal/MessagingErrors';
 import { MediaProcessingFailedError } from '../../../../shared/errors/internal/MediaErrors';
 import { logger } from '../../../../shared/logger/logger';
 import type { IChatMessageRepository } from '../../domain/contracts/IChatMessageRepository';
@@ -230,6 +230,9 @@ describe('DispatchOutboundMediaUseCase', () => {
     ['/tmp sem folga', () => {}, { freeBytes: TAMANHO + RESERVA - 1 }],
     ['engine lança', (d) => {
       vi.mocked(d.engine!.sendMediaMessage).mockRejectedValue(new MessageSendFailedError('socket caiu'));
+    }],
+    ['engine no limite de taxa', (d) => {
+      vi.mocked(d.engine!.sendMediaMessage).mockRejectedValue(new EngineRateLimitedError());
     }],
   ])('%s depois de obter o arquivo: libera o arquivo e marca FAILED', async (_nome, prepara, over) => {
     const d = makeDeps(over);
