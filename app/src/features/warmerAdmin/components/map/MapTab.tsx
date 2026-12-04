@@ -112,7 +112,8 @@ export default function MapTab() {
       nodes={model.nodes}
       searchServer={!model.complete}
       selected={selected}
-      onSelect={select}
+      // No celular o cartão dele fica abaixo da dobra: sem rolar até lá, a escolha pareceria não ter feito nada.
+      onSelect={(id) => (list && id !== null ? openInList(id) : select(id))}
       updatedAt={formatServerTime(data.to)}
       onRefresh={() => void reload()}
     />

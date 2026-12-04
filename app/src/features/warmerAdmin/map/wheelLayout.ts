@@ -55,7 +55,7 @@ function arcPath(cx: number, cy: number, r: number, from: number, to: number): s
  */
 export function wheelLayout(nodes: readonly WarmerMapNode[], width: number): WheelLayout {
   const flat = nodes.length <= FLAT_LABELS_MAX;
-  const labelSpace = flat ? Math.min(168, width * 0.26) : Math.min(216, width * 0.26);
+  const labelSpace = flat ? Math.min(168, width * 0.26) : Math.min(216, width * 0.3);
   const radius = Math.max(70, Math.min(flat ? 220 : 230, width / 2 - labelSpace));
   const height = flat ? radius * 2 + 152 : radius * 2 + labelSpace * 2;
   const cx = width / 2;

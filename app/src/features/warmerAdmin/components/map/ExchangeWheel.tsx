@@ -295,20 +295,22 @@ export function ExchangeWheel({ model, activeId, selectedId, activePair, onHover
         {layout.points.map(label)}
         {!layout.flat && layout.groups.map((g) => {
           const left = Math.cos(g.angle) < -0.001;
-          const start = layout.radius + layout.spacing * 0.46 + DENSE_LABEL + 18;
+          const start = layout.radius + layout.spacing * 0.46 + DENSE_LABEL + 14;
           const deg = (g.angle * 180) / Math.PI;
-          const space = Math.max(48, Math.min(120, layout.height / 2 - start - 4));
+          const space = Math.max(48, Math.min(120, layout.height / 2 - start));
+          // Nome de conta raramente cabe no raio que sobra: quebra em duas linhas quando o arco dela tem altura para isso.
+          const lines = (g.size * layout.spacing * start) / layout.radius >= 32 ? 2 : 1;
           const groupLit = !lit || layout.points.some((p) => lit.has(p.id) && model.byId.get(p.id)?.tenantId === g.tenantId);
           return (
             <Box
               key={g.tenantId}
               sx={{
-                position: 'absolute', pointerEvents: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                left: layout.cx, top: layout.cy, width: space, height: 16, mt: '-8px', lineHeight: '16px',
-                fontSize: 12, fontWeight: 700, color: 'text.primary', opacity: groupLit ? 1 : 0.35, ...fade,
+                position: 'absolute', pointerEvents: 'none', overflow: 'hidden', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines,
+                left: layout.cx, top: layout.cy, width: space, lineHeight: '16px',
+                fontSize: 11.5, fontWeight: 700, overflowWrap: 'anywhere', color: 'text.primary', opacity: groupLit ? 1 : 0.35, ...fade,
                 textAlign: left ? 'right' : 'left',
-                transformOrigin: '0 50%',
-                transform: left ? `rotate(${deg + 180}deg) translateX(${-start - space}px)` : `rotate(${deg}deg) translateX(${start}px)`,
+                transformOrigin: '0 0',
+                transform: `${left ? `rotate(${deg + 180}deg) translateX(${-start - space}px)` : `rotate(${deg}deg) translateX(${start}px)`} translateY(-50%)`,
               }}
             >
               <Blurred when={blurred} inline radius={4}>{g.name}</Blurred>
