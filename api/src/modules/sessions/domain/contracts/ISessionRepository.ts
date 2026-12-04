@@ -16,6 +16,11 @@ export interface SessionStatusUpdate {
   status: SessionStatus;
   lastConnectedAt?: Date;
   lastDisconnectedAt?: Date;
+  /**
+   * O socket fechou sozinho neste instante. Vira `lastDisconnectedAt` só se for a primeira queda desde
+   * `lastConnectedAt`: reconexão que falha não empurra a data, e fechamento antigo não marca conexão mais nova.
+   */
+  droppedAt?: Date;
   /** true grava `connectRequestedAt = null` na mesma escrita do status (desconectar/sair/excluir). */
   clearConnectRequest?: boolean;
 }

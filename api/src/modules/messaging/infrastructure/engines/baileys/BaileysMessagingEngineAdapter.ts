@@ -1251,6 +1251,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
         }
 
         if (connection === 'close') {
+          const closedAt = new Date();
           const { shouldReconnect, shouldClearCredentials, takenOverByAnotherInstance, error } =
             translateDisconnect(sessionId, lastDisconnect?.error);
           // 405 = versão do cliente recusada: a próxima abertura busca a versão atual
@@ -1284,17 +1285,17 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
             // WhatsApp revoked this device: the stored credentials can never connect
             // again.  Wipe them so the very same session (and therefore its whole chat
             // history) can be paired again with a fresh QR code.
-            await this.discardCredentials(sessionId, tenantId, error.code);
+            await this.discardCredentials(sessionId, tenantId, error.code, closedAt);
             return;
           }
 
           if (!shouldReconnect) {
             this.pairingPhones.delete(sessionId);
-            await this.updateSessionStatus(sessionId, tenantId, 'FAILED');
+            await this.updateSessionStatus(sessionId, tenantId, 'FAILED', closedAt);
             return;
           }
 
-          await this.updateSessionStatus(sessionId, tenantId, 'DISCONNECTED');
+          await this.updateSessionStatus(sessionId, tenantId, 'DISCONNECTED', closedAt);
 
           const nextAttempt = currentAttempt + 1;
           if (nextAttempt <= RECONNECT_MAX_ATTEMPTS) {
@@ -2099,7 +2100,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
    * The session row (and therefore every conversation and message bound to its id)
    * is left untouched — only `session_auth_states.statePayload` is cleared.
    */
-  private async discardCredentials(sessionId: string, tenantId: string, reason: string): Promise<void> {
+  private async discardCredentials(sessionId: string, tenantId: string, reason: string, closedAt: Date): Promise<void> {
     // Credencial revogada: o número pedido antes não vale para o novo pareamento
     this.pairingPhones.delete(sessionId);
     // Antes de limpar: um flush atrasado do handle regravaria as credenciais revogadas
@@ -2110,7 +2111,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
     } catch (err) {
       // Could not clear: leave the session FAILED rather than claiming it is pairable.
       baileysLogger.error({ err, sessionId }, 'Failed to clear revoked credentials');
-      await this.updateSessionStatus(sessionId, tenantId, 'FAILED');
+      await this.updateSessionStatus(sessionId, tenantId, 'FAILED', closedAt);
       return;
     }
 
@@ -2127,7 +2128,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
     }
 
     this.pairingRestarts.add(sessionId);
-    await this.updateSessionStatus(sessionId, tenantId, 'CONNECTING');
+    await this.updateSessionStatus(sessionId, tenantId, 'CONNECTING', closedAt);
 
     try {
       if ((await this.openSocket(sessionId, tenantId, 0, 'auto')) !== 'opened') {
@@ -2188,9 +2189,10 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
     internalEventBus.emit('SESSION_LOGGED_OUT', { type: 'SESSION_LOGGED_OUT', sessionId, tenantId });
   }
 
-  private async updateSessionStatus(sessionId: string, tenantId: string, status: SessionStatus): Promise<void> {
+  /** `closedAt`: o socket fechou sozinho; o repositório grava a queda uma vez por conexão (ver `droppedAt`). */
+  private async updateSessionStatus(sessionId: string, tenantId: string, status: SessionStatus, closedAt?: Date): Promise<void> {
     try {
-      await this.sessionRepo.updateStatus(sessionId, tenantId, { status });
+      await this.sessionRepo.updateStatus(sessionId, tenantId, { status, ...(closedAt ? { droppedAt: closedAt } : {}) });
     } catch (err) {
       if (err instanceof SessionNotFoundError) {
         // Sessão apagada: nada de modo código pendente

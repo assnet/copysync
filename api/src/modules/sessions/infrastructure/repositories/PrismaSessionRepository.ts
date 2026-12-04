@@ -178,7 +178,7 @@ export class PrismaSessionRepository implements ISessionRepository {
    */
   async updateStatus(id: string, tenantId: string, update: SessionStatusUpdate): Promise<Session> {
     // updateMany filters by both id AND tenantId for defense-in-depth.
-    const result = await prisma.session.updateMany({
+    const status = prisma.session.updateMany({
       where: { id, tenantId },
       data: {
         status: update.status,
@@ -189,11 +189,27 @@ export class PrismaSessionRepository implements ISessionRepository {
         ...(update.clearConnectRequest === true && { connectRequestedAt: null }),
       },
     });
+    // Juntos: quem vê a sessão fora do ar já precisa ver a data desta queda, não a da anterior.
+    const result = update.droppedAt
+      ? (await prisma.$transaction([this.recordDrop(id, tenantId, update.droppedAt), status]))[1]
+      : await status;
 
     if (result.count === 0) throw new SessionNotFoundError(id);
 
     const raw = await prisma.session.findUniqueOrThrow({ where: { id } });
     return PrismaSessionMapper.toDomain(raw);
+  }
+
+  private recordDrop(id: string, tenantId: string, at: Date) {
+    return prisma.session.updateMany({
+      where: {
+        id,
+        tenantId,
+        lastConnectedAt: { lte: at },
+        OR: [{ lastDisconnectedAt: null }, { lastDisconnectedAt: { lt: prisma.session.fields.lastConnectedAt } }],
+      },
+      data: { lastDisconnectedAt: at },
+    });
   }
 
   async markConnectRequested(id: string, tenantId: string): Promise<void> {
