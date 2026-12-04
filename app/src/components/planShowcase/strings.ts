@@ -36,6 +36,18 @@ export const planShowcaseStrings = {
     fit: 'Ideal para',
   },
 
+  steps: {
+    stepLabel: (n: number) => `Passo ${n}`,
+  },
+
+  faq: {
+    title: 'Perguntas frequentes',
+  },
+
+  notice: {
+    title: 'Antes de assinar',
+  },
+
   trust: {
     securePayment: 'Pagamento seguro e criptografado',
     cancelAnytime: 'Cancele quando quiser',

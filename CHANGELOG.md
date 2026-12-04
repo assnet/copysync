@@ -9,6 +9,16 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Changed — app 0.134.0 — Saver: vitrine de planos com garantia e destaque de nuvem
+
+#### app ([`docs/saver.md`](docs/saver.md), [`docs/planos.md`](docs/planos.md))
+
+- **`SaverPlansHero.tsx`** (novo), **`saverPlansStyle.ts`** (novo) — herói no padrão das vitrines, com identidade própria (verde-azulado de agenda indo ao azul do arquivo, 4,5:1 nos dois temas): selo "Garantia 7 dias", o que o Saver entrega (lê os membros dos grupos e entrega a lista em CSV ou vCard), desenho de 3 etapas (grupos → contatos salvos → arquivo) e o destaque "Roda na nuvem, com o computador desligado". O texto diz que o celular precisa seguir com a conta ativa.
+- **`SaverPlanCard.tsx`** — cartão sobre o kit: grupos e contatos em destaque ("Ilimitado" no MAX), preço grande, "cobrado anualmente", as duas formas de pagar o ano, selo "economize R$ X/mês", "Mais escolhido" no PRO e "Seu plano" no atual. Demais limites (leituras por dia, números, atualização diária, formatos, nuvem) na lista. Sem preço "de" riscado. Checkout e permissões iguais.
+- **`plans/catalog.ts`** — `saverAnnualSavings` e `saverMaxAnnualDiscountPercent`: a economia do anual e o "até −20%" do seletor saem do catálogo, com o percentual arredondado para baixo e nunca negativo.
+- **`SaverPlanGuide.tsx`** (novo), **`SaverPlansPage.tsx`**, **`plans/strings.ts`** — cartão da garantia ao lado de "Antes de assinar" (número oculto, o cliente recebe arquivo e contagens, uso da lista é responsabilidade dele e segue a LGPD), diferenciais, "Como funciona" em 3 passos, 5 perguntas frequentes (aberta sobrevive a reload) e faixa de confiança. Rodapé deixou de dizer que o plano é ativado pelo suporte.
+- **`components/planShowcase/`** — peças que estavam só no Aquecedor foram para o kit: `GuaranteeCard`, `ShowcaseNotice`, `ShowcaseFeature`, `ShowcaseHighlights`, `ShowcaseSteps`, `ShowcaseFaq` (cor por propriedade). **`WarmerPlanAssurance.tsx`**, **`WarmerPlanGuide.tsx`**, **`WarmerPlanCard.tsx`** passaram a usá-las: prints antes/depois do Aquecedor e de Afiliados idênticos pixel a pixel (claro/escuro, 1280 e 375, mensal/anual).
+
 ### Changed — app 0.133.0 — Aquecedor: vitrine de planos com garantia e destaque de nuvem
 
 #### app ([`docs/aquecedor-de-chip.md`](docs/aquecedor-de-chip.md), [`docs/planos.md`](docs/planos.md))

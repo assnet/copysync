@@ -37,6 +37,29 @@ Planos `SAVER_LITE/PRO/MAX` (`tenants/domain/planPresets.ts`, `SAVER_PLAN_PRESET
 - Preço: só vitrine (`features/saver/plans/catalog.ts`), nunca no banco. Valores em
   [`produto-roadmap.md`](produto-roadmap.md#planos-do-saver-decisões-de-2026-11-10-2026-11-11-e-2026-11-17).
 
+## Vitrine de planos (app 0.134.0)
+
+`/saver/plans` usa o kit das vitrines (`app/src/components/planShowcase/`, ver [`planos.md`](planos.md)): herói com o selo
+de 7 dias, cartões LITE/PRO/MAX, garantia + "Antes de assinar", diferenciais, 3 passos, perguntas e faixa de confiança.
+
+- Arquivos: `features/saver/plans/` (`SaverPlansHero`, `SaverPlanCard`, `SaverPlanGuide`, `saverPlansStyle.ts`,
+  `catalog.ts`, `strings.ts`) e `pages/SaverPlansPage.tsx`. Sem API: preço e limites vêm do catálogo; o plano atual vem de
+  `GET /subscription` só para marcar o cartão.
+- Identidade: verde-azulado → azul (`saverPlansStyle.ts`), com 4,5:1 para texto nos dois temas. Não usar o calor do
+  Aquecedor, nem `primary`/`secondary` de Afiliados, nem o verde `success` (é o do "Seu plano").
+- Economia do anual: `saverAnnualSavings`/`saverMaxAnnualDiscountPercent` calculam do catálogo (pela parcela em 12x,
+  percentual arredondado para baixo). Não existe preço "de": nunca passar `strike` ao `ShowcasePrice`.
+- Textos só em `plans/strings.ts`; `catalog.test.ts` trava o que não pode ser dito. A vitrine **não promete**: número ou
+  nome de cada membro (número oculto fica só com identificador e fora do vCard); proteção do número contra restrição
+  (só descreve o ritmo e diz que a decisão é do WhatsApp); celular desligado (só o computador; a conta do celular segue
+  ativa); lista navegável no painel (o cliente recebe arquivo e contagens).
+- "Antes de assinar" traz uma linha de uso responsável (dados de pessoas, LGPD, o Saver não envia mensagens). É texto de
+  vitrine, não o aviso com aceite versionado da D4 (T31), que segue pendente.
+- **Atualização diária**: o cartão lista "Atualização diária dos grupos salvos" no PRO/MAX porque é o entitlement
+  `saver_auto_refresh_enabled` do plano, mas a execução diária é a T29 (P2), ainda não implementada. Não dar mais destaque
+  a ela (herói, diferenciais, perguntas) enquanto a T29 não entrar.
+- Mudou limite no preset → `catalog.ts` e o teste ao lado. Mudou a promessa de garantia → só no `strings.ts` do kit.
+
 ## Audiência "Só super admin"
 
 - Chave `saver` em `platform_settings.feature_audience`, lida a cada pedido. Valor inicial: env `SAVER_AUDIENCE`

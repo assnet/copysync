@@ -6,4 +6,8 @@ export type { ShowcaseBillingPeriod } from './BillingPeriodToggle';
 export { ShowcasePlanFrame } from './ShowcasePlanFrame';
 export { ShowcasePrice } from './ShowcasePrice';
 export { TrustStrip } from './TrustStrip';
+export { GuaranteeCard } from './GuaranteeCard';
+export { ShowcaseNotice } from './ShowcaseNotice';
+export { ShowcaseFeature } from './ShowcaseFeature';
+export { ShowcaseFaq, ShowcaseHighlights, ShowcaseSteps } from './ShowcaseGuide';
 export { REDUCED_MOTION, cardEnter, enterDelay, gradientFlow, haloPulse, priceSwap, sheenSweep } from './motion';

@@ -1,7 +1,5 @@
 import { Box, Button, Divider, Stack, Tooltip, Typography, alpha, useTheme } from '@mui/material';
-import { Check, Info } from 'lucide-react';
-import { AppIcon } from '@/components';
-import { ShowcasePlanFrame, ShowcasePrice, planShowcaseStrings as shared } from '@/components/planShowcase';
+import { ShowcaseFeature, ShowcasePlanFrame, ShowcasePrice, planShowcaseStrings as shared } from '@/components/planShowcase';
 import { formatPrice } from '@/features/plans/strings';
 import { heatAt, heatCta, heatText, onHeat } from '../warmerStyle';
 import { warmerAnnualSavings, warmerCheckoutPath, warmerPriceFor, type WarmerBillingPeriod, type WarmerPlanCatalogItem } from './catalog';
@@ -15,29 +13,6 @@ interface Props {
   canSubscribe: boolean;
   /** Posição na vitrine: escalona a animação de entrada. */
   index?: number;
-}
-
-function Feature({ label, hint }: { label: string; hint?: string }) {
-  const theme = useTheme();
-  return (
-    <Stack direction="row" spacing={1} alignItems="flex-start" component="li">
-      <Box sx={{ color: heatText(theme), display: 'inline-flex', pt: '3px' }}><AppIcon icon={Check} size="sm" strokeWidth={3} /></Box>
-      <Typography variant="body2" sx={{ flex: 1, color: 'text.secondary', lineHeight: 1.45 }}>{label}</Typography>
-      {hint && (
-        <Tooltip title={hint} describeChild enterTouchDelay={0} arrow placement="top">
-          <Box
-            component="span"
-            role="img"
-            tabIndex={0}
-            aria-label={hint}
-            sx={{ color: 'text.secondary', display: 'inline-flex', pt: '3px', borderRadius: '50%', cursor: 'help', '&:focus-visible': { outline: '2px solid', outlineColor: heatText(theme), outlineOffset: 2 } }}
-          >
-            <AppIcon icon={Info} size="sm" />
-          </Box>
-        </Tooltip>
-      )}
-    </Stack>
-  );
 }
 
 /** Cartão de um plano do Aquecedor: números incluídos, preço do período e ação. Recomendado e plano atual em destaque. */
@@ -128,11 +103,11 @@ export function WarmerPlanCard({ plan, period, current, canSubscribe, index = 0 
         <Divider />
 
         <Stack spacing={1.25} component="ul" sx={{ listStyle: 'none', p: 0, m: 0 }}>
-          <Feature label={t.features.cloud} hint={t.features.cloudHint} />
-          <Feature label={t.features.ramp} hint={t.features.rampHint} />
-          <Feature label={t.features.autoPause} hint={t.features.autoPauseHint} />
-          <Feature label={t.features.email} />
-          <Feature label={t.features.dedicated} hint={t.features.dedicatedHint} />
+          <ShowcaseFeature color={heat} label={t.features.cloud} hint={t.features.cloudHint} />
+          <ShowcaseFeature color={heat} label={t.features.ramp} hint={t.features.rampHint} />
+          <ShowcaseFeature color={heat} label={t.features.autoPause} hint={t.features.autoPauseHint} />
+          <ShowcaseFeature color={heat} label={t.features.email} />
+          <ShowcaseFeature color={heat} label={t.features.dedicated} hint={t.features.dedicatedHint} />
         </Stack>
 
         <Typography variant="caption" sx={{ mt: 'auto', pt: 2, color: 'text.secondary', borderTop: '1px dashed', borderColor: 'divider' }}>

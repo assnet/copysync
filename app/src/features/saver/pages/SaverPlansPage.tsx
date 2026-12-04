@@ -1,10 +1,12 @@
-import { Alert, AlertTitle, Box, Grid, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Box, Grid, Typography } from '@mui/material';
 import { PageHeader, SwipeCards } from '@/components';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenant } from '@/contexts/TenantContext';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import { SAVER_PLAN_CATALOG, type SaverBillingPeriod } from '../plans/catalog';
 import { SaverPlanCard } from '../plans/SaverPlanCard';
+import { SaverFaq, SaverGuaranteeCard, SaverHighlights, SaverHonestNotice, SaverHowItWorks, SaverTrustStrip } from '../plans/SaverPlanGuide';
+import { SaverPlansHero } from '../plans/SaverPlansHero';
 import { saverPlansStrings as t } from '../plans/strings';
 import { useSaverCurrentPlan } from '../plans/useSaverCurrentPlan';
 
@@ -14,6 +16,7 @@ import { useSaverCurrentPlan } from '../plans/useSaverCurrentPlan';
  */
 export function SaverPlansPage() {
   const [period, setPeriod] = usePersistedState<SaverBillingPeriod>('saverPlans.period', 'annual');
+  const [faqOpen, setFaqOpen] = usePersistedState<string | null>('saverPlans.faq', null);
   const currentSlug = useSaverCurrentPlan();
   const { tenants, activeTenantId } = useTenant();
   const isSuperAdmin = useAuth().user?.isSuperAdmin === true;
@@ -26,44 +29,36 @@ export function SaverPlansPage() {
     <Box>
       <PageHeader title={t.page.title} subtitle={t.page.subtitle} />
       <Box sx={{ maxWidth: 1120, mx: 'auto' }}>
-        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, mt: 1 }}>
-          <ToggleButtonGroup
-            exclusive
-            size="small"
-            color="primary"
-            value={period}
-            onChange={(_, v: SaverBillingPeriod | null) => { if (v) setPeriod(v); }}
-            aria-label={t.period.label}
-          >
-            <ToggleButton value="monthly">{t.period.monthly}</ToggleButton>
-            <ToggleButton value="annual">{t.period.annual}</ToggleButton>
-          </ToggleButtonGroup>
-          {period === 'annual' && <Typography variant="caption" color="text.secondary">{t.period.annualHint}</Typography>}
-        </Box>
+        <SaverPlansHero period={period} onPeriodChange={setPeriod} />
 
         <SwipeCards
           ariaLabel={t.page.carouselLabel}
           initialKey={initialKey}
-          items={SAVER_PLAN_CATALOG.map((plan) => ({
+          items={SAVER_PLAN_CATALOG.map((plan, index) => ({
             key: plan.tier,
             label: plan.name,
-            content: <SaverPlanCard plan={plan} period={period} current={plan.planSlug === currentSlug} canSubscribe={canSubscribe} />,
+            content: <SaverPlanCard plan={plan} period={period} current={plan.planSlug === currentSlug} canSubscribe={canSubscribe} index={index} />,
           }))}
           renderGrid={(items) => (
             <Grid container spacing={2.5} alignItems="stretch" sx={{ mt: 2 }}>
               {items.map((item) => (
-                <Grid item xs={12} md={4} key={item.key}>{item.content}</Grid>
+                <Grid item xs={12} md={4} key={item.key} sx={{ pt: { xs: 2, md: 0 } }}>{item.content}</Grid>
               ))}
             </Grid>
           )}
         />
 
-        <Alert severity="info" variant="outlined" sx={{ mt: 3 }}>
-          <AlertTitle>{t.hiddenNumber.title}</AlertTitle>
-          {t.hiddenNumber.body}
-        </Alert>
+        <Grid container spacing={2.5} alignItems="stretch" sx={{ mt: 1.5 }}>
+          <Grid item xs={12} md={5}><SaverGuaranteeCard /></Grid>
+          <Grid item xs={12} md={7}><SaverHonestNotice /></Grid>
+        </Grid>
 
-        <Typography variant="caption" display="block" textAlign="center" color="text.disabled" sx={{ mt: 2.5 }}>
+        <Box sx={{ mt: 6 }}><SaverHighlights /></Box>
+        <Box sx={{ mt: 6 }}><SaverHowItWorks /></Box>
+        <Box sx={{ mt: 6 }}><SaverFaq openId={faqOpen} onOpenChange={setFaqOpen} /></Box>
+        <Box sx={{ mt: 5 }}><SaverTrustStrip /></Box>
+
+        <Typography variant="caption" display="block" textAlign="center" color="text.secondary" sx={{ mt: 2.5 }}>
           {t.footnote}
         </Typography>
       </Box>

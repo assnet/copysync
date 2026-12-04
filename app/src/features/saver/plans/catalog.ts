@@ -72,7 +72,6 @@ export const SAVER_PLAN_CATALOG: readonly SaverPlanCatalogItem[] = [
   },
 ];
 
-/** R$/mês exibido no período. */
 /**
  * Link de compra do plano×período: link de redirecionamento da plataforma (`/redirect/saver-<tier>-<mensal|anual>`,
  * migration `add_saver_checkout_redirect_links`). O super admin troca o destino em Plataforma → Links de
@@ -82,6 +81,7 @@ export function saverCheckoutPath(tier: SaverPlanTier, period: SaverBillingPerio
   return `${REDIRECT_PUBLIC_PATH}/saver-${tier}-${period === 'annual' ? 'anual' : 'mensal'}`;
 }
 
+/** R$/mês exibido no período; no anual, a parcela em 12x. */
 export function saverPriceFor(plan: SaverPlanCatalogItem, period: SaverBillingPeriod): number {
   return period === 'annual' ? plan.priceAnnualMonthly : plan.price;
 }
@@ -89,6 +89,20 @@ export function saverPriceFor(plan: SaverPlanCatalogItem, period: SaverBillingPe
 /** Total do anual em 12x no cartão (R$), sem erro de ponto flutuante. À vista: `priceAnnualCash`. */
 export function saverAnnualTotal(plan: SaverPlanCatalogItem): number {
   return Math.round(plan.priceAnnualMonthly * 12 * 100) / 100;
+}
+
+/**
+ * Economia do anual contra o mensal, pela parcela em 12x (o menor desconto dos dois jeitos de pagar o ano).
+ * `percent` arredonda para baixo: o selo nunca anuncia mais do que o plano entrega.
+ */
+export function saverAnnualSavings(plan: SaverPlanCatalogItem): { perMonth: number; percent: number } {
+  const perMonth = Math.max(0, Math.round((plan.price - plan.priceAnnualMonthly) * 100) / 100);
+  return { perMonth, percent: Math.floor((perMonth / plan.price) * 100) };
+}
+
+/** Maior desconto do anual entre os planos, para o selo "até −N%" do seletor. */
+export function saverMaxAnnualDiscountPercent(catalog: readonly SaverPlanCatalogItem[] = SAVER_PLAN_CATALOG): number {
+  return Math.max(0, ...catalog.map((plan) => saverAnnualSavings(plan).percent));
 }
 
 export function saverPlanBySlug(planSlug: string | null | undefined): SaverPlanCatalogItem | undefined {
