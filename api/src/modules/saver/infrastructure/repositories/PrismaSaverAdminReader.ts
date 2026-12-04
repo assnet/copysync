@@ -35,7 +35,6 @@ interface AccountSqlRow {
   inactiveSince: Date | null;
   productUpdatedAt: Date | null;
   groupsUsed: number;
-  contactsUsed: number;
   scansLast24h: number;
   sessionsTotal: number;
   sessionsConnected: number;
@@ -45,8 +44,9 @@ interface AccountSqlRow {
 /**
  * Leituras do painel do super admin do Saver. Nunca toca `saver_contacts` (a contagem da base vem do repositório
  * `Platform*`, o único que a lê sem tenant). Custo conhecido (docs/saver.md): contagens na tabela inteira de grupos e
- * itens pendentes, e subconsultas por conta na página (25). Tudo sob `statement_timeout` de 3 s; estourou =
- * 503. Sem índice novo: as séries de 14 dias leem `saver_extractions` (uma linha por pedido) e `audit_logs` pelo índice
+ * itens pendentes, e subconsultas por conta na página (25), todas em índice por `tenantId` e de custo pequeno. Tudo
+ * sob `statement_timeout` de 3 s; estourou = 503. A contagem de contatos distintos, que cresce com a conta, fica fora
+ * da lista (só no detalhe, com falha tolerada). Sem índice novo: as séries de 14 dias leem `saver_extractions` (uma linha por pedido) e `audit_logs` pelo índice
  * de `action`.
  */
 export class PrismaSaverAdminReader implements ISaverAdminReader {
@@ -122,7 +122,7 @@ export class PrismaSaverAdminReader implements ISaverAdminReader {
 
   async findAccount(tenantId: string, now: Date, recentExtractions: number): Promise<SaverAdminAccountDetailRow | null> {
     const dayAgo = new Date(now.getTime() - DAY_MS);
-    const [, rows, queue, paused, extractions] = await this.guarded(() =>
+    const [contacts, [, rows, queue, paused, extractions]] = await Promise.all([this.countContacts(tenantId), this.guarded(() =>
       this.prisma.$transaction([
         this.timeout(),
         this.prisma.$queryRaw<AccountSqlRow[]>`
@@ -145,16 +145,50 @@ export class PrismaSaverAdminReader implements ISaverAdminReader {
           },
         }),
       ]),
-    );
+    )]);
     const [account] = await this.withEntitlements(rows);
     if (!account) return null;
     return {
       ...account,
+      contactsUsed: contacts,
+      contactsUnavailable: contacts === null,
       queuePending: queue[0]?.pending ?? 0,
       queueFailedLast24h: queue[0]?.failed ?? 0,
       pausedSessions: paused[0]?.n ?? 0,
       recentExtractions: extractions satisfies SaverAdminExtractionRow[],
     };
+  }
+
+  async planPresets(planSlugs: readonly string[]): Promise<Record<string, Record<string, unknown>>> {
+    const rows = await this.prisma.planEntitlementPreset.findMany({
+      where: { planSlug: { in: [...planSlugs] }, key: { in: LIMIT_KEYS } },
+      select: { planSlug: true, key: true, value: true },
+    });
+    const out: Record<string, Record<string, unknown>> = {};
+    for (const r of rows) (out[r.planSlug] ??= {})[r.key] = r.value;
+    return out;
+  }
+
+  /**
+   * Contatos distintos em grupo ativo, como o tenant vê (`countDistinctContacts`). Só no detalhe e em transação
+   * própria: é a leitura que cresce com a conta, e estourar o tempo aqui devolve null sem derrubar o resto.
+   */
+  private async countContacts(tenantId: string): Promise<number | null> {
+    try {
+      const [, rows] = await this.guarded(() =>
+        this.prisma.$transaction([
+          this.timeout(),
+          this.prisma.$queryRaw<{ n: number }[]>`
+            SELECT COUNT(DISTINCT m."contactId")::int AS n FROM "saver_group_memberships" m
+            JOIN "saver_groups" g ON g."id" = m."groupId" AND g."tenantId" = ${tenantId} AND g."removedAt" IS NULL
+            WHERE m."tenantId" = ${tenantId}`,
+        ]),
+      );
+      return rows[0]?.n ?? 0;
+    } catch (err) {
+      if (err instanceof SaverAdminReadUnavailableError) return null;
+      throw err;
+    }
   }
 
   private timeout() {
@@ -196,7 +230,7 @@ export class PrismaSaverAdminReader implements ISaverAdminReader {
             expiresAt: r.expiresAt, inactiveSince: r.inactiveSince, updatedAt: r.productUpdatedAt,
           },
       groupsUsed: r.groupsUsed,
-      contactsUsed: r.contactsUsed,
+      contactsUsed: null,
       scansLast24h: r.scansLast24h,
       sessionsTotal: r.sessionsTotal,
       sessionsConnected: r.sessionsConnected,
@@ -207,8 +241,8 @@ export class PrismaSaverAdminReader implements ISaverAdminReader {
 }
 
 /**
- * Colunas da conta. Uso contado como o tenant vê: grupos ativos, contatos distintos em grupo ativo
- * (`countDistinctContacts`) e leituras não canceladas em 24 h (`countScansSince`). Sessões = as que o Saver lê
+ * Colunas da conta. Uso contado como o tenant vê: grupos ativos e leituras não canceladas em 24 h
+ * (`countScansSince`); contatos distintos ficam em `countContacts` (só no detalhe). Sessões = as que o Saver lê
  * (WhatsApp, fora as só de aquecimento).
  */
 function accountSelect(now: Date): Prisma.Sql {
@@ -217,9 +251,6 @@ function accountSelect(now: Date): Prisma.Sql {
     SELECT t."id" AS "tenantId", t."name", t."slug", t."status"::text AS "tenantStatus", t."planSlug" AS "affiliatePlanSlug",
       p."status" AS "productStatus", p."planSlug", p."source", p."expiresAt", p."inactiveSince", p."updatedAt" AS "productUpdatedAt",
       (SELECT COUNT(*)::int FROM "saver_groups" g WHERE g."tenantId" = t."id" AND g."removedAt" IS NULL) AS "groupsUsed",
-      (SELECT COUNT(DISTINCT m."contactId")::int FROM "saver_group_memberships" m
-         JOIN "saver_groups" g ON g."id" = m."groupId" AND g."tenantId" = t."id" AND g."removedAt" IS NULL
-         WHERE m."tenantId" = t."id") AS "contactsUsed",
       (SELECT COUNT(*)::int FROM "saver_extraction_items" i
          WHERE i."tenantId" = t."id" AND i."createdAt" >= ${dayAgo} AND i."status" <> 'CANCELLED') AS "scansLast24h",
       (SELECT COUNT(*)::int FROM "sessions" s

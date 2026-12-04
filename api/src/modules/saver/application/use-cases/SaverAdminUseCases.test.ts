@@ -185,11 +185,34 @@ describe('GetSaverAdminAccountUseCase', () => {
     queueFailedLast24h: 1,
     pausedSessions: 1,
     recentExtractions: [],
+    contactsUnavailable: false,
     ...over,
   });
 
+  const planPresets = vi.fn(async () => ({
+    SAVER_LITE: { saver_groups: 12, saver_contacts: 9_000, saver_group_scans_per_day: 20 },
+    SAVER_MAX: { saver_groups: null, saver_contacts: null, saver_group_scans_per_day: 500, saver_auto_refresh_enabled: true },
+  }));
+
+  it('limites de cada plano vêm do preset gravado, na ordem LITE, PRO, MAX; plano sem preset = 0', async () => {
+    const uc = new GetSaverAdminAccountUseCase({ findAccount: vi.fn(async () => detail()), planPresets }, () => NOW);
+    expect((await uc.execute(admin, 't1')).planLimits).toEqual([
+      { planSlug: 'SAVER_LITE', groups: 12, contacts: 9_000, groupScansPerDay: 20, autoRefreshEnabled: false },
+      { planSlug: 'SAVER_PRO', groups: 0, contacts: 0, groupScansPerDay: 0, autoRefreshEnabled: false },
+      { planSlug: 'SAVER_MAX', groups: null, contacts: null, groupScansPerDay: 500, autoRefreshEnabled: true },
+    ]);
+    expect(planPresets).toHaveBeenCalledWith(['SAVER_LITE', 'SAVER_PRO', 'SAVER_MAX']);
+  });
+
+  it('contagem de contatos indisponível: usado nulo com o indicador, o resto da conta segue', async () => {
+    const uc = new GetSaverAdminAccountUseCase({ findAccount: vi.fn(async () => detail({ contactsUsed: null, contactsUnavailable: true })), planPresets }, () => NOW);
+    expect(await uc.execute(admin, 't1')).toMatchObject({
+      contactsUnavailable: true, usage: { contacts: { used: null, limit: null }, groups: { used: 7, limit: 50 } }, queue: { pending: 2 },
+    });
+  });
+
   it('conta suspensa mostra situação, plano do produto e o plano de Afiliados', async () => {
-    const uc = new GetSaverAdminAccountUseCase({ findAccount: vi.fn(async () => detail()) }, () => NOW);
+    const uc = new GetSaverAdminAccountUseCase({ findAccount: vi.fn(async () => detail()), planPresets }, () => NOW);
     expect(await uc.execute(admin, 't1')).toMatchObject({
       tenantStatus: 'SUSPENDED',
       affiliatePlanSlug: 'COPYSYNC_PRO',
@@ -200,7 +223,7 @@ describe('GetSaverAdminAccountUseCase', () => {
   });
 
   it('conta sem o produto: product nulo e limites zerados', async () => {
-    const uc = new GetSaverAdminAccountUseCase({ findAccount: vi.fn(async () => detail({ product: null, entitlements: {} })) }, () => NOW);
+    const uc = new GetSaverAdminAccountUseCase({ findAccount: vi.fn(async () => detail({ product: null, entitlements: {} })), planPresets }, () => NOW);
     const out = await uc.execute(admin, 't1');
     expect(out.product).toBeNull();
     expect(out.usage.contacts.limit).toBe(0);
@@ -208,7 +231,7 @@ describe('GetSaverAdminAccountUseCase', () => {
 
   it('conta inexistente = 404; só super admin', async () => {
     const findAccount = vi.fn(async () => null);
-    const uc = new GetSaverAdminAccountUseCase({ findAccount }, () => NOW);
+    const uc = new GetSaverAdminAccountUseCase({ findAccount, planPresets }, () => NOW);
     await expect(uc.execute(admin, 'nope')).rejects.toMatchObject({ statusCode: 404 });
     await expect(uc.execute(outsider, 't1')).rejects.toMatchObject({ statusCode: 403 });
     expect(findAccount).toHaveBeenCalledTimes(1);

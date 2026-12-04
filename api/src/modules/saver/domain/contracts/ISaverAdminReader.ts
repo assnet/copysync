@@ -68,7 +68,8 @@ export interface SaverAdminAccountRow {
   /** null = conta sem linha `SAVER` (só no detalhe). */
   product: SaverAdminAccountProduct | null;
   groupsUsed: number;
-  contactsUsed: number;
+  /** null = não calculado (lista) ou leitura que passou do tempo máximo (detalhe, com `contactsUnavailable`). */
+  contactsUsed: number | null;
   scansLast24h: number;
   sessionsTotal: number;
   sessionsConnected: number;
@@ -91,6 +92,8 @@ export interface SaverAdminExtractionRow {
 }
 
 export interface SaverAdminAccountDetailRow extends SaverAdminAccountRow {
+  /** A contagem de contatos passou do tempo máximo: `contactsUsed` vem null e o resto da conta segue. */
+  contactsUnavailable: boolean;
   queuePending: number;
   queueFailedLast24h: number;
   pausedSessions: number;
@@ -100,8 +103,10 @@ export interface SaverAdminAccountDetailRow extends SaverAdminAccountRow {
 export interface ISaverAdminReader {
   /** Passou do tempo máximo: `SaverAdminReadUnavailableError`. */
   overview(input: SaverAdminOverviewInput): Promise<SaverAdminOverviewRead>;
-  /** Contas com linha `SAVER`, por nome; `limit` linhas depois de `after`. */
+  /** Contas com linha `SAVER`, por nome; `limit` linhas depois de `after`. Nunca conta contatos (`contactsUsed: null`). */
   listAccounts(filter: SaverAdminAccountFilter, after: SaverAdminAccountKey | null, limit: number, now: Date): Promise<SaverAdminAccountRow[]>;
   /** Qualquer conta, com ou sem o produto; null = conta inexistente. */
   findAccount(tenantId: string, now: Date, recentExtractions: number): Promise<SaverAdminAccountDetailRow | null>;
+  /** Chaves `saver_*` gravadas no preset de cada plano (`plan_entitlement_presets`, o que a concessão aplica). */
+  planPresets(planSlugs: readonly string[]): Promise<Record<string, Record<string, unknown>>>;
 }

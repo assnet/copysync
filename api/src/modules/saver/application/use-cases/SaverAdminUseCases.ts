@@ -142,8 +142,8 @@ export class GetSaverAdminOverviewUseCase {
   }
 }
 
-export interface SaverAdminUsageDTO {
-  used: number;
+export interface SaverAdminUsageDTO<U = number> {
+  used: U;
   /** `null` = ilimitado. */
   limit: SaverLimit;
 }
@@ -154,13 +154,27 @@ export interface SaverAdminAccountDTO {
   slug: string;
   tenantStatus: string;
   product: SaverAdminAccountProduct | null;
-  usage: { groups: SaverAdminUsageDTO; contacts: SaverAdminUsageDTO; scansLast24h: SaverAdminUsageDTO };
+  /** `contacts.used` null = não calculado: sempre na lista; no detalhe, só com `contactsUnavailable`. */
+  usage: { groups: SaverAdminUsageDTO; contacts: SaverAdminUsageDTO<number | null>; scansLast24h: SaverAdminUsageDTO };
   autoRefreshEnabled: boolean;
   sessions: { total: number; connected: number };
   lastExtractionAt: Date | null;
 }
 
+/** Limites que cada plano dá hoje (preset gravado, editável em `/admin/plan-entitlements`). */
+export interface SaverAdminPlanLimitsDTO {
+  planSlug: string;
+  groups: SaverLimit;
+  contacts: SaverLimit;
+  groupScansPerDay: SaverLimit;
+  autoRefreshEnabled: boolean;
+}
+
 export interface SaverAdminAccountDetailDTO extends SaverAdminAccountDTO {
+  /** A contagem de contatos passou do tempo máximo (`usage.contacts.used` null); o resto da conta é válido. */
+  contactsUnavailable: boolean;
+  /** LITE, PRO, MAX: o que a conta passa a ter ao liberar ou trocar de plano. */
+  planLimits: SaverAdminPlanLimitsDTO[];
   affiliatePlanSlug: string | null;
   queue: { pending: number; failedLast24h: number };
   pausedSessions: number;
@@ -226,14 +240,20 @@ export class ListSaverAdminAccountsUseCase {
 }
 
 export class GetSaverAdminAccountUseCase {
-  constructor(private readonly reader: Pick<ISaverAdminReader, 'findAccount'>, private readonly now: () => Date = () => new Date()) {}
+  constructor(private readonly reader: Pick<ISaverAdminReader, 'findAccount' | 'planPresets'>, private readonly now: () => Date = () => new Date()) {}
 
   async execute(actor: SaverPlatformActor, tenantId: string): Promise<SaverAdminAccountDetailDTO> {
     assertSaverPlatform(actor);
-    const row = await this.reader.findAccount(tenantId, this.now(), SAVER_ADMIN_RECENT_EXTRACTIONS);
+    const [row, presets] = await Promise.all([
+      this.reader.findAccount(tenantId, this.now(), SAVER_ADMIN_RECENT_EXTRACTIONS),
+      this.reader.planPresets(PLAN_ORDER),
+    ]);
     if (!row) throw new NotFoundError('Tenant', tenantId);
     return {
       ...toAccountDTO(row),
+      contactsUnavailable: row.contactsUnavailable,
+      // Chave ausente no preset = 0, como a conta receberia (`readSaverLimits`).
+      planLimits: PLAN_ORDER.map((planSlug) => ({ planSlug, ...readSaverLimits(presets[planSlug] ?? {}) })),
       affiliatePlanSlug: row.affiliatePlanSlug,
       queue: { pending: row.queuePending, failedLast24h: row.queueFailedLast24h },
       pausedSessions: row.pausedSessions,

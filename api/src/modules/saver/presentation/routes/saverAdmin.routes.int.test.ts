@@ -242,7 +242,8 @@ describe('GET /admin/saver/accounts', () => {
       product: { status: 'ACTIVE', planSlug: 'SAVER_PRO', source: 'ADMIN', expiresAt: null, inactiveSince: null },
       usage: {
         groups: { used: 2, limit: 50 },
-        contacts: { used: 2, limit: null },
+        // A lista nunca conta contatos (leitura que cresce com a conta): só o detalhe.
+        contacts: { used: null, limit: null },
         // CANCELLED não conta; a falha de dois dias atrás está fora das 24 h.
         scansLast24h: { used: 5, limit: 100 },
       },
@@ -254,7 +255,7 @@ describe('GET /admin/saver/accounts', () => {
     expect(data.items[1]).toMatchObject({
       tenantId: b,
       product: { status: 'INACTIVE', planSlug: 'SAVER_LITE', source: 'BILLING' },
-      usage: { groups: { used: 0, limit: 0 }, contacts: { used: 0, limit: 0 }, scansLast24h: { used: 0, limit: 0 } },
+      usage: { groups: { used: 0, limit: 0 }, contacts: { used: null, limit: 0 }, scansLast24h: { used: 0, limit: 0 } },
       autoRefreshEnabled: false,
       sessions: { total: 0, connected: 0 },
       lastExtractionAt: null,
@@ -306,6 +307,7 @@ describe('GET /admin/saver/accounts/:tenantId', () => {
       affiliatePlanSlug: null,
       product: { status: 'ACTIVE', planSlug: 'SAVER_PRO', source: 'ADMIN' },
       usage: { groups: { used: 2, limit: 50 }, contacts: { used: 2, limit: null } },
+      contactsUnavailable: false,
       queue: { pending: 3, failedLast24h: 1 },
       pausedSessions: 1,
     });
@@ -361,6 +363,23 @@ describe('liberar conta', () => {
     expect(data.usage).toMatchObject({ groups: { used: 0, limit: 10 }, contacts: { used: 0, limit: 10_000 }, scansLast24h: { used: 0, limit: 20 } });
     const list = await admin('GET', `/accounts?search=${run}-delta`);
     expect(list.data.items.map((i: { tenantId: string }) => i.tenantId)).toEqual([grant]);
+  });
+
+  it('o detalhe traz os limites de cada plano pelo preset gravado, e acompanha a edição do preset', async () => {
+    as('root');
+    const where = { planSlug_key: { planSlug: 'SAVER_LITE', key: 'saver_groups' } };
+    const original = await prisma.planEntitlementPreset.findUniqueOrThrow({ where });
+    const limits = async () => (await admin('GET', `/accounts/${plain}`)).data.planLimits as { planSlug: string; groups: number | null; contacts: number | null }[];
+    const first = await limits();
+    expect(first.map((p) => p.planSlug)).toEqual(['SAVER_LITE', 'SAVER_PRO', 'SAVER_MAX']);
+    expect(first[0]).toMatchObject({ groups: original.value, groupScansPerDay: expect.any(Number), autoRefreshEnabled: false });
+    expect(first[2]).toMatchObject({ groups: null, contacts: null });
+    await prisma.planEntitlementPreset.update({ where, data: { value: 17 } });
+    try {
+      expect((await limits())[0]!.groups).toBe(17);
+    } finally {
+      await prisma.planEntitlementPreset.update({ where, data: { value: original.value ?? 10 } });
+    }
   });
 });
 
