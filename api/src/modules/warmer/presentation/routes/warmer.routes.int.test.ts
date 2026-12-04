@@ -79,11 +79,15 @@ afterAll(async () => {
 });
 
 describe('audiência e produto', () => {
-  it('fechada: usuário comum recebe 404 e não vê o item; super admin lê', async () => {
+  it('fechada: só a conta com o produto ativo vê e usa; as demais recebem 404; super admin lê', async () => {
     await openAudience(true);
-    expect(await call('GET', '/warmer/overview')).toMatchObject({ status: 404, error: { code: 'WARMER_UNAVAILABLE' } });
-    expect((await call('GET', '/warmer/overview', undefined, bare)).status).toBe(404);
-    expect((await call('GET', '/warmer/access')).data).toEqual({ visible: false });
+    expect(await call('GET', '/warmer/overview')).toMatchObject({ status: 200, data: { slots: { limit: 1 } } });
+    expect((await call('GET', '/warmer/access')).data).toEqual({ visible: true });
+    // Conta sem o produto, e conta liberada de que o usuário não é membro.
+    for (const tenantId of [bare, t2]) {
+      expect(await call('GET', '/warmer/overview', undefined, tenantId)).toMatchObject({ status: 404, error: { code: 'WARMER_UNAVAILABLE' } });
+      expect((await call('GET', '/warmer/access', undefined, tenantId)).data).toEqual({ visible: false });
+    }
     as('root');
     expect(await call('GET', '/warmer/overview')).toMatchObject({ status: 200, data: { slots: { used: 0, limit: 1 } } });
   });

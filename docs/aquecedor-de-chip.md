@@ -5,7 +5,7 @@ cresce por dia, para criar histórico de uso em chips novos. O cliente só escol
 detalhe de cada troca são do super admin. Produto `WARMER` do [acesso por produto](acesso-por-produto.md), roadmap item 19.
 Decisões do dono: `.specs/features/chip-warmer/context.md`.
 
-Estado (api 0.108.0 · app 0.131.0): **API e painel prontos**, testados com engine simulada e Postgres descartável.
+Estado (api 0.108.1 · app 0.131.1): **API e painel prontos**, testados com engine simulada e Postgres descartável.
 **Nada rodou com número real**: os itens do [roteiro de smoke](#roteiro-de-smoke) ainda são hipótese. Nasce visível só ao
 super admin e com o motor desligado.
 
@@ -228,8 +228,8 @@ Super admin (`/admin/warmer`, 403 para os demais): `GET /overview`, `/map`, `/nu
 `GET|PUT /settings` (409 por `expectedUpdatedAt`), `/tenants/:tenantId/extra-numbers`; `GET /tenants?search=` (contas para liberar, até 20); `GET|POST|PATCH` em `/scripts` e `/media`.
 Listas por cursor assinado, 50 por página; cursor inválido = 400 `WARMER_CURSOR_INVALID`.
 
-Erros em `shared/errors/internal/WarmerErrors.ts`. A audiência roda **antes** do gate de produto: fechada = 404
-`WARMER_UNAVAILABLE`, sem revelar que o módulo existe.
+Erros em `shared/errors/internal/WarmerErrors.ts`. A audiência roda **antes** do gate de produto: fechada, conta
+sem o produto ativo = 404 `WARMER_UNAVAILABLE`, sem revelar que o módulo existe; conta com o plano ativo usa normalmente.
 
 ## Tabelas
 
@@ -270,7 +270,9 @@ O lease não é solto ao terminar, e sim encurtado até a próxima vez: a frequ�
 | `WARMER_AUDIENCE` (padrão `super_admin`) | Só valor inicial; depois manda a flag "Só super admin" em `/admin/plan-entitlements`. Não ler em código novo |
 | `notifications.enabled` | E-mails |
 
-Fechar a audiência esconde a tela, mas **não para** números já habilitados: para parar, usar `enabled: false`.
+Audiência fechada ("Só super admin") = super admin **e contas com o plano do Aquecedor ativo**, liberado em "Liberar conta" ou
+comprado (decisão do dono, 2026-12-03). Ela só esconde a vitrine de quem não tem o plano. Suspender o plano esconde a tela.
+Fechar a audiência **não para** números já habilitados: para parar, usar `enabled: false`.
 
 ## Limites conhecidos
 

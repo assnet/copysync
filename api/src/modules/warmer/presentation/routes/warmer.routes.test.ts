@@ -27,6 +27,10 @@ vi.mock('../../../tenants/infrastructure/featureAudience', () => ({
   featureAudienceReader: () => ({ superAdminOnly: async (key: string) => key === 'warmer' && st.superAdminOnly }),
 }));
 
+vi.mock('../../../tenants/infrastructure/productAccessContainer', () => ({
+  productAccessReader: () => ({ has: async (_tenantId: string, product: string) => product === 'WARMER' && st.hasProduct }),
+}));
+
 const uc = vi.hoisted(() => {
   const group = () => new Proxy({} as Record<string, Record<'execute' | 'list' | 'create' | 'update' | 'register' | 'setEnabled', ReturnType<typeof vi.fn>>>, {
     get: (target, name: string) => (target[name] ??= {
@@ -60,7 +64,7 @@ const send = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, 
   app.inject({ method, url, payload, headers: { 'x-tenant-id': 't1' } });
 
 describe('audiência e gate de produto', () => {
-  it('audiência fechada: 404 antes do 403 de produto; access diz só que não aparece', async () => {
+  it('audiência fechada e conta sem o produto: 404 antes do 403 de produto; access diz só que não aparece', async () => {
     Object.assign(st, { superAdminOnly: true, hasProduct: false });
     for (const [method, url, body] of [
       ['GET', '/warmer/overview'], ['POST', '/warmer/numbers', { sessionId: 's1' }], ['DELETE', '/warmer/numbers/n1'],
@@ -70,6 +74,16 @@ describe('audiência e gate de produto', () => {
       expect([res.statusCode, res.json().error.code]).toEqual([404, 'WARMER_UNAVAILABLE']);
     }
     expect((await send('GET', '/warmer/access')).json()).toEqual({ success: true, data: { visible: false } });
+  });
+
+  it('audiência fechada e conta com o produto ativo: vê e usa; quem não é da conta segue sem ver', async () => {
+    st.superAdminOnly = true;
+    uc.panel.getOverview!.execute.mockResolvedValue({ slots: { used: 0, limit: 5 }, term: { version: 'v', accepted: false }, canManage: true, sessions: [] });
+    expect((await send('GET', '/warmer/overview')).statusCode).toBe(200);
+    expect((await send('GET', '/warmer/access')).json().data.visible).toBe(true);
+    st.memberOf = false;
+    expect((await send('GET', '/warmer/overview')).json().error.code).toBe('WARMER_UNAVAILABLE');
+    expect((await send('GET', '/warmer/access')).json().data.visible).toBe(false);
   });
 
   it('aberta e sem o produto: 403, mas o item aparece (com cadeado)', async () => {
