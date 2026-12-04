@@ -1,6 +1,4 @@
 -- Tabelas do Aquecedor de chip (design em .specs/features/chip-warmer/design.md §4).
--- As FKs travam "tenants"/"sessions" por um instante: desiste rápido e o boot tenta de novo.
-SET lock_timeout = '3s';
 
 -- CreateTable
 CREATE TABLE "warmer_numbers" (
@@ -251,6 +249,22 @@ CREATE INDEX "warmer_restriction_events_resolvedAt_idx" ON "warmer_restriction_e
 
 -- CreateIndex
 CREATE INDEX "warmer_restriction_events_tenantId_idx" ON "warmer_restriction_events"("tenantId");
+
+-- As FKs travam "tenants"/"sessions" contra escrita. A trava é pedida antes, com espera curta e nova tentativa aqui
+-- (migration que falha bloqueia todo boot seguinte: P3009); depois dela as FKs não esperam. Até ~50 s.
+DO $$
+BEGIN
+  PERFORM set_config('lock_timeout', '3s', true);
+  FOR attempt IN 1..10 LOOP
+    BEGIN
+      LOCK TABLE "tenants", "sessions" IN SHARE ROW EXCLUSIVE MODE;
+      EXIT;
+    EXCEPTION WHEN lock_not_available OR deadlock_detected THEN
+      IF attempt = 10 THEN RAISE; END IF;
+      PERFORM pg_sleep(2);
+    END;
+  END LOOP;
+END $$;
 
 -- AddForeignKey
 ALTER TABLE "warmer_numbers" ADD CONSTRAINT "warmer_numbers_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "tenants"("id") ON DELETE CASCADE ON UPDATE CASCADE;
