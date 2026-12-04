@@ -6,7 +6,8 @@ recebe o arquivo; ele nunca navega nos contatos. Produto `SAVER` do [acesso por 
 roadmap item 18. Plano e decisões: `.specs/features/saver/` (`context.md` resume as decisões do dono).
 
 Estado (api 0.100.0 · app 0.123.0): **API e painel prontos** (`api/src/modules/saver/`; painel `/saver` Grupos, `/saver/settings`,
-`/saver/plans` e `/admin/saver` Base de contatos). QA visual feito em banco descartável. Smoke com sessão real ainda não foi
+`/saver/plans` e, no admin, a área `/admin/saver/*` com quatro abas; a Base de contatos, que era a tela única de
+`/admin/saver`, virou a aba `/admin/saver/contacts`). QA visual feito em banco descartável. Smoke com sessão real ainda não foi
 feito: a taxa real de membros com nome e com número fica para o T28 (ação do dono).
 
 api 0.109.0: área do super admin em `/api/admin/saver/*` (visão geral, contas, liberar conta, configuração do motor; a
@@ -205,6 +206,35 @@ de consulta é da base de contatos, que segue igual).
   contador agregado por conta.
 - `PrismaSaverAdminReader` nunca lê `saver_contacts`: o total vem de `IPlatformSaverContactRepository.countAll()`
   (trava estática `saverTenantIsolation.test.ts`).
+- **Medido em banco descartável (2026-12-04)**: 25 contas com 100 mil vínculos cada (2,5 milhões de linhas) levam
+  2,4 a 2,9 s na página de contas, só no `COUNT(DISTINCT contactId)` (≈ 100 ms por 100 mil vínculos, ordenação em
+  disco). Na Render isso passa dos 3 s e a página responde 503 **sempre**, não só de vez em quando: "tentar de novo"
+  não resolve. Antes de ter dezenas de contas grandes, trocar por contador agregado por conta. O tempo máximo e o
+  `SET LOCAL` têm teste próprio (`PrismaSaverAdminReader.int.test.ts`: leitura presa vira 503 e o pool segue sem limite).
+
+### Painel (`/admin/saver/*`, app 0.135.0)
+
+Item **Saver** da seção Plataforma (era "Base de contatos"). Quatro abas por sub-rota, cada uma lê os próprios dados
+(`pages/admin/AdminSaverPage.tsx`, `features/saverAdmin/`; detalhes de navegação em
+[`navegacao-produtos.md`](navegacao-produtos.md)):
+
+| Aba | Rota | Conteúdo |
+| --- | --- | --- |
+| Visão geral | `/admin/saver/overview` | faixa do motor, indicadores, contas por plano e origem, pausas, extrações e exportações de 14 dias |
+| Contas | `/admin/saver/accounts` | lista por cursor, uso × limite, "Liberar conta" (`?release=1` = conta ativa do super admin; senão o id) |
+| Base de contatos | `/admin/saver/contacts` | a tela antiga de `/admin/saver`, sem mudança de regra: mesmas rotas `/contacts*`, mesma auditoria `SAVER_PLATFORM_*`, mesmas chaves de `usePersistedState` |
+| Configurações | `/admin/saver/settings` | chave geral, motor e atalho para a audiência em `/admin/plan-entitlements` |
+
+- `/admin/saver` redireciona para a visão geral.
+- Privacidade: tela `saverAdmin` em `privacyFlags.ts`; nome e endereço das contas usam `saverAdmin.tenantNames` em
+  todas as abas (lista, busca e campo do diálogo).
+- **Liberar conta × cobrança** (conferido em `writeBillingProductRow` e `decideReconcile`): a concessão grava
+  `source = ADMIN`. Conta **sem** assinatura do Saver: o plano fica até alguém suspender, a cobrança nunca corta.
+  Conta **com** assinatura ativa na central: a conferência (1×/h) e a renovação religam o produto suspenso pelo
+  suporte e devolvem o plano da assinatura, mantendo `source = ADMIN`; daí em diante o cancelamento não corta mais.
+  O diálogo avisa os dois casos. Não vender a ideia de "suspender" cliente pagante por esta tela: cancela-se a
+  assinatura (ou bloqueia-se a conta).
+- A moldura do diálogo (`features/productRelease/`) e os hooks de lista/recurso são os mesmos do Aquecedor.
 
 ### Configuração do motor
 
@@ -234,6 +264,12 @@ comportamento de antes (teste: os padrões batem com as constantes de `ProcessNe
   Atenção: pausa longa não envelhece item sozinha, mas item que for adiado depois de `itemMaxAgeHours` falha.
 - Pisos de 2 s e 5 min protegem o número do cliente. Ficaram fixos (não configuráveis): tick de 2 s, trava do item
   60 s, volta de sessão desconectada 60 s, conflito 5 s, manutenção 1×/h.
+- Campo novo em `saver_engine`: a leitura é tudo ou nada (`parseSaverEngineSettings`: linha com campo faltando ou
+  sobrando = padrões inteiros, **inclusive `extractionPaused: false`**). Ao criar um campo, a leitura tem de aceitar a
+  linha antiga (valor padrão para o campo ausente), senão o deploy desfaz em silêncio a pausa geral e os ajustes.
+- Boot do `worker`: sem a primeira leitura boa o tick não extrai; a leitura é tentada de novo a cada 30 s (prazo de
+  5 s por tentativa) e a falha gera um `warn` por sequência (`saver settings refresh failed`). Banco fora no boot =
+  extração volta sozinha até 30 s depois de o banco voltar.
 - Não fazer: ler as constantes `SAVER_PAUSE_MS`, `SAVER_MAX_ATTEMPTS` etc. em código novo (são só o padrão); guardar
   `current()` em variável; baixar os pisos; usar a chave geral para "derrubar" extração em curso (ela não faz isso).
 

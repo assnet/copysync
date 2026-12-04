@@ -394,6 +394,21 @@ describe('audiência do Saver com "Só super admin" ligado', () => {
     expect((await call('GET', '/api/saver/overview', undefined, a)).status).toBe(403);
   });
 
+  it('produto inativo ou conta suspensa não entram, mesmo sendo membro', async () => {
+    await setAudience(true);
+    await prisma.userTenant.create({ data: { userId: users.admin, tenantId: b, role: 'ADMIN' } });
+    as('admin');
+    expect(await access(b)).toEqual({ visible: false });
+    expect((await call('GET', '/api/saver/overview', undefined, b)).error).toMatchObject({ code: 'PRODUCT_UNAVAILABLE' });
+    await prisma.tenant.update({ where: { id: a }, data: { status: 'SUSPENDED' } });
+    try {
+      expect(await access(a)).toEqual({ visible: false });
+      expect((await call('GET', '/api/saver/overview', undefined, a)).status).toBe(403);
+    } finally {
+      await prisma.tenant.update({ where: { id: a }, data: { status: 'ACTIVE' } });
+    }
+  });
+
   it('super admin segue pilotando em conta sem o produto', async () => {
     await setAudience(true);
     as('root');
