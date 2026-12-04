@@ -55,6 +55,8 @@ export const ROUTE_PRODUCT_MAP: Readonly<Record<string, RouteProductClass>> = {
   mediaUploadRoutes: 'TENANT',
   saverRoutes: 'SAVER',
   saverAdminRoutes: 'TENANT',
+  warmerRoutes: 'WARMER',
+  warmerAdminRoutes: 'TENANT',
 };
 
 type Handler = NonNullable<RouteOptions['preHandler']>;
@@ -108,6 +110,7 @@ export function listUngatedProductRoutes(): readonly UngatedProductRoute[] {
  * - Extensão com Bearer sem tenant (sessões da extensão do usuário) e ciclo de vida (público): sem tenant.
  * - `GET /offer-hunts/access`: só diz se o menu do caçador aparece (nunca 403, sem dado do tenant).
  * - `GET /saver/access`: idem para o item Saver (audiência do produto, design §2.3 do Saver).
+ * - `GET /warmer/access`: idem para o item Aquecedor (audiência do produto).
  * - `GET /offer-watermark/access`: idem para o item Marca d'água (audiência + plano, nunca 403).
  * `HEAD` automático do Fastify não entra (o teste ignora).
  */
@@ -125,6 +128,7 @@ export const UNGATED_PRODUCT_ROUTE_EXCEPTIONS: ReadonlySet<string> = new Set<str
   'GET /offer-hunts/access',
   'GET /offer-watermark/access',
   'GET /saver/access',
+  'GET /warmer/access',
 ]);
 
 export interface ProductRouteDeps {

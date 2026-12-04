@@ -44,6 +44,8 @@ import { publicRedirectRoutes } from '../modules/redirect-links/presentation/rou
 import { offerStoryRoutes } from '../modules/offer-story/presentation/routes/offerStory.routes';
 import { saverRoutes } from '../modules/saver/presentation/routes/saver.routes';
 import { saverAdminRoutes } from '../modules/saver/presentation/routes/saverAdmin.routes';
+import { warmerRoutes } from '../modules/warmer/presentation/routes/warmer.routes';
+import { warmerAdminRoutes } from '../modules/warmer/presentation/routes/warmerAdmin.routes';
 import { mediaContainer } from '../modules/media/infrastructure/mediaContainer';
 import { authHook } from '../shared/http/hooks/authHook';
 import { tenantHook } from '../shared/http/hooks/tenantHook';
@@ -176,6 +178,10 @@ export async function registerRoutes(app: AnyFastifyInstance): Promise<void> {
   // ── Saver: painel do tenant (gate SAVER + audiência) e base da plataforma (super admin, fora do gate) ──
   await app.register(withProduct('SAVER', saverRoutes), { prefix: `${env.API_PREFIX}/saver` });
   await app.register(saverAdminRoutes, { prefix: `${env.API_PREFIX}/admin/saver` });
+
+  // ── Aquecedor: painel da conta (gate WARMER + audiência) e painel do super admin (fora do gate) ──
+  await app.register(withProduct('WARMER', warmerRoutes), { prefix: `${env.API_PREFIX}/warmer` });
+  await app.register(warmerAdminRoutes, { prefix: `${env.API_PREFIX}/admin/warmer` });
 
   // ── Billing webhook (HMAC-authenticated, no authHook) ──────────────────────
   const billingBlock = billingWebhookBlockReason(env);
