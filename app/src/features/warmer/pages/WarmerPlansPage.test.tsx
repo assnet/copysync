@@ -13,8 +13,6 @@ vi.mock('@/contexts/TenantContext', () => ({ useTenant: () => tenant.value }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', isSuperAdmin: false } }) }));
 
 import { WarmerPlansPage } from './WarmerPlansPage';
-import { WARMER_PLAN_CATALOG } from '../plans/catalog';
-import { WarmerPlanCard } from '../plans/WarmerPlanCard';
 import { warmerPlansStrings as t } from '../plans/strings';
 
 const page = (mode: 'light' | 'dark' = 'light') =>
@@ -29,10 +27,11 @@ beforeEach(() => {
 });
 
 describe('WarmerPlansPage', () => {
-  it.each(['light', 'dark'] as const)('anual é o padrão, com equivalente por mês e total do ano visíveis (%s)', (mode) => {
+  it.each(['light', 'dark'] as const)('anual é o padrão, com parcela em 12x e valor à vista visíveis (%s)', (mode) => {
     page(mode);
-    for (const v of [19.91, 89.5, 223.5]) expect(bodyText()).toContain(formatPrice(v));
-    for (const v of [238.9, 1074, 2682]) expect(bodyText()).toContain(t.card.annualBilled(v));
+    for (const v of [19.9, 89.9, 223.5]) expect(bodyText()).toContain(formatPrice(v));
+    for (const [x12, cash] of [[19.9, 192.67], [89.9, 870.4], [223.5, 2163.9]]) expect(bodyText()).toContain(t.card.annualBilled(x12, cash));
+    expect(t.card.annualBilled(19.9, 192.67)).toMatch(/^Cobrado anualmente: 12x de/);
     expect(screen.getByText(t.notice.title)).toBeInTheDocument();
   });
 
@@ -40,7 +39,7 @@ describe('WarmerPlansPage', () => {
     const first = page();
     await userEvent.click(screen.getByRole('button', { name: t.period.monthly }));
     for (const v of [29.9, 119, 299]) expect(bodyText()).toContain(formatPrice(v));
-    expect(bodyText()).not.toContain(t.card.annualBilled(238.9));
+    expect(bodyText()).not.toContain(t.card.annualBilled(19.9, 192.67));
     first.unmount();
     page();
     expect(screen.getByRole('button', { name: t.period.monthly })).toHaveAttribute('aria-pressed', 'true');
@@ -52,12 +51,13 @@ describe('WarmerPlansPage', () => {
     expect(screen.getByRole('link', { name: t.extra.cta })).toHaveAttribute('href', SUPPORT_CHAT_PATH);
   });
 
-  it('venda fechada: botão "Em breve" desabilitado e nenhum link de compra', () => {
+  it('botão de assinar usa o link de redirecionamento do plano e do período, em nova aba', async () => {
     page();
-    const soon = screen.getAllByRole('button', { name: t.card.soon });
-    expect(soon).toHaveLength(3);
-    for (const b of soon) expect(b).toBeDisabled();
-    expect(screen.queryByRole('link', { name: /^Assinar / })).toBeNull();
+    const link = screen.getByRole('link', { name: t.card.cta('PRO') });
+    expect(link).toHaveAttribute('href', '/redirect/warmer-pro-anual');
+    expect(link).toHaveAttribute('target', '_blank');
+    await userEvent.click(screen.getByRole('button', { name: t.period.monthly }));
+    expect(screen.getByRole('link', { name: t.card.cta('LITE') })).toHaveAttribute('href', '/redirect/warmer-lite-mensal');
   });
 
   it('plano atual em destaque', async () => {
@@ -72,15 +72,7 @@ describe('WarmerPlansPage', () => {
     sub.getSubscription.mockRejectedValue(new Error('x'));
     page();
     expect(screen.getAllByText(t.card.operatorHint)).toHaveLength(3);
+    expect(screen.queryByRole('link', { name: /^Assinar / })).toBeNull();
     expect(screen.queryByRole('link', { name: t.extra.cta })).toBeNull();
-  });
-});
-
-describe('WarmerPlanCard', () => {
-  it('venda aberta: botão usa o link de redirecionamento do plano e do período, em nova aba', () => {
-    renderWithTheme(<WarmerPlanCard plan={WARMER_PLAN_CATALOG[1]} period="annual" current={false} canSubscribe checkoutEnabled />);
-    const link = screen.getByRole('link', { name: t.card.cta('PRO') });
-    expect(link).toHaveAttribute('href', '/redirect/warmer-pro-anual');
-    expect(link).toHaveAttribute('target', '_blank');
   });
 });

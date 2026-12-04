@@ -10,10 +10,10 @@ describe('catálogo do Aquecedor (vitrine)', () => {
     expect(WARMER_PLAN_CATALOG.filter((p) => p.recommended)).toHaveLength(1);
   });
 
-  it('preços decididos: mensal, anual por mês, total do ano e número extra', () => {
+  it('preços decididos: mensal, parcela do anual em 12x, anual à vista e número extra', () => {
     expect(WARMER_PLAN_CATALOG.map((p) => warmerPriceFor(p, 'monthly'))).toEqual([29.9, 119, 299]);
-    expect(WARMER_PLAN_CATALOG.map((p) => warmerPriceFor(p, 'annual'))).toEqual([19.91, 89.5, 223.5]);
-    expect(WARMER_PLAN_CATALOG.map((p) => p.priceAnnual)).toEqual([238.9, 1074, 2682]);
+    expect(WARMER_PLAN_CATALOG.map((p) => warmerPriceFor(p, 'annual'))).toEqual([19.9, 89.9, 223.5]);
+    expect(WARMER_PLAN_CATALOG.map((p) => p.priceAnnualCash)).toEqual([192.67, 870.4, 2163.9]);
     expect(WARMER_EXTRA_NUMBER_PRICE).toBe(24.9);
   });
 

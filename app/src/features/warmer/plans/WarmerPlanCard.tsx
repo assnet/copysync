@@ -3,9 +3,7 @@ import { alpha } from '@mui/material/styles';
 import { Check, CreditCard, Info } from 'lucide-react';
 import { AppIcon } from '@/components';
 import { formatPrice } from '@/features/plans/strings';
-import {
-  WARMER_CHECKOUT_ENABLED, warmerCheckoutPath, warmerPriceFor, type WarmerBillingPeriod, type WarmerPlanCatalogItem,
-} from './catalog';
+import { warmerCheckoutPath, warmerPriceFor, type WarmerBillingPeriod, type WarmerPlanCatalogItem } from './catalog';
 import { warmerPlansStrings as t } from './strings';
 
 interface Props {
@@ -14,7 +12,6 @@ interface Props {
   current: boolean;
   /** Só `ADMIN` assina; os demais veem a orientação. */
   canSubscribe: boolean;
-  checkoutEnabled?: boolean;
 }
 
 function Feature({ label, hint }: { label: string; hint?: string }) {
@@ -34,7 +31,7 @@ function Feature({ label, hint }: { label: string; hint?: string }) {
 }
 
 /** Cartão de um plano do Aquecedor: preço do período, números incluídos e ação. Plano atual em destaque. */
-export function WarmerPlanCard({ plan, period, current, canSubscribe, checkoutEnabled = WARMER_CHECKOUT_ENABLED }: Props) {
+export function WarmerPlanCard({ plan, period, current, canSubscribe }: Props) {
   const highlight = current || plan.recommended;
   return (
     <Paper
@@ -63,7 +60,7 @@ export function WarmerPlanCard({ plan, period, current, canSubscribe, checkoutEn
         <Typography variant="body2" color="text.secondary">{t.card.perMonth}</Typography>
       </Stack>
       <Typography variant="body2" color="text.secondary">
-        {period === 'annual' ? t.card.annualBilled(plan.priceAnnual) : t.card.monthlyBilled}
+        {period === 'annual' ? t.card.annualBilled(plan.priceAnnualMonthly, plan.priceAnnualCash) : t.card.monthlyBilled}
       </Typography>
 
       <Divider sx={{ my: 2 }} />
@@ -83,7 +80,7 @@ export function WarmerPlanCard({ plan, period, current, canSubscribe, checkoutEn
           <Button fullWidth variant="outlined" color="success" disabled sx={{ minHeight: 44 }}>{t.card.currentCta}</Button>
         ) : !canSubscribe ? (
           <Typography variant="body2" color="text.secondary" textAlign="center">{t.card.operatorHint}</Typography>
-        ) : checkoutEnabled ? (
+        ) : (
           <Tooltip title={t.card.ctaTooltip} describeChild>
             <Button
               fullWidth
@@ -98,12 +95,6 @@ export function WarmerPlanCard({ plan, period, current, canSubscribe, checkoutEn
             >
               {t.card.cta(plan.name)}
             </Button>
-          </Tooltip>
-        ) : (
-          <Tooltip title={t.card.soonTooltip} describeChild enterTouchDelay={0}>
-            <Box component="span" sx={{ display: 'block' }}>
-              <Button fullWidth variant="outlined" disabled sx={{ minHeight: 44 }}>{t.card.soon}</Button>
-            </Box>
           </Tooltip>
         )}
       </Box>

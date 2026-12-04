@@ -16,8 +16,10 @@ export interface WarmerPlanCatalogItem {
   tagline: string;
   /** R$/mês no mensal. */
   price: number;
-  /** Total do anual (R$), cobrado de uma vez. */
-  priceAnnual: number;
+  /** Parcela do anual no cartão em 12x (R$), igual ao checkout da Cakto. */
+  priceAnnualMonthly: number;
+  /** Anual à vista (1x) no checkout da Cakto (R$); a Cakto repassa a tarifa do parcelamento. */
+  priceAnnualCash: number;
   recommended?: boolean;
   /** Números aquecendo ao mesmo tempo. */
   numbers: number;
@@ -31,7 +33,8 @@ export const WARMER_PLAN_CATALOG: readonly WarmerPlanCatalogItem[] = [
     name: 'LITE',
     tagline: 'Para preparar o seu primeiro número',
     price: 29.9,
-    priceAnnual: 238.9,
+    priceAnnualMonthly: 19.9,
+    priceAnnualCash: 192.67,
     numbers: 1,
     fit: 'quem acabou de ativar um chip.',
   },
@@ -41,7 +44,8 @@ export const WARMER_PLAN_CATALOG: readonly WarmerPlanCatalogItem[] = [
     name: 'PRO',
     tagline: 'Para quem trabalha com vários números',
     price: 119,
-    priceAnnual: 1074,
+    priceAnnualMonthly: 89.9,
+    priceAnnualCash: 870.4,
     recommended: true,
     numbers: 5,
     fit: 'quem divide o trabalho entre alguns números.',
@@ -52,7 +56,8 @@ export const WARMER_PLAN_CATALOG: readonly WarmerPlanCatalogItem[] = [
     name: 'MAX',
     tagline: 'Para operações com muitos números',
     price: 299,
-    priceAnnual: 2682,
+    priceAnnualMonthly: 223.5,
+    priceAnnualCash: 2163.9,
     numbers: 15,
     fit: 'quem ativa chips novos com frequência.',
   },
@@ -61,18 +66,12 @@ export const WARMER_PLAN_CATALOG: readonly WarmerPlanCatalogItem[] = [
 /** Número extra em qualquer plano (R$/mês por número); contratado pelo suporte. */
 export const WARMER_EXTRA_NUMBER_PRICE = 24.9;
 
-/**
- * Venda aberta? Os links `/redirect/warmer-*` ainda não têm destino (ofertas a criar na Cakto): com `false` o botão
- * mostra "Em breve" em vez de levar a "Link indisponível". Trocar para `true` quando os seis links existirem e estiverem ativos.
- */
-export const WARMER_CHECKOUT_ENABLED: boolean = false;
-
-/** Link de compra do plano no período, em `/redirect/warmer-<tier>-<mensal|anual>` (docs/redirect-links.md). */
+/** Link de compra do plano no período, em `/redirect/warmer-<tier>-<mensal|anual>` (migration `add_warmer_checkout_redirect_links`, docs/redirect-links.md). */
 export function warmerCheckoutPath(tier: WarmerPlanTier, period: WarmerBillingPeriod): string {
   return `${REDIRECT_PUBLIC_PATH}/warmer-${tier}-${period === 'annual' ? 'anual' : 'mensal'}`;
 }
 
-/** R$/mês exibido no período; no anual, o equivalente mensal arredondado ao centavo. */
+/** R$/mês exibido no período; no anual, a parcela em 12x. */
 export function warmerPriceFor(plan: WarmerPlanCatalogItem, period: WarmerBillingPeriod): number {
-  return period === 'annual' ? Math.round((plan.priceAnnual / 12) * 100) / 100 : plan.price;
+  return period === 'annual' ? plan.priceAnnualMonthly : plan.price;
 }
