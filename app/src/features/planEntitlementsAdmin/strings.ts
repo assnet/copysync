@@ -51,7 +51,7 @@ export const planEntitlementsAdminStrings = {
     },
     warmer: {
       label: 'Aquecedor de Chip',
-      description: 'Produto Aquecedor de Chip no menu. Quem tem o plano só vê quando a opção "Só super admin" está desligada.',
+      description: 'Produto Aquecedor de Chip no menu. Com "Só super admin" ligado, as contas com o plano ativo continuam vendo; as demais não.',
     },
     offer_hunter_finds_per_day: {
       label: 'Achados por dia do Caçador',
@@ -85,6 +85,11 @@ export const planEntitlementsAdminStrings = {
       `${feature} deixa de aparecer para os clientes e só o super admin vê e usa, mesmo nos planos liberados. Vale na hora e fica registrado na auditoria.`,
     descriptionOff: (feature: string) =>
       `Todos os clientes dos planos marcados passam a ver e usar ${feature}, sem precisar entrar de novo. Vale na hora e fica registrado na auditoria.`,
+    /** Recurso em que a conta com o plano ativo continua vendo com a opção ligada. */
+    keepsActivePlan: ['warmer'] as readonly string[],
+    tooltipOnKeepsPlan: 'Só o super admin e as contas com o plano ativo veem este recurso',
+    descriptionOnKeepsPlan: (feature: string) =>
+      `${feature} some para quem não tem o plano. Contas com o plano ativo continuam vendo e usando. Vale na hora e fica registrado na auditoria.`,
     confirmOn: 'Só super admin',
     confirmOff: 'Liberar para clientes',
     saved: (feature: string, on: boolean) =>

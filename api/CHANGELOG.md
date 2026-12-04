@@ -31,6 +31,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.108.1] — 2026-12-03 — Aquecedor aparece para conta com o plano
+
+### Changed
+
+- **`modules/warmer/presentation/hooks/warmerAudienceHook.ts`** — com a audiência "Só super admin", `/warmer/*` e `GET /warmer/access` liberam também o membro de conta com o produto `WARMER` ativo. Antes, o plano dado em "Liberar conta" não aparecia para o cliente. Sem o produto ou sem vínculo: 404, como antes.
+
 ## [0.108.0] — 2026-12-03 — Aquecedor de Chip: motor e API (app 0.131.0)
 
 ### Added

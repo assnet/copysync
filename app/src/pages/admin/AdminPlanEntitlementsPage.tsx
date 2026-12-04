@@ -222,7 +222,7 @@ export function AdminPlanEntitlementsPage() {
                         })}
                         <TableCell align="center" data-testid={`audience-${row.key}`}>
                           {typeof row.superAdminOnly === 'boolean' ? (
-                            <Tooltip title={row.superAdminOnly ? t.audience.tooltipOn : t.audience.tooltipOff} arrow describeChild enterTouchDelay={0}>
+                            <Tooltip title={!row.superAdminOnly ? t.audience.tooltipOff : t.audience.keepsActivePlan.includes(row.key) ? t.audience.tooltipOnKeepsPlan : t.audience.tooltipOn} arrow describeChild enterTouchDelay={0}>
                               <span>{/* span: Tooltip segue funcionando com o Switch desabilitado */}
                               <Switch
                                 checked={row.superAdminOnly}
@@ -266,7 +266,11 @@ export function AdminPlanEntitlementsPage() {
       <ConfirmDialog
         open={pendingAudience !== null}
         title={pendingAudience?.value ? t.audience.titleOn(audienceFeature) : t.audience.titleOff(audienceFeature)}
-        description={pendingAudience?.value ? t.audience.descriptionOn(audienceFeature) : t.audience.descriptionOff(audienceFeature)}
+        description={!pendingAudience?.value
+          ? t.audience.descriptionOff(audienceFeature)
+          : t.audience.keepsActivePlan.includes(pendingAudience.key)
+            ? t.audience.descriptionOnKeepsPlan(audienceFeature)
+            : t.audience.descriptionOn(audienceFeature)}
         confirmLabel={pendingAudience?.value ? t.audience.confirmOn : t.audience.confirmOff}
         cancelLabel={t.confirm.cancel}
         onConfirm={() => void confirmAudience()}

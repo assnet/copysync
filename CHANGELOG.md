@@ -9,6 +9,13 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Changed — app 0.131.1 / api 0.108.1 — Aquecedor aparece para conta com o plano
+
+#### app / api ([`docs/aquecedor-de-chip.md`](docs/aquecedor-de-chip.md))
+
+- **`warmerAudienceHook.ts`** (api) — com "Só super admin" ligado, a conta com o plano do Aquecedor ativo não via o módulo, mesmo liberada pelo super admin. Agora vê e usa; conta sem o plano e quem não é membro seguem com 404.
+- **`planEntitlementsAdmin/strings.ts`** — descrição da opção explica a regra.
+
 ### Added — app 0.131.0 / api 0.108.0 — Aquecedor de Chip (só super admin)
 
 #### app / api ([`docs/aquecedor-de-chip.md`](docs/aquecedor-de-chip.md))
