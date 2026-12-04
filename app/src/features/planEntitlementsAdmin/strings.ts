@@ -113,6 +113,14 @@ export const planEntitlementsAdminStrings = {
     tooltipOnKeepsPlan: 'Só o super admin e as contas com o plano ativo veem este recurso',
     descriptionOnKeepsPlan: (feature: string) =>
       `${feature} some para quem não tem o plano. Contas com o plano ativo continuam vendo e usando. Vale na hora e fica registrado na auditoria.`,
+    /** Desligada, o produto aparece no menu de toda conta (vitrine de planos); usar segue exigindo o plano. */
+    tooltipOffKeepsPlan: 'Todas as contas veem este produto no menu; só usa quem tem o plano ativo',
+    descriptionOffKeepsPlan: (feature: string) =>
+      `${feature} passa a aparecer no menu de todas as contas, com a vitrine de planos. Só usa quem tem o plano ativo. Vale na hora e fica registrado na auditoria.`,
+    savedKeepsPlan: (feature: string, on: boolean) =>
+      on
+        ? `${feature} agora aparece só para o super admin e para as contas com o plano ativo.`
+        : `${feature} agora aparece para todas as contas. Só usa quem tem o plano ativo.`,
     confirmOn: 'Só super admin',
     confirmOff: 'Liberar para clientes',
     saved: (feature: string, on: boolean) =>

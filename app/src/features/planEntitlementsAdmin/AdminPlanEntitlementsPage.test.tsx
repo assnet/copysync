@@ -369,6 +369,17 @@ describe('AdminPlanEntitlementsPage', () => {
       expect(screen.getByText(t.audience.descriptionOnKeepsPlan('Saver'))).toBeInTheDocument();
     });
 
+    it('desligar "Só super admin" do Saver avisa que todas as contas veem e só usa quem tem o plano', async () => {
+      vi.spyOn(adminPlanEntitlementsService, 'list').mockResolvedValue(full());
+      vi.spyOn(adminPlanEntitlementsService, 'setAudience').mockResolvedValue({ key: 'saver', superAdminOnly: false });
+      const user = userEvent.setup();
+      renderWithTheme(<AdminPlanEntitlementsPage />);
+      await user.click(await screen.findByRole('checkbox', { name: t.audience.aria('Saver') }));
+      expect(screen.getByText(t.audience.descriptionOffKeepsPlan('Saver'))).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: t.audience.confirmOff }));
+      expect(await screen.findByText(t.audience.savedKeepsPlan('Saver', false))).toBeInTheDocument();
+    });
+
     it('serviço grava null como JSON null no corpo', async () => {
       const { apiClient } = await import('@/services/apiClient');
       const put = vi.spyOn(apiClient, 'put').mockResolvedValue({ data: { data: { planSlug: 'SAVER_MAX', key: GROUPS, value: null, tenantsUpdated: 1 } } });

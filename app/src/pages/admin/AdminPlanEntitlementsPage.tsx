@@ -23,6 +23,8 @@ const cellId = (key: string, planSlug: string) => `${key}:${planSlug}`;
 
 const PRODUCT_ORDER = ['AFFILIATES', 'SAVER', 'WARMER'];
 const productOf = (row: AdminPlanEntitlementRow) => row.product ?? 'AFFILIATES';
+/** Produto em que a conta com o plano ativo segue vendo com "Só super admin" ligado. */
+const keepsPlan = (key: string) => t.audience.keepsActivePlan.includes(key);
 
 /**
  * Super admin: recursos da allowlist por plano, uma tabela por produto (só com os planos daquele produto: 9 colunas de
@@ -67,7 +69,7 @@ export function AdminPlanEntitlementsPage() {
     const change = pendingAudience;
     setPendingAudience(null);
     const out = await pe.setAudience(change.key, change.value);
-    if (out) setNotice(t.audience.saved(featureLabel(out.key), out.superAdminOnly));
+    if (out) setNotice((keepsPlan(out.key) ? t.audience.savedKeepsPlan : t.audience.saved)(featureLabel(out.key), out.superAdminOnly));
   };
   const audienceFeature = pendingAudience ? featureLabel(pendingAudience.key) : '';
 
@@ -217,7 +219,7 @@ export function AdminPlanEntitlementsPage() {
                         })}
                         <TableCell align="center" data-testid={`audience-${row.key}`}>
                           {typeof row.superAdminOnly === 'boolean' ? (
-                            <Tooltip title={!row.superAdminOnly ? t.audience.tooltipOff : t.audience.keepsActivePlan.includes(row.key) ? t.audience.tooltipOnKeepsPlan : t.audience.tooltipOn} arrow describeChild enterTouchDelay={0}>
+                            <Tooltip title={keepsPlan(row.key) ? (row.superAdminOnly ? t.audience.tooltipOnKeepsPlan : t.audience.tooltipOffKeepsPlan) : row.superAdminOnly ? t.audience.tooltipOn : t.audience.tooltipOff} arrow describeChild enterTouchDelay={0}>
                               <span>{/* span: Tooltip segue funcionando com o Switch desabilitado */}
                               <Switch
                                 checked={row.superAdminOnly}
@@ -264,11 +266,9 @@ export function AdminPlanEntitlementsPage() {
       <ConfirmDialog
         open={pendingAudience !== null}
         title={pendingAudience?.value ? t.audience.titleOn(audienceFeature) : t.audience.titleOff(audienceFeature)}
-        description={!pendingAudience?.value
-          ? t.audience.descriptionOff(audienceFeature)
-          : t.audience.keepsActivePlan.includes(pendingAudience.key)
-            ? t.audience.descriptionOnKeepsPlan(audienceFeature)
-            : t.audience.descriptionOn(audienceFeature)}
+        description={pendingAudience && keepsPlan(pendingAudience.key)
+          ? (pendingAudience.value ? t.audience.descriptionOnKeepsPlan : t.audience.descriptionOffKeepsPlan)(audienceFeature)
+          : (pendingAudience?.value ? t.audience.descriptionOn : t.audience.descriptionOff)(audienceFeature)}
         confirmLabel={pendingAudience?.value ? t.audience.confirmOn : t.audience.confirmOff}
         cancelLabel={t.confirm.cancel}
         onConfirm={() => void confirmAudience()}
