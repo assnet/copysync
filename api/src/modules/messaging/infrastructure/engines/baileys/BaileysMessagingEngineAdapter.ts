@@ -72,6 +72,8 @@ import {
   translateGroupInviteError,
   translatePairingError,
   translateSendError,
+  translateTextSendError,
+  translateMediaSendError,
 } from './BaileysErrorTranslator';
 import { normalizeGroupMembers } from './group/normalizeGroupMembers';
 import { resolveLocalLidPhones } from './group/resolveLocalLidPhones';
@@ -622,7 +624,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
       // Pedido de reenvio (getMessage) de aparelho de grupo: sem o conteúdo o cartão não chega.
       if (result?.message) sentMediaCache().set(sessionId, sentId, result.message);
       return { messageId: sentId, sentAt: new Date() };
-    } catch (err) { throw translateEngineError(err); }
+    } catch (err) { throw translateTextSendError(err); }
   }
 
   async createOutboundMessageId(sessionId: string): Promise<string> {
@@ -683,7 +685,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
       if (!(err instanceof MediaTooLargeError)) {
         baileysLogger.warn({ ...log, err }, 'Failed to send media');
       }
-      throw translateSendError(err, 'media not accepted by engine');
+      throw translateMediaSendError(err);
     }
   }
 

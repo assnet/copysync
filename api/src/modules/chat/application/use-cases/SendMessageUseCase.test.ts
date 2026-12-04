@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { SendMessageUseCase } from './SendMessageUseCase';
 import { ChatMessageDirection, ChatMessageType } from '../../domain/enums/ChatMessageEnums';
+import { EngineRateLimitedError } from '../../../../shared/errors/internal/MessagingErrors';
 import { SessionNotConnectedError } from '../../../../shared/errors/internal/SessionErrors';
 import type { IChatMessageRepository } from '../../domain/contracts/IChatMessageRepository';
 import type { IChatConversationRepository } from '../../domain/contracts/IChatConversationRepository';
@@ -180,6 +181,14 @@ describe('SendMessageUseCase — envio (comportamento mantido)', () => {
     const d = makeDeps({ engine });
 
     await expect(enviar(d)).rejects.toBeInstanceOf(SessionNotConnectedError);
+    expect(d.messageRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('limite de taxa do canal chega a quem chama como indisponibilidade (503), não 429', async () => {
+    const engine = { sendTextMessage: vi.fn().mockRejectedValue(new EngineRateLimitedError()) } as unknown as IMessagingEngine;
+    const d = makeDeps({ engine });
+
+    await expect(enviar(d)).rejects.toMatchObject({ code: 'ENGINE_TEMPORARILY_UNAVAILABLE', statusCode: 503 });
     expect(d.messageRepo.create).not.toHaveBeenCalled();
   });
 

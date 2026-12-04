@@ -4,6 +4,7 @@ import type { IChatContactRepository } from '../../domain/contracts/IChatContact
 import type { IMessagingEngine, OutboundLinkPreview } from '../../../messaging/domain/contracts/IMessagingEngine';
 import type { IMediaFileStore } from '../../../media/domain/contracts/IMediaFileStore';
 import type { ChatMessageLinkPreview } from '../../domain/entities/ChatMessage';
+import { EngineRateLimitedError, EngineTemporarilyUnavailableError } from '../../../../shared/errors/internal/MessagingErrors';
 import { NotFoundError } from '../../../../shared/errors/internal/ResourceErrors';
 import { ChatMessageDirection, ChatMessageType } from '../../domain/enums/ChatMessageEnums';
 import { logger } from '../../../../shared/logger/logger';
@@ -92,7 +93,8 @@ export class SendMessageUseCase {
         externalMessageId = result.messageId;
       } catch (err) {
         logger.error({ err, conversationId: input.conversationId }, 'Falha ao enviar mensagem pela engine');
-        throw err;
+        // Para o chat e a fila de ofertas, limite do canal é indisponibilidade passageira (503), como sempre foi.
+        throw err instanceof EngineRateLimitedError ? new EngineTemporarilyUnavailableError() : err;
       }
     } else {
       logger.warn(

@@ -168,11 +168,26 @@ function isRateOverlimit(err: unknown): boolean {
 
 /**
  * Leitura de grupo para a base de contatos (Saver): limite de taxa vira `ENGINE_RATE_LIMITED` (429) para o job
- * pausar. Fora daqui (envio, pareamento) o limite segue como antes: `ENGINE_TEMPORARILY_UNAVAILABLE` (503).
+ * pausar. Fora daqui e do envio de mensagem (pareamento, reação) o limite segue `ENGINE_TEMPORARILY_UNAVAILABLE` (503).
  */
 export function translateGroupReadError(err: unknown): AppError {
-  if (!(err instanceof AppError) && isRateOverlimit(err)) return new EngineRateLimitedError();
-  return translateEngineError(err);
+  return rateLimitOf(err) ?? translateEngineError(err);
+}
+
+/**
+ * Envio de texto: o limite vem das consultas que a lib faz antes de mandar (aparelhos, chaves, grupo), então nada saiu.
+ */
+export function translateTextSendError(err: unknown): AppError {
+  return rateLimitOf(err) ?? translateEngineError(err);
+}
+
+/** Envio de mídia: idem, incluindo a consulta dos servidores de upload. */
+export function translateMediaSendError(err: unknown): AppError {
+  return rateLimitOf(err) ?? translateSendError(err, 'media not accepted by engine');
+}
+
+function rateLimitOf(err: unknown): EngineRateLimitedError | null {
+  return !(err instanceof AppError) && isRateOverlimit(err) ? new EngineRateLimitedError() : null;
 }
 
 export function translateEngineError(err: unknown): AppError {

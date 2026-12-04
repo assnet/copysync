@@ -263,6 +263,10 @@ export interface IMessagingEngine {
   submitLoginCode(input: SubmitLoginCodeInput): Promise<LoginStepResult>;
   /** Entrega a senha de duas etapas. Resultado: CONNECTED. */
   submitLoginPassword(input: SubmitLoginPasswordInput): Promise<LoginStepResult>;
+  /**
+   * Resolve quando a mensagem sai, não quando o canal a aceita: recusa posterior chega por `MESSAGE_FAILED`. Lança
+   * `EngineRateLimitedError` no limite de taxa (nada saiu). Vale também para `sendMediaMessage`.
+   */
   sendTextMessage(input: SendTextMessageInput): Promise<SendMessageResult>;
   /**
    * Gera o id que a próxima mensagem da sessão terá no WhatsApp, para o chat gravar antes do
