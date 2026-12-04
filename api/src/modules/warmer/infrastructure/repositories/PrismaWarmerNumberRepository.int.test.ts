@@ -88,6 +88,26 @@ describe('vaga', () => {
   });
 });
 
+describe('trava do super admin', () => {
+  const lock = { reason: WarmerPauseReason.ADMIN, abort, now, overrideReasons: [WarmerPauseReason.USER, WarmerPauseReason.PLAN_LIMIT] };
+
+  it('troca o motivo só dos permitidos, e o cliente deixa de poder retomar', async () => {
+    const n = await fx.enrolled();
+    const target = { tenantId: n.tenantId, numberId: n.id };
+    await numbers.pause({ ...target, reason: WarmerPauseReason.USER, abort, now });
+    // Sem a lista, pausado continua fora do alcance.
+    expect(await numbers.pause({ ...target, reason: WarmerPauseReason.ADMIN, abort, now })).toBeNull();
+    expect(await numbers.pause({ ...lock, ...target, tenantId: await fx.tenant() })).toBeNull();
+    expect(await numbers.pause({ ...lock, ...target })).toMatchObject({ status: 'PAUSED', pauseReason: 'ADMIN' });
+    expect(await numbers.resume({ ...target, allowedReasons: [WarmerPauseReason.USER], now }, 5)).toBeNull();
+
+    await prisma.warmerNumber.update({ where: { id: n.id }, data: { pauseReason: WarmerPauseReason.RESTRICTION } });
+    expect(await numbers.pause({ ...lock, ...target })).toBeNull();
+    await numbers.remove({ ...target, actorUserId: 'u', now });
+    expect(await numbers.pause({ ...lock, ...target })).toBeNull();
+  });
+});
+
 describe('elegibilidade e isolamento', () => {
   it('o mesmo telefone não entra por duas contas, nem em corrida', async () => {
     const phone = `88${Date.now()}`;

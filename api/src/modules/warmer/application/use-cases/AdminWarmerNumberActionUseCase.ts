@@ -22,9 +22,9 @@ export interface AdminWarmerNumberActionDeps extends WarmerSlotSources {
   now?: () => Date;
 }
 
-const ADMIN_RESUMABLE = [
-  WarmerPauseReason.USER, WarmerPauseReason.PROTECTION, WarmerPauseReason.PLAN_LIMIT, WarmerPauseReason.ADMIN,
-] as const;
+/** Pausas que o cliente desfaria sozinho: a do super admin toma o lugar delas. Restrição já exige decisão humana. */
+const ADMIN_LOCKABLE = [WarmerPauseReason.USER, WarmerPauseReason.PROTECTION, WarmerPauseReason.PLAN_LIMIT] as const;
+const ADMIN_RESUMABLE = [...ADMIN_LOCKABLE, WarmerPauseReason.ADMIN] as const;
 
 /** Ação do super admin em número de qualquer conta (WARM-61). O limite de vagas da conta continua valendo. */
 export class AdminWarmerNumberActionUseCase {
@@ -34,6 +34,8 @@ export class AdminWarmerNumberActionUseCase {
     assertWarmerPlatform(actor);
     const number = await this.deps.numbers.findByIdForPlatform(numberId);
     if (!number || number.status === WarmerNumberStatus.REMOVED) throw new WarmerNumberNotFoundError();
+    // Já travado pelo super admin: nada a gravar nem a auditar.
+    if (action === 'PAUSE' && number.status === WarmerNumberStatus.PAUSED && number.pauseReason === WarmerPauseReason.ADMIN) return;
     await this.run(actor, number, action, this.deps.now?.() ?? new Date());
     this.deps.suppression?.invalidate();
     await this.deps.audit.create({
@@ -50,13 +52,16 @@ export class AdminWarmerNumberActionUseCase {
     const restricted = status === WarmerNumberStatus.PAUSED && pauseReason === WarmerPauseReason.RESTRICTION;
     switch (action) {
       case 'PAUSE': {
+        if (restricted) throw new WarmerActionNotAllowedError('RESTRICTION');
         const paused = await numbers.pause({
           tenantId,
           numberId,
           reason: WarmerPauseReason.ADMIN,
           abort: { reason: WarmerAbortReason.NUMBER_UNAVAILABLE, nextPlanAt: null },
+          overrideReasons: ADMIN_LOCKABLE,
           now,
         });
+        // Mudou entre a leitura e a trava (restrição detectada, removido, outro super admin): a tela recarrega.
         if (!paused) throw new WarmerActionNotAllowedError('NOT_ACTIVE');
         return;
       }

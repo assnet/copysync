@@ -35,6 +35,8 @@ export interface PauseWarmerNumberInput {
   numberId: string;
   reason: WarmerPauseReason;
   abort: WarmerAbortPolicy;
+  /** Número já pausado por um destes motivos troca para `reason` (trava do super admin). Ausente = só pausa ativo. */
+  overrideReasons?: readonly WarmerPauseReason[];
   now: Date;
 }
 
@@ -124,7 +126,7 @@ export interface IWarmerNumberRepository {
    */
   createDedicatedSession(data: DedicatedSessionCreateData, limit: number): Promise<Session>;
 
-  /** `ACTIVE` → `PAUSED` + conversas encerradas. null = não estava ativo. */
+  /** `ACTIVE` (ou pausado por `overrideReasons`) → `PAUSED` + conversas encerradas. null = não se aplica: nada muda. */
   pause(input: PauseWarmerNumberInput): Promise<WarmerNumber | null>;
   /** Sem `tenantId` = plataforma inteira (manutenção). */
   listDedicatedAwaitingEnrollment(tenantId?: string): Promise<WarmerDedicatedSession[]>;

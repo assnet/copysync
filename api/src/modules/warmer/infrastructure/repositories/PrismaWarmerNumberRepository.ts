@@ -158,8 +158,11 @@ export class PrismaWarmerNumberRepository implements IWarmerNumberRepository {
   async pause(input: PauseWarmerNumberInput): Promise<WarmerNumber | null> {
     return this.prisma.$transaction(async (tx) => {
       const [row] = await lockNumbersWithPeers(tx, [input.numberId]);
-      if (!row || row.tenantId !== input.tenantId || row.status !== ACTIVE) return null;
-      return this.pauseLocked(tx, row.id, input);
+      const number = row && toNumber(row);
+      if (!number || number.tenantId !== input.tenantId) return null;
+      const overrides = number.status === PAUSED && number.pauseReason !== null && input.overrideReasons?.includes(number.pauseReason);
+      if (number.status !== ACTIVE && !overrides) return null;
+      return this.pauseLocked(tx, number.id, input);
     });
   }
 

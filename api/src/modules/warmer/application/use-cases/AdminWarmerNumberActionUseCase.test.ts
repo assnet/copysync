@@ -12,7 +12,7 @@ function setup(number: WarmerNumber | null) {
   const audit = fakeAudit();
   const numbers = {
     findByIdForPlatform: vi.fn(async () => number),
-    pause: vi.fn(async () => (number?.status === WarmerNumberStatus.ACTIVE ? number : null)),
+    pause: vi.fn(async (): Promise<WarmerNumber | null> => number),
     resume: vi.fn(async () => number),
     remove: vi.fn(async () => number),
     updateBreaker: vi.fn(async (_id: string, _now: Date, transition: WarmerBreakerTransition) => {
@@ -34,6 +34,27 @@ describe('AdminWarmerNumberActionUseCase', () => {
       tenantId: 't1', userId: 'root', action: 'WARMER_ADMIN_ACTION',
       meta: { action: 'PAUSE', numberId: 'n1', sessionId: 's1', fromStatus: 'ACTIVE', fromPauseReason: null },
     }]);
+  });
+
+  it.each([WarmerPauseReason.USER, WarmerPauseReason.PROTECTION, WarmerPauseReason.PLAN_LIMIT])('trava número já pausado por %s', async (reason) => {
+    const { uc, numbers, audit } = setup(paused(reason));
+    await uc.execute(platformActor(), 'n1', 'PAUSE');
+    expect(numbers.pause).toHaveBeenCalledWith(expect.objectContaining({ reason: 'ADMIN', overrideReasons: ['USER', 'PROTECTION', 'PLAN_LIMIT'] }));
+    expect(audit.entries[0]).toMatchObject({ meta: { action: 'PAUSE', fromStatus: 'PAUSED', fromPauseReason: reason } });
+  });
+
+  it('já travado pelo super admin: pausar de novo não grava nem audita', async () => {
+    const { uc, numbers, audit } = setup(paused(WarmerPauseReason.ADMIN));
+    await uc.execute(platformActor(), 'n1', 'PAUSE');
+    expect(numbers.pause).not.toHaveBeenCalled();
+    expect(audit.entries).toEqual([]);
+  });
+
+  it('estado mudou no meio da pausa: recusa sem auditar', async () => {
+    const { uc, numbers, audit } = setup(warmerNumber());
+    numbers.pause.mockResolvedValueOnce(null);
+    await expect(uc.execute(platformActor(), 'n1', 'PAUSE')).rejects.toMatchObject({ meta: { reason: 'NOT_ACTIVE' } });
+    expect(audit.entries).toEqual([]);
   });
 
   it('retoma o que o suporte pausou', async () => {
@@ -61,7 +82,7 @@ describe('AdminWarmerNumberActionUseCase', () => {
   });
 
   it.each([
-    ['PAUSE', paused(WarmerPauseReason.USER), 'NOT_ACTIVE'],
+    ['PAUSE', paused(WarmerPauseReason.RESTRICTION), 'RESTRICTION'],
     ['RESUME', warmerNumber(), 'NOT_PAUSED'],
     ['RESUME', paused(WarmerPauseReason.RESTRICTION), 'RESTRICTION'],
     ['RESUME_AFTER_RESTRICTION', paused(WarmerPauseReason.USER), 'NOT_RESTRICTED'],
