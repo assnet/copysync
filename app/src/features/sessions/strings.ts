@@ -242,6 +242,9 @@ export const sessionStrings = {
     refreshing: 'Gerando um novo código…',
     expired: 'Este código expirou. Gere outro em um clique.',
     waiting: 'Esperando você usar o código no celular…',
+    /** Sessão sem servidor no momento: volta sozinha. */
+    reconnecting: 'Reconectando…',
+    reconnectingQr: 'O código novo aparece aqui em instantes.',
     regenerate: 'Gerar novo código',
     usePairing: 'Não consigo escanear: usar código de pareamento',
     useQr: 'Prefiro escanear o QR Code',

@@ -115,11 +115,12 @@ export function SessionConnectPanel({ conn, channel = 'whatsapp', onUseCode }: P
   const color = brand(theme, channel);
   const [copied, setCopied] = useState(false);
   const {
-    mode, qrCode, pairingCode, status, error, busy, isFailed, isConnected,
+    mode, qrCode, pairingCode, status, error, reconnecting, busy, isFailed, isConnected,
     secondsLeft, qrTtlSeconds, qrExpired,
   } = conn;
 
   const needsNewCode = !isConnected && (isFailed || (mode === 'qr' && qrExpired));
+  const qrUsable = Boolean(qrCode) && !needsNewCode && !reconnecting;
   const refreshingQr = !isConnected && mode === 'qr' && secondsLeft === 0 && !qrExpired && !isFailed;
   const linkSx = { fontWeight: 600, borderRadius: 1, minHeight: 44, px: 1, '&:focus-visible': focusRing(theme, channel) };
 
@@ -140,7 +141,7 @@ export function SessionConnectPanel({ conn, channel = 'whatsapp', onUseCode }: P
     >
       {!needsNewCode && <CircularProgress size={14} thickness={5} sx={{ color }} />}
       <Typography variant="body2">
-        {status === 'LOGGED_OUT' ? t.loggedOut : isFailed ? t.failed : t.waiting}
+        {status === 'LOGGED_OUT' ? t.loggedOut : isFailed ? t.failed : reconnecting ? t.reconnecting : t.waiting}
       </Typography>
     </Box>
   );
@@ -181,7 +182,7 @@ export function SessionConnectPanel({ conn, channel = 'whatsapp', onUseCode }: P
                 }}
               >
                 <QrCorners channel={channel} />
-                {qrCode && !needsNewCode ? (
+                {qrCode && qrUsable ? (
                   <QRCodeSVG
                     value={qrCode}
                     size={200}
@@ -198,12 +199,14 @@ export function SessionConnectPanel({ conn, channel = 'whatsapp', onUseCode }: P
                 ) : (
                   <Box sx={{ display: 'grid', placeItems: 'center', gap: 1 }}>
                     <CircularProgress size={36} sx={{ color }} />
-                    <Typography variant="caption" sx={{ color: 'grey.700' }}>{t.preparing}</Typography>
+                    <Typography variant="caption" sx={{ color: 'grey.700', textAlign: 'center', px: 2 }}>
+                      {reconnecting ? t.reconnectingQr : t.preparing}
+                    </Typography>
                   </Box>
                 )}
               </Box>
 
-              {qrCode && !needsNewCode && secondsLeft !== null && (
+              {qrUsable && secondsLeft !== null && (
                 <Box sx={{ width: QR_BOX }}>
                   <LinearProgress
                     variant={refreshingQr ? 'indeterminate' : 'determinate'}

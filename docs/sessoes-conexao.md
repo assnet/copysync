@@ -5,6 +5,8 @@
 2. Nome da sessão (2–40, rótulo livre) → "Criar e conectar" (`POST /sessions` + `POST /sessions/:id/connect`).
 3. Conectar: QR Code com contagem regressiva (reinicia quando o QR muda; a engine troca a cada 2 min, `qrTimeout` no adapter), "Gerar novo
    código" ao expirar, ou **"Prefiro conectar com código"** (pareamento por número).
+   `ENGINE_NOT_READY` no polling (nenhum worker segura a sessão: socket reiniciando ou worker no teto) = "Reconectando…" com o
+   QR escondido, porque ele é do socket que caiu; o novo aparece sozinho. Falha de rede mantém o QR e mostra o aviso.
 4. Conectado: número real (`Session.phone`); aviso `phoneMismatch` se for outro número.
 
 O mesmo passo 3 é usado para reconectar uma sessão existente (`ConnectSessionDialog`).

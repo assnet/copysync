@@ -9,6 +9,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Fixed — app 0.135.1 — Conexão de sessão: "Reconectando…" e QR velho escondido
+
+#### app ([`docs/sessoes-conexao.md`](docs/sessoes-conexao.md))
+
+- **`useSessionConnection.ts`**, **`SessionConnectPanel.tsx`**, **`sessions/strings.ts`** — enquanto nenhum servidor segurava a sessão (`ENGINE_NOT_READY`), a tela mostrava um erro vermelho e deixava o QR antigo, que não valia mais. Agora mostra "Reconectando…", esconde o QR e a contagem, e o código novo aparece sozinho. Falha de rede continua com o aviso de antes.
+
 ### Added — app 0.135.0 — Saver: área do super admin com abas
 
 #### app ([`docs/navegacao-produtos.md`](docs/navegacao-produtos.md))
