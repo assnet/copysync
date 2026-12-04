@@ -9,8 +9,8 @@ import type { WarmerSlotSources } from './warmerSlotLimit';
 export const WARMER_MAX_EXTRA_NUMBERS = 500;
 
 export interface IWarmerExtraNumbersStore {
-  /** `planSlug` do produto `WARMER`, mesmo suspenso. null = conta inexistente. */
-  findTenant(tenantId: string): Promise<{ name: string; status: string; planSlug: string | null } | null>;
+  /** `planSlug` e `source` da linha do produto `WARMER`, mesmo suspenso (`source` null = sem linha). null = conta inexistente. */
+  findTenant(tenantId: string): Promise<{ name: string; status: string; planSlug: string | null; source: 'ADMIN' | 'BILLING' | null } | null>;
   set(tenantId: string, extraNumbers: number): Promise<void>;
 }
 
@@ -22,6 +22,8 @@ export interface WarmerExtraNumbersDTO {
   productActive: boolean;
   /** Último plano do produto; null = nunca liberado ou liberado sem plano. */
   planSlug: string | null;
+  /** Quem ligou o produto: suporte (`ADMIN`) ou cobrança (`BILLING`); null = conta sem linha do produto. */
+  source: 'ADMIN' | 'BILLING' | null;
   planNumbers: number;
   extraNumbers: number;
   slots: { used: number; limit: number };
@@ -52,6 +54,7 @@ export class GetWarmerExtraNumbersUseCase {
       tenantStatus: tenant.status,
       productActive,
       planSlug: tenant.planSlug,
+      source: tenant.source,
       planNumbers,
       extraNumbers: total - planNumbers,
       slots: { used: usage.used, limit: productActive ? total : 0 },
