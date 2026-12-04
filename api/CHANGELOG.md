@@ -31,6 +31,13 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.108.2] — 2026-12-03 — Aquecedor: plano de fases no resumo da conta (app 0.132.0)
+
+### Added
+
+- **`modules/warmer/domain/services/rampPolicy.ts`** — `rampPlan(phases)`: faixa de dias de cada fase (`phase`, `fromDay`, `untilDay`; a última, manutenção, com `untilDay` nulo), sem volume.
+- **`modules/warmer/application/use-cases/GetWarmerOverviewUseCase.ts`**, **`presentation/schemas/warmer.schema.ts`** — `GET /warmer/overview` devolve `plan.phases` para o mostrador de evolução do painel. O schema de saída segue fechado: mensagens por dia, parceiros e mídia das fases não chegam ao cliente (WARM-16); os testes do use case e da rota falham se vazar campo.
+
 ## [0.108.1] — 2026-12-03 — Aquecedor aparece para conta com o plano
 
 ### Changed

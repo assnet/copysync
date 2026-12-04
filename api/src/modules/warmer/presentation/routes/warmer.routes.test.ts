@@ -108,9 +108,11 @@ describe('rotas da conta', () => {
     const leaky = { ...item, partners: ['x'], number: { ...item.number, healthScore: 50, sent: 9 } };
     uc.panel.getOverview!.execute.mockResolvedValue({
       slots: { used: 1, limit: 5, sent: 9 }, term: { version: 'v', accepted: true }, canManage: true, sessions: [leaky], today: {},
+      plan: { phases: [{ phase: 1, fromDay: 1, untilDay: 3, messagesPerDay: [8, 16], newPartnersPerDay: 2 }, { phase: 2, fromDay: 4, untilDay: null, mediaPercent: 5 }], sent: 9 },
     });
     expect((await send('GET', '/warmer/overview')).json().data).toEqual({
       slots: { used: 1, limit: 5 }, term: { version: 'v', accepted: true }, canManage: true, sessions: [item],
+      plan: { phases: [{ phase: 1, fromDay: 1, untilDay: 3 }, { phase: 2, fromDay: 4, untilDay: null }] },
     });
   });
 

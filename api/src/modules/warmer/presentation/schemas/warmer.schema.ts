@@ -12,6 +12,7 @@ const boolean = { type: 'boolean' } as const;
 const integer = { type: 'integer' } as const;
 const string = { type: 'string' } as const;
 const nullableString = { type: ['string', 'null'] } as const;
+const nullableInteger = { type: ['integer', 'null'] } as const;
 
 const object = <P extends Record<string, object>>(properties: P, required: readonly string[] = []) =>
   ({ type: 'object', additionalProperties: false, required: [...required], properties }) as const;
@@ -48,6 +49,7 @@ export const overviewResponse = envelope(object({
   slots: object({ used: integer, limit: integer }),
   term,
   canManage: boolean,
+  plan: object({ phases: { type: 'array', items: object({ phase: integer, fromDay: integer, untilDay: nullableInteger }) } }),
   sessions: { type: 'array', items: sessionItem },
 }));
 export const sessionItemResponse = envelope(sessionItem);
