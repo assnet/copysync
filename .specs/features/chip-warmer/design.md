@@ -94,8 +94,7 @@ Fluxo de uma conversa A↔B (A no worker 1, B no worker 2):
 ## 4. Dados
 
 Migrations (uma por assunto): `add_session_ingestion_mode`, `create_warmer_tables`, `add_audit_actions_warmer`,
-`add_warmer_plan_presets` (`ON CONFLICT DO NOTHING`), `seed_warmer_scripts`. Os links de compra **não** têm migration: as URLs da Cakto
-ainda não existem; o super admin os cadastra em `/admin/redirect-links`.
+`add_warmer_plan_presets` (`ON CONFLICT DO NOTHING`), `seed_warmer_scripts` e a dos links de compra (`20261204090600`, seis `/redirect/warmer-*`).
 
 ```
 Session            + ingestionMode  SessionIngestionMode  @default(FULL)   // FULL | WARMER
@@ -341,9 +340,8 @@ app/src/services/{warmer,adminWarmer}.service.ts
 - Persistência: filtros e rascunho das configurações em `usePersistedState` (`tab`); rascunho descartado ao gravar ou em 409.
 - Gráficos `@mui/x-charts` com `chartColors(mode)`; ícones por `AppIcon`; ícone sozinho com Tooltip + `aria-label`;
   claro, escuro e sistema; todo texto em `strings.ts`.
-- Vitrine: `plans/catalog.ts` com mensal, anual (equivalente mensal + total cobrado), extra R$ 24,90;
-  `catalog.test.ts` trava a quantidade de números contra o preset da API. Checkout por `/redirect/warmer-*`, atrás de
-  `WARMER_CHECKOUT_ENABLED` (nasce `false`: botão "Em breve").
+- Vitrine: `plans/catalog.ts` com mensal, anual (parcela de 12x + à vista), extra R$ 24,90;
+  `catalog.test.ts` trava a quantidade de números contra o preset da API. Checkout por `/redirect/warmer-*`.
 - Assinatura: `subscription/productLimits.ts` e `strings.ts` passam a conhecer `WARMER`.
 
 ## 7. Erros
@@ -397,7 +395,7 @@ worktree `pulsosocial_api.worktrees/copysync-warmer`, branch `hub/copysync-warme
 | O que o dono pediu | Como a central funciona de fato | Entrega |
 | --- | --- | --- |
 | Seed de permissões | Chave de permissão é **enum do Postgres** (`SubscriptionPermissionKey`): não se cadastra por seed. Exige migration (roda no boot do deploy) + lista em `permission-aliases.ts` | Migration `add_copysync_warmer_permission_keys` + código |
-| Seed de planos | Seed por shell, só cria, simulação por padrão, `DATABASE_URL` explícita | `pnpm seed:application-copysync-warmer` com `--offer <plano>=<id da oferta>`; sem os seis ids, `--apply` recusa |
+| Seed de planos | Seed por shell, só cria, simulação por padrão, `DATABASE_URL` explícita | `pnpm seed:application-copysync-warmer` (simulação) e `--apply`; os seis ids de oferta estão no seed (`context.md` D1) |
 | Seed de templates de e-mail | Template é **arquivo** (base em 19 idiomas + versão da copysync em pt_BR/en), tipo é enum e a liberação por aplicação é migration. Não há tabela de template | 2 migrations (tipo; liberação para `copysync`) + arquivos + lista de variáveis |
 | Número extra R$ 24,90 | O webhook da copysync só casa plano `STANDARD` e o evento de saída não leva quantidade | Fora da central na v1; manual no CopySync |
 
@@ -421,13 +419,13 @@ texto dele fala de ofertas, errado para quem só tem o Aquecedor.
 
 Ordem de ponta a ponta:
 
-1. Dono cria as seis ofertas na Cakto e anota os ids (parte antes do `_` na URL de pagamento).
+1. Ofertas na Cakto: criadas em 2026-12-03 (ids em `context.md` D1).
 2. Deploy da central com a branch `hub/copysync-warmer` mesclada (as migrations rodam no boot).
-3. Shell da Render da central: `pnpm seed:application-copysync-warmer --offer …` (simulação), conferir, repetir com `--apply`.
+3. Shell da Render da central: `pnpm seed:application-copysync-warmer` (simulação), conferir, repetir com `--apply`.
 4. Apontar as ofertas para o webhook da copysync na Cakto.
 5. Deploy do CopySync com o módulo; `PRODUCT_ACCESS_GATE_MODE=enforce` antes de vender.
-6. CopySync: links `/redirect/warmer-*` com as URLs de pagamento; `notifications.enabled: true` no painel.
-7. Abrir a audiência em `/admin/plan-entitlements` quando o smoke passar.
+6. CopySync: conferir os seis `/redirect/warmer-*` (criados pela migration); `notifications.enabled: true` no painel.
+7. Abrir a audiência em `/admin/plan-entitlements` quando o smoke passar, e **só** com os passos 2–4 feitos: senão a compra não libera o produto.
 
 Sem os passos 2–3 o CopySync continua funcionando por concessão manual (`PUT /admin/tenants/:id/products/WARMER`),
 que é o modo previsto enquanto o módulo é só do super admin.
@@ -448,5 +446,4 @@ O texto acima já está corrigido. O que mudou na execução e por quê:
 | Audiência × produto | audiência depois do gate (Saver) | audiência antes | 404 sem revelar o módulo |
 | `PAUSE` do super admin | só número ativo | também toma o lugar de `USER`, `PROTECTION` e `PLAN_LIMIT` | Senão o cliente desfaria a pausa do suporte |
 | Telefone trocado | não previsto | estado `PHONE_CHANGED` | A sessão pode ser pareada com outro número |
-| Links de compra | migration | cadastro em `/admin/redirect-links` | URLs da Cakto ainda não existem |
 | Liberação de conta | só API e números extras | diálogo "Liberar conta" no admin | O piloto depende dela |

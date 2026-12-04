@@ -110,7 +110,7 @@ Fase 6               T33..T39,T47,T50 → T40 docs, changelog, versões → T41 
 **Done when**: `kind sticker` gera conteúdo de figurinha WebP; demais tipos inalterados (testes existentes passam); nada de `relayMessage`. **Commit**: `feat(messaging): envio de figurinha`.
 
 ### T10 ✅ Schema e migrations
-**What**: modelos do §4 (inclui `WarmerRestrictionEvent` e o motivo `RESTRICTION`) e as migrations (cinco; a de links de compra saiu do escopo).
+**What**: modelos do §4 (inclui `WarmerRestrictionEvent` e o motivo `RESTRICTION`) e as seis migrations (a de links de compra veio depois, com as URLs da Cakto).
 **Where**: `api/prisma/schema.prisma`, `api/prisma/migrations/*`, `shared/audit/IAuditLogRepository.ts`.
 **Depends**: T2, T4 · **Reuses**: migrations do Saver · **Req**: WARM-02,12,15,40 · **Tests**: integration · **Gate**: integration-db
 **Done when**: `prisma migrate deploy` limpo em banco descartável; `ingestionMode` padrão `FULL` em sessões existentes; índice único parcial de telefone recusa 2º ativo e aceita após `REMOVED`; presets inseridos com `ON CONFLICT DO NOTHING`; ≥ 20 roteiros semeados. **Commit**: `feat(warmer): schema e migrations`.
@@ -242,7 +242,7 @@ Fase 6               T33..T39,T47,T50 → T40 docs, changelog, versões → T41 
 ### T34 ✅ Planos e assinatura [P]
 **What**: `plans/catalog.ts` (+ teste contra o preset), `WarmerPlanCard`, `WarmerPlansPage`; `WARMER` em `subscription/{productLimits,strings}.ts` e nomes em `planEntitlementsAdmin/strings.ts`.
 **Where**: `features/warmer/plans/`, `features/subscription/`, `features/planEntitlementsAdmin/` · **Depends**: T32, T2 · **Skill**: `copywriting` · **Req**: WARM-07 · **Tests**: unit · **Gate**: quick
-**Done when**: mensal 29,90/119,00/299,00; anual como 19,91/89,50/223,50 por mês + "cobrado anualmente" com o total; extra 24,90; texto sem promessa contra bloqueio. **Commit**: `feat(warmer): planos`.
+**Done when**: mensal 29,90/119,00/299,00; anual em 12x de 19,90/89,90/223,50 + à vista 192,67/870,40/2.163,90; extra 24,90; texto sem promessa contra bloqueio. **Commit**: `feat(warmer): planos`.
 
 ### T35 ✅ Admin: Visão geral [P]
 **What**: `AdminWarmerPage` (abas por rota) + `OverviewTab` (indicadores e tendência).
@@ -312,7 +312,7 @@ Fase 6               T33..T39,T47,T50 → T40 docs, changelog, versões → T41 
 ### T48 ✅ Central: permissões e seed de planos [P]
 **What**: migration `add_copysync_warmer_permission_keys`, chaves em `permission-aliases.ts`, `scripts/seed-application-copysync-warmer.ts` (+ script npm, testes, doc do webhook).
 **Where**: `pulsosocial_api.worktrees/copysync-warmer/api/` (branch `hub/copysync-warmer`) · **Depends**: — · **Reuses**: seed do Saver (central 1.97.0) · **Req**: WARM-81 · **Tests**: unit + integração do seed (banco descartável da central) · **Gate**: typecheck + testes da central
-**Done when**: simulação lista os seis planos e aponta oferta faltando; `--apply` sem os seis ids recusa; segunda execução não cria nada; planos nascem `isActive: false`. **Status**: ✅ commit `2b698842` na central; seed e migrations testados em Postgres descartável (simulação, recusa, gravação e repetição). Falta deploy e os seis ids de oferta da Cakto (dono). **Commit**: `feat(hub): permissões e seed do Aquecedor`.
+**Done when**: simulação lista os seis planos; `--apply` grava os seis com os ids do código; segunda execução não cria nada; planos nascem `isActive: false`. **Status**: ✅ commit `2b698842` na central; seed e migrations testados em Postgres descartável (simulação, recusa, gravação e repetição). Os seis ids de oferta chegaram em 2026-12-03 e entram no próprio seed (sem `--offer`). Falta deploy. **Commit**: `feat(hub): permissões e seed do Aquecedor`.
 
 ### T49 ✅ Central: templates de e-mail [P]
 **What**: migrations do tipo e da liberação para `copysync`; quatro templates (base em todos os idiomas + versão da copysync em pt_BR/en); lista e montagem das variáveis; testes; docs.

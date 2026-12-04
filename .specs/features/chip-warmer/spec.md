@@ -79,7 +79,7 @@ e visível só ao super admin, para testar com números reais antes de vender.
 5. WHEN a audiência `warmer` está em "Só super admin" e o usuário não é super admin THEN `GET /warmer/access` SHALL devolver `visible: false`, as demais rotas SHALL responder 404 e o menu SHALL omitir o produto (WARM-04).
 6. WHEN `WARMER_ENGINE_JOB_ENABLED` é falso, o processo não é `worker`/`all`, ou a chave geral do motor está desligada THEN nenhuma mensagem SHALL ser planejada nem enviada (WARM-05).
 7. WHEN o super admin grava números extras de um tenant THEN o sistema SHALL gravar `warmer_extra_numbers` em `tenant_entitlements` e auditar (WARM-06).
-8. WHEN o usuário abre `/warmer/plans` THEN SHALL ver os três planos com preço mensal, o anual como equivalente mensal com "cobrado anualmente" e o número extra a R$ 24,90 (WARM-07).
+8. WHEN o usuário abre `/warmer/plans` THEN SHALL ver os três planos com preço mensal, o anual como parcela de 12x e valor à vista do checkout e o número extra a R$ 24,90 (WARM-07).
 
 **Teste independente**: conceder `WARMER_PRO` por `PUT /admin/tenants/:id/products/WARMER`; com usuário comum a tela não existe; com super admin aparece com 5 vagas.
 
@@ -211,7 +211,7 @@ Status, grupos de aquecimento, salvar contato nos dois lados (pesquisa de API an
 | WARM-60..66 | Painel do super admin e mapa de trocas | ✅ código · ⏳ smoke |
 | WARM-70..71 | E-mail ao cliente e ao super admin | ✅ código · ⏳ smoke |
 | WARM-80 | Documentação, versões | ✅ |
-| WARM-81 | Seed na central (permissões, planos, templates) | ✅ código na central (`hub/copysync-warmer`, 1.111.0) · ⏳ deploy e ids da Cakto |
+| WARM-81 | Seed na central (permissões, planos, templates) | ✅ código na central (`hub/copysync-warmer`, 1.111.0) · ⏳ deploy, seed `--apply` e ofertas no webhook |
 
 **Cobertura**: 45 requisitos, 45 mapeados em `tasks.md`, 0 sem tarefa.
 

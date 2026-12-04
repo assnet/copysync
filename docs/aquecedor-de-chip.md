@@ -47,6 +47,17 @@ Termo: um `ADMIN` aceita antes da 1ª habilitação (`warmer_term_acceptances`, 
 (`features/warmer/strings.ts`), versão em `WARMER_TERM_VERSION` (API) e `term.version` (painel). **Mudou o texto, muda a
 versão nos dois lados.**
 
+### Ofertas na Cakto
+
+| Plano | Mensal | Anual: 12x no cartão | Anual: à vista | Id mensal | Id anual |
+| --- | --- | --- | --- | --- | --- |
+| LITE | R$ 29,90 | 12x R$ 19,90 | R$ 192,67 | `3smabkn` | `337bmv9` |
+| PRO | R$ 119,00 | 12x R$ 89,90 | R$ 870,40 | `jqth5za` | `dc5npkr` |
+| MAX | R$ 299,00 | 12x R$ 223,50 | R$ 2.163,90 | `o7ztfta` | `qaik7b7` |
+
+Vale o preço do checkout; o total anual que o dono passou antes era o parcelado em 12x. Os seis links de compra nascem na migration
+`20261204090600`; trocar destino = `/admin/redirect-links`, sem deploy. Id novo de oferta também muda na central.
+
 ## Estados do número
 
 A API resolve a precedência (`numberState.ts`); o painel só exibe.
@@ -64,8 +75,9 @@ A API resolve a precedência (`numberState.ts`); o painel só exibe.
 | `PAUSED` · `PLAN_LIMIT` | fora do limite | manutenção, quando couber; ou o cliente, com vaga |
 | `PAUSED` · `ADMIN` | pausado pelo suporte | só super admin |
 
-`PAUSE` do super admin também toma o lugar de `USER`, `PROTECTION` e `PLAN_LIMIT`, para o cliente não desfazer. Sair e voltar
-com o mesmo chip não limpa o disjuntor; quem saiu restrito volta em conversa de teste.
+`PAUSE` do super admin também toma o lugar de `USER`, `PROTECTION` e `PLAN_LIMIT`, para o cliente não desfazer. A trava e
+o disjuntor são do **chip**, não da sessão: remover, excluir a sessão ou criar outra com o mesmo telefone não os limpa; quem saiu
+restrito volta em conversa de teste e quem saiu pausado pelo suporte volta pausado.
 
 ## Motor
 
@@ -187,7 +199,7 @@ antes do envio (e-mail que falha não vira rajada). Nunca leva telefone: nome de
 | Template da central | Para | Quando |
 | --- | --- | --- |
 | `WARMER_NUMBER_PAUSED` | `ADMIN` da conta | disjuntor abriu ou nota crítica |
-| `WARMER_NUMBER_DISCONNECTED` | `ADMIN` da conta | sessão caída há mais de 30 min (conferido a cada 15 min) |
+| `WARMER_NUMBER_DISCONNECTED` | `ADMIN` da conta | sessão caída há mais de 30 min (conferido a cada 15 min), uma vez por queda |
 | `WARMER_RESTRICTION_DETECTED` | `ADMIN` da conta | detector |
 | `WARMER_RESTRICTION_ALERT` | super admins, ou `notifications.platformEmails` | detector; traz conta e sinal |
 
@@ -203,7 +215,7 @@ Variáveis em `hubEmailMapping.ts`, **iguais** às da central: variável fora da
   enviaram ÷ pares possíveis.
 - Privacidade: `warmer.sessionName`, `warmer.phone`, `warmerAdmin.tenantName`, `warmerAdmin.phone`, `warmerAdmin.messageText`,
   `warmerAdmin.platformEmails`.
-- Vitrine: preço só em `features/warmer/plans/catalog.ts`. `WARMER_CHECKOUT_ENABLED = false` mostra "Em breve" no lugar do botão.
+- Vitrine: preço só em `features/warmer/plans/catalog.ts`. O botão de assinar abre `/redirect/warmer-<plano>-<mensal|anual>`.
 
 ## Rotas
 
@@ -230,8 +242,8 @@ extras em `tenant_entitlements`.
   30 dias encurta também o mapa de 30 dias.
 - Travas no banco (índices parciais, SQL cru): telefone único entre os não removidos, um envio por número, uma conversa por
   lado, uma restrição aberta por número.
-- Cinco migrations, `20261204090000` a `20261204090500`, aditivas. As duas primeiras travam `sessions`/`tenants` por um instante e
-  tentam de novo sozinhas por até ~50 s. Migration que falha bloqueia todo boot seguinte (P3009): fazer o deploy com pouco tráfego. Não há migration de links de compra: cadastro no painel.
+- Seis migrations, `20261204090000` a `20261204090600`, aditivas. As duas primeiras travam `sessions`/`tenants` por um instante e
+  tentam de novo sozinhas por até ~50 s cada. Migration que falha bloqueia todo boot seguinte (P3009): fazer o deploy com pouco tráfego. Não há migration de links de compra: cadastro no painel.
 
 ## Jobs, flags e custo em repouso
 
@@ -257,7 +269,6 @@ O lease não é solto ao terminar, e sim encurtado até a próxima vez: a frequ�
 | `enabled` (configuração do motor) | Chave geral; ligar e desligar sem deploy, vale em até 30 s |
 | `WARMER_AUDIENCE` (padrão `super_admin`) | Só valor inicial; depois manda a flag "Só super admin" em `/admin/plan-entitlements`. Não ler em código novo |
 | `notifications.enabled` | E-mails |
-| `WARMER_CHECKOUT_ENABLED` (constante do painel) | Botão de compra; muda com deploy do `app` |
 
 Fechar a audiência esconde a tela, mas **não para** números já habilitados: para parar, usar `enabled: false`.
 
@@ -275,7 +286,6 @@ Fechar a audiência esconde a tela, mas **não para** números já habilitados: 
   perfil dele (está no termo).
 - **Custo da IA fora de `/admin/costs`**: sem conta, não há linha em `ai_usage_logs`. Sai no log `platform ai usage`
   (`purpose: warmer.dialogue`).
-- O aviso de desconectado repete a cada 24 h enquanto o número seguir ativo e caído.
 - Conta que perde o produto tem os números pausados, mas a sessão dedicada **continua conectada** (P2).
 - P2/P3: nota para o cliente, promover dedicada a completa, número extra pela central, status, grupos.
 
@@ -293,7 +303,7 @@ Fechar a audiência esconde a tela, mas **não para** números já habilitados: 
 - Importar `chat`, `campaigns`, `automation`, `saver`, `link-rotation` ou `storefront` no módulo.
 - Usar a IA ou a chave do cliente; usar proxy nas sessões; usar `SESSION_DISCONNECTED` (o texto fala de ofertas).
 - Ligar `WARMER_ENGINE_JOB_ENABLED` fora da Render (`api/.env` aponta para produção e o motor envia mensagem real).
-- Guardar preço no banco; ligar `WARMER_CHECKOUT_ENABLED` antes de os seis links responderem.
+- Guardar preço no banco; abrir a audiência antes de a central liberar a compra (checklist).
 
 ## Checklist de deploy
 
@@ -317,27 +327,25 @@ Os passos 1–5 bastam para o piloto do super admin. Os demais só são necessá
    worker, não do `http`.
 8. Conferir o limite diário de e-mails da aplicação `copysync` na central e ligar `notifications.enabled`.
 
-**Venda**
+**Venda**. Regra: **só abrir a audiência (passo 14) com a central publicada, o seed aplicado e as ofertas no webhook** (passos 6, 9 e
+10). Antes disso a compra é cobrada na Cakto e **não libera o produto**. Os links `/redirect/warmer-*` são públicos desde o deploy
+da api: não divulgar antes.
 
-9. Criar as seis ofertas na Cakto com os preços da vitrine e anotar os ids (parte da URL de pagamento antes do `_`).
-10. Shell da Render da central, pasta `api`. Primeiro a simulação (deve mostrar seis `create`), depois com `--apply`. Sem os
-    seis ids, `--apply` recusa:
+9. Shell da Render da central, pasta `api`. Os ids das seis ofertas já estão no seed:
 
     ```sh
-    pnpm seed:application-copysync-warmer \
-      --offer lite-mensal=<id> --offer lite-anual=<id> \
-      --offer pro-mensal=<id> --offer pro-anual=<id> \
-      --offer max-mensal=<id> --offer max-anual=<id>
+    pnpm seed:application-copysync-warmer           # simulação: seis "create"
+    pnpm seed:application-copysync-warmer --apply   # grava; repetir não cria nada
     ```
 
-11. Só depois do passo 10: incluir as seis ofertas no webhook único da copysync na Cakto. Oferta sem plano é ignorada.
-12. Em `/admin/redirect-links`, criar os seis links `warmer-{lite|pro|max}-{mensal|anual}` com as URLs de pagamento. Abrir cada um.
-13. `PRODUCT_ACCESS_GATE_MODE=enforce`, com a janela em `log` antes ([`acesso-por-produto.md`](acesso-por-produto.md)). Sem isso, quem
+10. Só depois do passo 9: incluir as seis [ofertas](#ofertas-na-cakto) no webhook único da copysync na Cakto. Oferta sem plano na
+    central é ignorada.
+11. Abrir os seis `/redirect/warmer-{lite|pro|max}-{mensal|anual}` e conferir plano e preço no checkout.
+12. `PRODUCT_ACCESS_GATE_MODE=enforce`, com a janela em `log` antes ([`acesso-por-produto.md`](acesso-por-produto.md)). Sem isso, quem
     compra só o Aquecedor usa Afiliados.
-14. Termo revisado pelo jurídico. Se o texto mudar, mudar a versão nos dois lados.
-15. `WARMER_CHECKOUT_ENABLED = true` e deploy do app.
-16. Desligar "Só super admin" do Aquecedor em `/admin/plan-entitlements`.
-17. Comprar um plano de ponta a ponta e conferir `tenant_products` e as vagas da conta.
+13. Termo revisado pelo jurídico. Se o texto mudar, mudar a versão nos dois lados. Smoke aprovado.
+14. Desligar "Só super admin" do Aquecedor em `/admin/plan-entitlements`.
+15. Comprar um plano de ponta a ponta e conferir `tenant_products` e as vagas da conta.
 
 **Parar**: `enabled: false` (até 30 s). Depois, se preciso, a env. Números e histórico ficam.
 

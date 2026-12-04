@@ -36,7 +36,7 @@ pelo do cliente, reescreve o texto com IA e reposta nos grupos dele, no horário
 | 16 | 🎧 Níveis de suporte | Suporte 24/7, prioritário ou exclusivo conforme o plano; só muda fila/SLA, nada no código além do entitlement | `tenants` (entitlement `support_tier`) | ⏳ |
 | 17 | 🎯 Caçador de Ofertas | Procura sozinho, no catálogo de comissão da Shein, as ofertas com melhor retorno (comissão × chance de venda), refina com ou sem IA e envia só as melhores para 1 grupo, de tempos em tempos | `campaigns/hunter` ([`cacador-de-ofertas.md`](cacador-de-ofertas.md)) | ✅ prévia só super admin (job desligado até o smoke); MAX |
 | 18 | 📇 Saver | Lê os membros dos grupos de WhatsApp do cliente, guarda cada contato uma vez na base da plataforma (vínculo com o grupo, data e hora da extração) e exporta CSV/vCard; tenant só vê contagens | `saver` ([doc](saver.md)) | 🟡 api 0.100.0 · app 0.123.0: API e painel prontos, visível só ao super admin (`SAVER_AUDIENCE`); falta smoke com sessão real e planos na central |
-| 19 | 🔥 Aquecedor de Chip | Os números dos assinantes trocam mensagens automáticas só entre si, em ritmo humano e com rampa por dia, para criar histórico de uso em chips novos; pausa sozinho quando há sinal de restrição e avisa por e-mail | `warmer` ([doc](aquecedor-de-chip.md)) | 🟡 api 0.108.0 · app 0.131.0: API, motor e painel prontos; visível só ao super admin (`WARMER_AUDIENCE`) e com o motor desligado (`WARMER_ENGINE_JOB_ENABLED`); falta smoke com ≥ 3 números reais, deploy da central 1.111.0 e ofertas na Cakto |
+| 19 | 🔥 Aquecedor de Chip | Os números dos assinantes trocam mensagens automáticas só entre si, em ritmo humano e com rampa por dia, para criar histórico de uso em chips novos; pausa sozinho quando há sinal de restrição e avisa por e-mail | `warmer` ([doc](aquecedor-de-chip.md)) | 🟡 api 0.108.0 · app 0.131.0: API, motor e painel prontos; visível só ao super admin (`WARMER_AUDIENCE`) e com o motor desligado (`WARMER_ENGINE_JOB_ENABLED`); ofertas criadas na Cakto; falta smoke com ≥ 3 números reais e deploy da central 1.111.0 com o seed |
 
 ## Produtos (menu)
 
@@ -187,7 +187,7 @@ permissões `WARMER_{LITE|PRO|MAX}`. Chave `warmer_*` ausente = **zero** (nunca 
 | Limite | 🟢 WARMER_LITE | 🔵 WARMER_PRO | 🟣 WARMER_MAX |
 |---|---|---|---|
 | Preço mensal | R$ 29,90 | R$ 119,00 | R$ 299,00 |
-| Preço anual, cobrado de uma vez (equivalente por mês na vitrine) | R$ 238,90 (R$ 19,91) | R$ 1.074,00 (R$ 89,50) | R$ 2.682,00 (R$ 223,50) |
+| Preço anual na Cakto (12x no cartão · à vista) | 12× R$ 19,90 · R$ 192,67 | 12× R$ 89,90 · R$ 870,40 | 12× R$ 223,50 · R$ 2.163,90 |
 | Números aquecendo (`warmer_numbers`) | 1 | 5 | 15 |
 | Conexões WhatsApp / Telegram para os outros produtos | 0 / 0 | 0 / 0 | 0 / 0 |
 
@@ -197,13 +197,13 @@ permissões `WARMER_{LITE|PRO|MAX}`. Chave `warmer_*` ausente = **zero** (nunca 
   Afiliados também pode entrar: segue contando lá e ocupa 1 vaga aqui. Só WhatsApp.
 - **Cliente vê**, por número: liga/desliga, vagas, estado, dia e fase. Contadores, pares, nota de saúde, configuração do
   motor e conteúdo são só do super admin.
-- Preço é só vitrine, nunca no banco; a vitrine anual mostra o equivalente mensal com o aviso "cobrado anualmente".
+- Preço é só vitrine, nunca no banco; a vitrine anual mostra a parcela de 12x e o valor à vista do checkout.
 - **Audiência inicial**: só super admin, pela flag em `/admin/plan-entitlements` (valor inicial `WARMER_AUDIENCE`). Com ela
   fechada, o produto some do menu e as rotas respondem 404.
 
 **Bloqueiam a venda** (ordem em [`aquecedor-de-chip.md`](aquecedor-de-chip.md#checklist-de-deploy)): deploy da central 1.111.0
-(código pronto na branch `hub/copysync-warmer`), ofertas na Cakto e seed com os seis ids; links `/redirect/warmer-*` com as URLs
-de pagamento e `WARMER_CHECKOUT_ENABLED`; termo de uso com revisão jurídica (o número do cliente fica visível a outros
+(código pronto na branch `hub/copysync-warmer`), seed aplicado e as seis ofertas (já criadas) no webhook da
+copysync; sem isso a compra não libera o produto; termo de uso com revisão jurídica (o número do cliente fica visível a outros
 assinantes; sem garantia contra bloqueio); `PRODUCT_ACCESS_GATE_MODE=enforce`; smoke com números reais.
 Adiados: cobrança do número extra pela central, nota de saúde para o cliente, promover sessão dedicada a completa.
 Registro completo: `.specs/features/chip-warmer/context.md`.

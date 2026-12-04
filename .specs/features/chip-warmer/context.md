@@ -14,7 +14,8 @@ Toda configuração do motor e todo detalhe de envio/recebimento é do super adm
 | # | Tema | Decisão |
 | --- | --- | --- |
 | D1 | Planos | `WARMER_LITE` 1 número · `WARMER_PRO` 5 · `WARMER_MAX` 15 |
-| D1 | Preço (só vitrine, nunca no banco) | Mensal: R$ 29,90 / 119,00 / 299,00. Anual (cobrado de uma vez): R$ 238,90 / 1.074,00 / 2.682,00 — a vitrine mostra o equivalente mensal (R$ 19,91 / 89,50 / 223,50) com o aviso "cobrado anualmente" |
+| D1 | Preço (só vitrine, nunca no banco) | Mensal: R$ 29,90 / 119,00 / 299,00. Anual, pelo checkout da Cakto: 12x de R$ 19,90 / 89,90 / 223,50 no cartão, ou à vista R$ 192,67 / 870,40 / 2.163,90. Os totais passados antes (R$ 238,90 / 1.074,00 / 2.682,00) eram o parcelado em 12x; no PRO o checkout está em 89,90, não 89,50 |
+| D1 | Ofertas da Cakto | lite-mensal `3smabkn` · lite-anual `337bmv9` · pro-mensal `jqth5za` · pro-anual `dc5npkr` · max-mensal `o7ztfta` · max-anual `qaik7b7` |
 | D1 | Número extra | R$ 24,90/mês por número, em qualquer plano |
 | D2 | Vaga | Sessão conectada **só para aquecer** (perfil leve) tem vaga própria: conta em `warmer_numbers`, fora de `whatsapp_sessions`. Sessão que o cliente já usa em Afiliados também pode ser habilitada: segue contando em Afiliados e ocupa 1 vaga do Aquecedor |
 | D3 | Visão do cliente | Por número: liga/desliga, vagas usadas, estado (aquecendo, pausado + motivo, desconectado), dia e fase. **Sem** contadores, **sem** parceiros, **sem** nota de saúde |
@@ -63,6 +64,6 @@ disjuntor, pesos da nota), desenho das tabelas, ordem das tarefas.
 
 ## Pendências que não bloqueiam a v1 (bloqueiam venda)
 
-- Central de billing: **rodar** o seed (permissões `WARMER_{LITE|PRO|MAX}`, planos `copysync-warmer-*`, templates de e-mail) e criar as ofertas na Cakto; o seed está no plano (T46, T47), a execução em produção é do dono.
+- Central de billing: **rodar** o seed (permissões `WARMER_{LITE|PRO|MAX}`, planos `copysync-warmer-*`, templates de e-mail) e pôr as seis ofertas, já criadas, no webhook; o seed está no plano (T48, T49), a execução em produção é do dono. Só abrir a audiência depois disso.
 - Termo de uso revisado por jurídico (o número do cliente fica visível para outros assinantes; sem garantia contra bloqueio).
 - Vender só com `PRODUCT_ACCESS_GATE_MODE=enforce` (`docs/acesso-por-produto.md`).

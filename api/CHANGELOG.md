@@ -57,7 +57,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 #### Migrations (aditivas)
 
-- `20261204090000_add_session_ingestion_mode`, `20261204090100_create_warmer_tables`, `20261204090200_add_audit_actions_warmer`, `20261204090300_add_warmer_plan_presets`, `20261204090500_seed_warmer_scripts`.
+- `20261204090000_add_session_ingestion_mode`, `20261204090100_create_warmer_tables`, `20261204090200_add_audit_actions_warmer`, `20261204090300_add_warmer_plan_presets`, `20261204090500_seed_warmer_scripts` `20261204090600_add_warmer_checkout_redirect_links` (seis `/redirect/warmer-*`).
 
 ### Changed
 
