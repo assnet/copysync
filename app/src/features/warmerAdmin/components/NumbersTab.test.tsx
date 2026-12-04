@@ -166,6 +166,22 @@ describe('NumbersTab', () => {
     expect(svc.setTenantPlan).not.toHaveBeenCalled();
   });
 
+  it('recarregar a página mantém o plano escolhido; cancelar esquece', async () => {
+    svc.getExtraNumbers.mockResolvedValue(access());
+    const user = userEvent.setup();
+    const open = () => renderWithTheme(<PrivacyProvider><MemoryRouter initialEntries={[WARMER_RELEASE_PATH]}><NumbersTab /></MemoryRouter></PrivacyProvider>);
+    const max = { name: r.planOption('MAX', 15) };
+    const first = open();
+    await user.click(await screen.findByRole('button', max));
+    first.unmount();
+    const second = open();
+    expect(await screen.findByRole('button', { ...max, pressed: true })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: warmerSharedStrings.cancel }));
+    second.unmount();
+    open();
+    expect(await screen.findByRole('button', { ...max, pressed: false })).toBeInTheDocument();
+  });
+
   it('suspender avisa que os números pausam antes de chamar a API', async () => {
     svc.getExtraNumbers.mockResolvedValue(access());
     const user = userEvent.setup();

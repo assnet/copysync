@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components';
 import { useTenant } from '@/contexts/TenantContext';
 import { Blurred, useBlur } from '@/features/privacy';
 import { WARMER_PLAN_CATALOG } from '@/features/warmer/plans/catalog';
+import { usePersistedState } from '@/hooks/usePersistedState';
 import { adminWarmerService } from '@/services/adminWarmer.service';
 import { warmerErrorMessage } from '../errors';
 import { useServerSearch } from '../hooks/useServerSearch';
@@ -47,8 +48,10 @@ interface FormProps {
 /** Monte com `key` da conta: escolhas de uma nunca valem para outra. */
 function ReleaseForm({ tenantId, view, onDone, onReload, onClose }: FormProps) {
   const current = planBySlug(view.planSlug);
-  const [plan, setPlan] = useState<WarmerPlanSlug | null>(current?.planSlug ?? null);
-  const [extrasText, setExtrasText] = useState(String(view.extraNumbers));
+  // Recarregar a página não perde a escolha; concluir ou cancelar limpa.
+  const [draft, setDraft, clearDraft] = usePersistedState<{ plan?: WarmerPlanSlug; extras?: string }>(`warmerAdmin.release.${tenantId}`, {}, { version: 1 });
+  const plan = planBySlug(draft.plan ?? null)?.planSlug ?? current?.planSlug ?? null;
+  const extrasText = draft.extras ?? String(view.extraNumbers);
   const [saving, setSaving] = useState(false);
   const [suspending, setSuspending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +77,7 @@ function ReleaseForm({ tenantId, view, onDone, onReload, onClose }: FormProps) {
     }
     try {
       await adminWarmerService.setExtraNumbers(tenantId, extras);
+      clearDraft();
       onDone(view.productActive ? s.done.saved : s.done.released);
     } catch (err) {
       setError(planChanged ? s.extrasFailed : warmerErrorMessage(err));
@@ -88,6 +92,7 @@ function ReleaseForm({ tenantId, view, onDone, onReload, onClose }: FormProps) {
     setError(null);
     try {
       await adminWarmerService.setTenantPlan(tenantId, { status: 'INACTIVE' });
+      clearDraft();
       onDone(s.done.suspended);
     } catch (err) {
       setError(warmerErrorMessage(err));
@@ -123,7 +128,7 @@ function ReleaseForm({ tenantId, view, onDone, onReload, onClose }: FormProps) {
               color="primary"
               value={plan}
               disabled={saving}
-              onChange={(_, next: WarmerPlanSlug | null) => next && setPlan(next)}
+              onChange={(_, next: WarmerPlanSlug | null) => next && setDraft((prev) => ({ ...prev, plan: next }))}
               aria-labelledby="warmer-release-plan"
             >
               {WARMER_PLAN_CATALOG.map((p) => (
@@ -139,7 +144,7 @@ function ReleaseForm({ tenantId, view, onDone, onReload, onClose }: FormProps) {
           <TextField
             label={s.extras}
             value={extrasText}
-            onChange={(e) => setExtrasText(e.target.value)}
+            onChange={(e) => setDraft((prev) => ({ ...prev, extras: e.target.value }))}
             error={extras === null}
             helperText={extras === null ? s.extrasInvalid : s.extrasHelp}
             inputProps={{ inputMode: 'numeric' }}
@@ -160,7 +165,7 @@ function ReleaseForm({ tenantId, view, onDone, onReload, onClose }: FormProps) {
         {view.productActive && (
           <Button color="error" onClick={() => setSuspending(true)} disabled={saving} sx={{ mr: 'auto' }}>{s.suspend}</Button>
         )}
-        <Button onClick={onClose} disabled={saving}>{warmerSharedStrings.cancel}</Button>
+        <Button onClick={() => { clearDraft(); onClose(); }} disabled={saving}>{warmerSharedStrings.cancel}</Button>
         <Button type="submit" form="warmer-release-form" variant="contained" disabled={!canSave}>
           {saving ? s.saving : view.productActive ? s.save : s.release}
         </Button>
