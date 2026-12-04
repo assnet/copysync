@@ -8,7 +8,7 @@ import { adminWarmerService } from '@/services/adminWarmer.service';
 import { usePolledRead } from '../../hooks/usePolledRead';
 import { buildMapModel } from '../../map/mapModel';
 import { formatServerTime } from '../../numberFormat';
-import { WARMER_ADMIN_PATH } from '../../paths';
+import { WARMER_RELEASE_PATH } from '../../paths';
 import { warmerAdminStrings as S } from '../../strings';
 import { warmerMapStrings as M } from '../../strings/map';
 import type { WarmerMapWindow } from '../../types';
@@ -124,7 +124,7 @@ export default function MapTab() {
         icon={<AppIcon icon={Waypoints} size="lg" />}
         title={M.empty.title}
         description={M.empty.text}
-        action={<Button variant="contained" component={Link} to={`${WARMER_ADMIN_PATH}/numbers`}>{M.empty.action}</Button>}
+        action={<Button variant="contained" component={Link} to={WARMER_RELEASE_PATH}>{M.empty.action}</Button>}
       />
     );
   }

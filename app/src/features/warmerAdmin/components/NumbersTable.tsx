@@ -24,7 +24,7 @@ interface Props {
   items: WarmerAdminNumber[];
   onOpen: (number: WarmerAdminNumber) => void;
   onAction: (number: WarmerAdminNumber, action: WarmerNumberAction) => void;
-  onExtras: (number: WarmerAdminNumber) => void;
+  onRelease: (number: WarmerAdminNumber) => void;
   onOnlyTenant: (number: WarmerAdminNumber) => void;
 }
 
@@ -58,7 +58,7 @@ function RowMenu({ number, ...on }: { number: WarmerAdminNumber } & Omit<Props, 
           </MenuItem>
         ))}
         <Divider />
-        <MenuItem onClick={pick(() => on.onExtras(number))}>{s.menu.extras}</MenuItem>
+        <MenuItem onClick={pick(() => on.onRelease(number))}>{s.menu.release}</MenuItem>
         <MenuItem onClick={pick(() => on.onOnlyTenant(number))}>{s.menu.onlyTenant}</MenuItem>
       </Menu>
     </Box>

@@ -1,23 +1,25 @@
 import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Button, Stack } from '@mui/material';
-import { Flame, SearchX } from 'lucide-react';
+import { Box, Button, Stack } from '@mui/material';
+import { Building2, Flame, SearchX } from 'lucide-react';
 import { AppIcon, ConfirmDialog } from '@/components';
+import { useTenant } from '@/contexts/TenantContext';
 import { useBlur } from '@/features/privacy';
 import { formatInternationalPhone } from '@/features/sessions/utils';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import { adminWarmerService } from '@/services/adminWarmer.service';
 import { asApiError, warmerErrorMessage } from '../errors';
 import { useCursorList } from '../hooks/useCursorList';
-import { WARMER_NUMBER_PARAM } from '../paths';
+import { WARMER_NUMBER_PARAM, WARMER_RELEASE_ACTIVE, WARMER_RELEASE_PARAM } from '../paths';
 import { warmerNumbersStrings } from '../strings/numbers';
+import { warmerReleaseStrings } from '../strings/release';
 import { warmerSharedStrings } from '../strings/shared';
 import type { WarmerAdminNumber, WarmerNumberAction } from '../types';
 import { CursorListFrame } from './CursorListFrame';
-import { ExtraNumbersDialog } from './ExtraNumbersDialog';
 import { NumberDrawer } from './NumberDrawer';
 import { EMPTY_NUMBER_FILTERS, NumbersFilters, type NumbersFilterState } from './NumbersFilters';
 import { NumbersTable } from './NumbersTable';
+import { ReleaseTenantDialog } from './ReleaseTenantDialog';
 import { RestrictionsSection } from './RestrictionsSection';
 import { Toast, type ToastMessage } from './Toast';
 
@@ -29,21 +31,38 @@ export default function NumbersTab() {
   const [params, setParams] = useSearchParams();
   const openId = params.get(WARMER_NUMBER_PARAM);
   const [pending, setPending] = useState<{ number: WarmerAdminNumber; action: WarmerNumberAction } | null>(null);
-  const [extrasFor, setExtrasFor] = useState<{ id: string; name: string } | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [version, setVersion] = useState(0);
   const blurPhone = useBlur('warmerAdmin.phone');
+  const { activeTenantId, loadTenants } = useTenant();
 
   const { tenantName: _label, ...query } = filters;
   const list = useCursorList<WarmerAdminNumber>(JSON.stringify(query), (cursor) => adminWarmerService.listNumbers(query, cursor));
   const changeFilters = useCallback((patch: Partial<NumbersFilterState>) => setFilters((prev) => ({ ...prev, ...patch })), [setFilters]);
 
-  const openNumber = (id: string | null) => setParams((prev) => {
+  const setParam = (name: string, value: string | null) => setParams((prev) => {
     const next = new URLSearchParams(prev);
-    if (id) next.set(WARMER_NUMBER_PARAM, id);
-    else next.delete(WARMER_NUMBER_PARAM);
+    if (value === null) next.delete(name);
+    else next.set(name, value);
     return next;
   });
+  const openNumber = (id: string | null) => setParam(WARMER_NUMBER_PARAM, id);
+
+  // Vazio = aberto sem conta escolhida; ausente = fechado.
+  const releaseParam = params.get(WARMER_RELEASE_PARAM);
+  const releaseId = (releaseParam === WARMER_RELEASE_ACTIVE ? activeTenantId : releaseParam) || null;
+  const openRelease = (tenantId: string | null) => setParam(WARMER_RELEASE_PARAM, tenantId);
+  const onRelease = (number: WarmerAdminNumber) => openRelease(number.tenantId);
+  const releaseButton = (
+    <Button
+      variant="contained"
+      startIcon={<AppIcon icon={Building2} size="sm" />}
+      onClick={() => openRelease(WARMER_RELEASE_ACTIVE)}
+      sx={{ minHeight: 44 }}
+    >
+      {warmerReleaseStrings.open}
+    </Button>
+  );
 
   const run = async () => {
     if (!pending) return;
@@ -68,8 +87,9 @@ export default function NumbersTab() {
   };
 
   const filtered = Object.values(query).some(Boolean);
+  /** O próprio estado vazio traz o botão de liberar. */
+  const isEmpty = list.items.length === 0 && !filtered && !list.loading && !list.error;
   const onAction = (number: WarmerAdminNumber, action: WarmerNumberAction) => setPending({ number, action });
-  const onExtras = (number: WarmerAdminNumber) => setExtrasFor({ id: number.tenantId, name: number.tenantName });
   const copy = pending && {
     ...s.actions[pending.action],
     ...(pending.action === 'PAUSE' && pending.number.status === 'PAUSED' ? s.pauseLocked : {}),
@@ -78,6 +98,7 @@ export default function NumbersTab() {
   return (
     <Stack gap={3} sx={{ minWidth: 0 }}>
       <Stack gap={2} sx={{ minWidth: 0 }}>
+        {!isEmpty && <Box sx={{ display: 'flex', justifyContent: { sm: 'flex-end' }, '& > *': { flex: { xs: 1, sm: 'none' } } }}>{releaseButton}</Box>}
         <NumbersFilters value={filters} onChange={changeFilters} />
         <CursorListFrame
           list={list}
@@ -87,13 +108,13 @@ export default function NumbersTab() {
               icon: <AppIcon icon={SearchX} size="lg" />,
               action: <Button sx={{ mt: 1 }} onClick={() => changeFilters(EMPTY_NUMBER_FILTERS)}>{warmerSharedStrings.clearFilters}</Button>,
             }
-            : { title: s.empty.title, description: s.empty.description, icon: <AppIcon icon={Flame} size="lg" /> }}
+            : { title: s.empty.title, description: s.empty.description, icon: <AppIcon icon={Flame} size="lg" />, action: releaseButton }}
         >
           <NumbersTable
             items={list.items}
             onOpen={(n) => openNumber(n.id)}
             onAction={onAction}
-            onExtras={onExtras}
+            onRelease={onRelease}
             onOnlyTenant={(n) => changeFilters({ tenantId: n.tenantId, tenantName: n.tenantName })}
           />
         </CursorListFrame>
@@ -101,7 +122,7 @@ export default function NumbersTab() {
 
       <RestrictionsSection version={version} onOpenNumber={openNumber} />
 
-      <NumberDrawer numberId={openId} version={version} onClose={() => openNumber(null)} onAction={onAction} onExtras={onExtras} />
+      <NumberDrawer numberId={openId} version={version} onClose={() => openNumber(null)} onAction={onAction} onRelease={onRelease} />
 
       {pending && copy && (
         <ConfirmDialog
@@ -115,13 +136,19 @@ export default function NumbersTab() {
           onClose={() => setPending(null)}
         />
       )}
-      {extrasFor && (
-        <ExtraNumbersDialog
-          tenant={extrasFor}
-          onClose={() => setExtrasFor(null)}
-          onSaved={() => {
-            setExtrasFor(null);
-            setToast({ severity: 'success', text: s.extras.saved });
+      {releaseParam !== null && (
+        <ReleaseTenantDialog
+          tenantId={releaseId}
+          tenantName={list.items.find((n) => n.tenantId === releaseId)?.tenantName}
+          onSelect={(id) => openRelease(id ?? '')}
+          onClose={() => openRelease(null)}
+          onDone={(text) => {
+            openRelease(null);
+            setToast({ severity: 'success', text });
+            setVersion((v) => v + 1);
+            void list.reload();
+            // O menu de produtos lê o acesso da lista de contas.
+            void loadTenants().catch(() => undefined);
           }}
         />
       )}

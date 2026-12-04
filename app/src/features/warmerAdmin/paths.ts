@@ -22,6 +22,11 @@ export function activeWarmerAdminTab(pathname: string): WarmerAdminTabId {
 /** Parâmetro da URL com o id do número: abre o detalhe em Números e filtra em Trocas. */
 export const WARMER_NUMBER_PARAM = 'numberId';
 
+/** Parâmetro da URL que abre "Liberar conta" em Números: `1` = conta ativa; senão, o id da conta. */
+export const WARMER_RELEASE_PARAM = 'release';
+export const WARMER_RELEASE_ACTIVE = '1';
+export const WARMER_RELEASE_PATH = `${WARMER_ADMIN_PATH}/numbers?${WARMER_RELEASE_PARAM}=${WARMER_RELEASE_ACTIVE}`;
+
 export function warmerNumberPath(numberId: string): string {
   return `${WARMER_ADMIN_PATH}/numbers?${WARMER_NUMBER_PARAM}=${encodeURIComponent(numberId)}`;
 }

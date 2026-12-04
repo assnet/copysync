@@ -1,0 +1,43 @@
+const n = (value: number) => value.toLocaleString('pt-BR');
+const numbers = (count: number) => (count === 1 ? '1 número' : `${n(count)} números`);
+
+export const warmerReleaseStrings = {
+  open: 'Liberar conta',
+  title: 'Aquecedor na conta',
+  intro: 'Libere, troque o plano ou suspenda o Aquecedor de uma conta.',
+  tenant: 'Conta',
+  tenantHelp: 'Escolha uma das suas contas. Para outra, cole o ID dela e aperte Enter.',
+  tenantMissing: 'Escolha uma conta para continuar.',
+  byId: (id: string) => `ID ${id}`,
+  notFound: 'Nenhuma conta com esse ID.',
+  status: 'Situação',
+  active: 'Liberado',
+  inactive: 'Não liberado',
+  currentPlan: 'Plano atual',
+  /** Vagas que não batem com nenhum plano da vitrine. */
+  customPlan: (count: number) => `${numbers(count)} no plano`,
+  used: 'Vagas em uso',
+  usedValue: (used: number, limit: number) => `${n(used)} de ${n(limit)}`,
+  plan: 'Plano',
+  numbers,
+  planOption: (name: string, count: number) => `${name}: ${numbers(count)}`,
+  planMissing: 'Escolha um plano para liberar.',
+  extras: 'Números extras',
+  extrasHelp: 'Vagas além das do plano, de 0 a 500.',
+  extrasInvalid: 'Use um número inteiro de 0 a 500.',
+  total: (count: number) => `A conta fica com ${count === 1 ? '1 vaga' : `${n(count)} vagas`}.`,
+  below: (used: number, total: number) => `A conta usa ${n(used)} e ficaria com ${n(total)}. Os números a mais serão pausados por limite do plano.`,
+  manual: 'A liberação por aqui não tem prazo: só termina quando alguém suspender.',
+  release: 'Liberar conta',
+  save: 'Salvar',
+  saving: 'Salvando…',
+  suspend: 'Suspender',
+  suspendTitle: 'Suspender o Aquecedor desta conta?',
+  suspendDescription: 'Todos os números da conta pausam em alguns minutos e o cliente perde o acesso à tela. Nada é apagado: ao liberar de novo, os números voltam.',
+  done: {
+    released: 'Conta liberada.',
+    saved: 'Alterações salvas.',
+    suspended: 'Aquecedor suspenso nesta conta. Os números pausam em alguns minutos.',
+  },
+  extrasFailed: 'O plano foi salvo, mas os números extras não. Tente salvar de novo.',
+} as const;

@@ -78,11 +78,11 @@ export const warmerNumbersStrings = {
   menu: {
     details: 'Ver detalhes',
     onlyTenant: 'Ver só esta conta',
-    extras: 'Números extras da conta',
+    release: 'Plano e vagas da conta',
   },
   empty: {
     title: 'Nenhum número no aquecedor',
-    description: 'Os números aparecem aqui quando um cliente liga o aquecimento de uma sessão.',
+    description: 'Libere o Aquecedor para uma conta. Os números aparecem aqui quando o cliente ligar o aquecimento de uma sessão.',
     filteredTitle: 'Nenhum número com esses filtros',
   },
   actions,
@@ -121,7 +121,7 @@ export const warmerNumbersStrings = {
     with: 'com',
     restrictions: 'Sinais de restrição',
     restrictionsEmpty: 'Nenhum sinal registrado.',
-    openExtras: 'Números extras da conta',
+    release: 'Plano e vagas da conta',
   },
   restrictions: {
     title: 'Possíveis restrições',
@@ -150,20 +150,5 @@ export const warmerNumbersStrings = {
       `Em ${window}, ${undelivered === 1 ? '1 mensagem' : `${n(undelivered)} mensagens`} de ${n(peers)} números saudáveis não ${undelivered === 1 ? 'chegou' : 'chegaram'} até ele.`,
     rateLimits: (count: number) => (count === 1 ? 'O WhatsApp limitou os envios dele 1 vez no dia.' : `O WhatsApp limitou os envios dele ${n(count)} vezes no mesmo dia.`),
     rejections: (count: number) => (count === 1 ? 'O WhatsApp recusou 1 envio.' : `O WhatsApp recusou ${n(count)} envios seguidos.`),
-  },
-  extras: {
-    title: 'Números extras da conta',
-    intro: 'Vagas além das do plano. Valem na hora, sem mexer na assinatura.',
-    field: 'Números extras',
-    help: 'De 0 a 500.',
-    invalid: 'Use um número inteiro de 0 a 500.',
-    plan: 'Vagas do plano',
-    total: 'Vagas com os extras',
-    used: 'Em uso agora',
-    noProduct: 'Esta conta está sem o Aquecedor ativo: os extras só valem quando o plano for liberado.',
-    below: (used: number, total: number) => `A conta usa ${n(used)} e ficaria com ${n(total)}. Os números a mais serão pausados por limite do plano.`,
-    save: 'Salvar',
-    saving: 'Salvando…',
-    saved: 'Números extras atualizados.',
   },
 } as const;

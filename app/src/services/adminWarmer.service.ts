@@ -89,6 +89,14 @@ export const adminWarmerService = {
     return res.data.data;
   },
 
+  /**
+   * Libera (exige `planSlug`) ou suspende o Aquecedor da conta, pela rota de produtos do super admin.
+   * 400 `VALIDATION_ERROR` · 404 `NOT_FOUND` (conta inexistente).
+   */
+  async setTenantPlan(tenantId: string, input: { status: 'ACTIVE' | 'INACTIVE'; planSlug?: string | null }): Promise<void> {
+    await apiClient.put(`/admin/tenants/${id(tenantId)}/products/WARMER`, input);
+  },
+
   async listScripts(): Promise<WarmerScript[]> {
     return (await get<{ scripts: WarmerScript[] }>('/scripts')).scripts;
   },

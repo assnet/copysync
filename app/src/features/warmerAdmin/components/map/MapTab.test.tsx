@@ -128,7 +128,7 @@ describe('MapTab', () => {
   it('sem número explica o próximo passo; sem mensagem aponta o motor', async () => {
     const { unmount } = open(exchangeMap([], []));
     expect(await screen.findByText('Nenhum número no aquecimento ainda')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ver números e contas' })).toHaveAttribute('href', '/admin/warmer/numbers');
+    expect(screen.getByRole('link', { name: 'Liberar conta' })).toHaveAttribute('href', '/admin/warmer/numbers?release=1');
     unmount();
     open(exchangeMap(nodes, []));
     expect(await screen.findByRole('link', { name: 'Ver estado do motor' })).toHaveAttribute('href', '/admin/warmer/overview');

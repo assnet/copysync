@@ -28,7 +28,7 @@ interface Props {
   version: number;
   onClose: () => void;
   onAction: (number: WarmerAdminNumber, action: WarmerNumberAction) => void;
-  onExtras: (number: WarmerAdminNumber) => void;
+  onRelease: (number: WarmerAdminNumber) => void;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -66,7 +66,7 @@ function RecentExchange({ exchange, numberId }: { exchange: WarmerExchange; numb
 }
 
 /** Detalhe do número: semana, descanso, worker, conversas recentes e sinais de restrição. Aberto pelo id da URL. */
-export function NumberDrawer({ numberId, version, onClose, onAction, onExtras }: Props) {
+export function NumberDrawer({ numberId, version, onClose, onAction, onRelease }: Props) {
   const detail = useWarmerResource(numberId, () => adminWarmerService.getNumber(numberId!), version);
   const exchanges = useWarmerResource(numberId, () => adminWarmerService.listExchanges({ numberId: numberId! }), version);
   const restrictions = useWarmerResource(numberId, () => adminWarmerService.listRestrictions({ numberId: numberId! }), version);
@@ -127,7 +127,7 @@ export function NumberDrawer({ numberId, version, onClose, onAction, onExtras }:
                   {s.actions[action].label}
                 </Button>
               ))}
-              <Button size="small" onClick={() => onExtras(number)} sx={{ minHeight: 40 }}>{d.openExtras}</Button>
+              <Button size="small" onClick={() => onRelease(number)} sx={{ minHeight: 40 }}>{d.release}</Button>
             </Stack>
           </Stack>
 

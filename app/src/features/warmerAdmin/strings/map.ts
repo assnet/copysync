@@ -52,7 +52,7 @@ export const warmerMapStrings = {
   empty: {
     title: 'Nenhum número no aquecimento ainda',
     text: 'O mapa se forma sozinho: libere o plano do Aquecedor para uma conta e peça ao cliente para ligar pelo menos dois números na tela dele.',
-    action: 'Ver números e contas',
+    action: 'Liberar conta',
   },
   wheel: {
     aria: 'Roda de trocas. Use as setas para passar de um número a outro e Enter para fixar.',

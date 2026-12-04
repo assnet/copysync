@@ -7,14 +7,17 @@ import { PrivacyProvider } from '@/features/privacy';
 
 const svc = vi.hoisted(() => ({
   listNumbers: vi.fn(), getNumber: vi.fn(), runNumberAction: vi.fn(), listRestrictions: vi.fn(), listExchanges: vi.fn(),
-  getExtraNumbers: vi.fn(), setExtraNumbers: vi.fn(),
+  getExtraNumbers: vi.fn(), setExtraNumbers: vi.fn(), setTenantPlan: vi.fn(),
 }));
+const tenant = vi.hoisted(() => ({ activeTenantId: 't1', tenants: [{ id: 't1', name: 'Loja Azul' }, { id: 't2', name: 'Loja Verde' }], loadTenants: vi.fn() }));
+vi.mock('@/contexts/TenantContext', () => ({ useTenant: () => tenant }));
 vi.mock('@/services/adminWarmer.service', () => ({ adminWarmerService: svc }));
 
 import NumbersTab from './NumbersTab';
-import { warmerNumberPath } from '../paths';
+import { WARMER_RELEASE_PATH, warmerNumberPath } from '../paths';
 import { warmerAdminStrings } from '../strings';
 import { warmerNumbersStrings as s } from '../strings/numbers';
+import { warmerReleaseStrings as r } from '../strings/release';
 import { warmerSharedStrings } from '../strings/shared';
 import { adminNumber, counters, exchange, restriction } from '../testFixtures';
 
@@ -22,11 +25,13 @@ const tab = (path = '/admin/warmer/numbers') =>
   renderWithTheme(<PrivacyProvider><MemoryRouter initialEntries={[path]}><NumbersTab /></MemoryRouter></PrivacyProvider>);
 const rows = () => screen.queryAllByTestId('warmer-number-row');
 const page = (items: unknown[], nextCursor: string | null = null) => ({ items, nextCursor });
+const access = (over = {}) => ({ tenantId: 't1', productActive: true, planNumbers: 5, extraNumbers: 0, slots: { used: 2, limit: 5 }, ...over });
 const NO_FILTER = { tenantId: '', status: '', pauseReason: '', breakerState: '', search: '' };
 
 beforeEach(() => {
   window.sessionStorage.clear();
   window.localStorage.clear();
+  tenant.loadTenants.mockResolvedValue(undefined);
   svc.listNumbers.mockResolvedValue(page([adminNumber()]));
   svc.listRestrictions.mockResolvedValue(page([]));
   svc.listExchanges.mockResolvedValue(page([]));
@@ -117,24 +122,66 @@ describe('NumbersTab', () => {
     expect(svc.getNumber).toHaveBeenCalledWith('n1');
   });
 
-  it('números extras: recusa valor inválido, avisa quando vai faltar vaga e grava', async () => {
-    const view = { tenantId: 't1', productActive: true, planNumbers: 1, extraNumbers: 3, slots: { used: 3, limit: 4 } };
-    svc.getExtraNumbers.mockResolvedValue(view);
-    svc.setExtraNumbers.mockResolvedValue({ ...view, extraNumbers: 0 });
+  it('estado vazio leva a liberar a conta ativa', async () => {
+    svc.listNumbers.mockResolvedValue(page([]));
+    svc.getExtraNumbers.mockResolvedValue(access({ productActive: false, planNumbers: 0, extraNumbers: 0, slots: { used: 0, limit: 0 } }));
+    const user = userEvent.setup();
+    tab();
+    await user.click(await screen.findByRole('button', { name: r.open }));
+    const dialog = within(await screen.findByRole('dialog', { name: r.title }));
+    expect(dialog.getByRole('combobox', { name: r.tenant })).toHaveValue('Loja Azul');
+    expect(await dialog.findByText(r.planMissing)).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: r.release })).toBeDisabled();
+    await user.click(dialog.getByRole('button', { name: r.planOption('PRO', 5) }));
+    await user.click(dialog.getByRole('button', { name: r.release }));
+    expect(svc.setTenantPlan).toHaveBeenCalledWith('t1', { status: 'ACTIVE', planSlug: 'WARMER_PRO' });
+    expect(svc.setExtraNumbers).toHaveBeenCalledWith('t1', 0);
+    expect(await screen.findByText(r.done.released)).toBeInTheDocument();
+    expect(tenant.loadTenants).toHaveBeenCalled();
+  });
+
+  it('conta já liberada: só os extras mudam, com aviso de vaga faltando', async () => {
+    svc.getExtraNumbers.mockResolvedValue(access({ planNumbers: 1, extraNumbers: 3, slots: { used: 3, limit: 4 } }));
     const user = userEvent.setup();
     tab();
     await user.click(await screen.findByRole('button', { name: s.table.menu }));
-    await user.click(screen.getByRole('menuitem', { name: s.menu.extras }));
-    const field = await screen.findByRole('textbox', { name: s.extras.field });
+    await user.click(screen.getByRole('menuitem', { name: s.menu.release }));
+    const field = await screen.findByRole('textbox', { name: r.extras });
     await user.clear(field);
     await user.type(field, '501');
-    expect(screen.getByText(s.extras.invalid)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: s.extras.save })).toBeDisabled();
+    expect(screen.getByText(r.extrasInvalid)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: r.save })).toBeDisabled();
     await user.clear(field);
     await user.type(field, '0');
-    expect(screen.getByText(s.extras.below(3, 1))).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: s.extras.save }));
+    expect(screen.getByText(r.below(3, 1))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: r.save }));
     expect(svc.setExtraNumbers).toHaveBeenCalledWith('t1', 0);
-    expect(await screen.findByText(s.extras.saved)).toBeInTheDocument();
+    expect(svc.setTenantPlan).not.toHaveBeenCalled();
+  });
+
+  it('suspender avisa que os números pausam antes de chamar a API', async () => {
+    svc.getExtraNumbers.mockResolvedValue(access());
+    const user = userEvent.setup();
+    tab(WARMER_RELEASE_PATH);
+    await user.click(await screen.findByRole('button', { name: r.suspend }));
+    const confirm = within(await screen.findByRole('dialog', { name: r.suspendTitle }));
+    expect(confirm.getByText(r.suspendDescription)).toBeInTheDocument();
+    expect(svc.setTenantPlan).not.toHaveBeenCalled();
+    await user.click(confirm.getByRole('button', { name: r.suspend }));
+    expect(svc.setTenantPlan).toHaveBeenCalledWith('t1', { status: 'INACTIVE' });
+    expect(await screen.findByText(r.done.suspended)).toBeInTheDocument();
+  });
+
+  it('aceita o id de uma conta fora da lista e explica quando não existe', async () => {
+    svc.getExtraNumbers.mockResolvedValueOnce(access()).mockRejectedValueOnce({ status: 404, code: 'NOT_FOUND' });
+    const user = userEvent.setup();
+    tab(WARMER_RELEASE_PATH);
+    const field = await screen.findByRole('combobox', { name: r.tenant });
+    await screen.findByRole('button', { name: r.suspend });
+    await user.clear(field);
+    await user.type(field, 'cm-outra{Enter}');
+    expect(await screen.findByText(r.notFound)).toBeInTheDocument();
+    expect(svc.getExtraNumbers).toHaveBeenLastCalledWith('cm-outra');
+    expect(screen.queryByRole('button', { name: r.suspend })).not.toBeInTheDocument();
   });
 });
