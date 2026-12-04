@@ -19,7 +19,7 @@ export const saverAccountsStrings = {
     source: 'Origem',
     sourceHint: 'Quem liberou o Saver: o suporte, à mão, ou a cobrança, pela assinatura.',
     usage: 'Uso do plano',
-    usageHint: 'Quanto a conta já usou de cada limite do plano.',
+    usageHint: 'Grupos salvos e leituras do dia contra o limite do plano. Os contatos da conta aparecem em Gerenciar.',
     sessions: 'Sessões',
     sessionsHint: 'Sessões de WhatsApp conectadas, do total da conta.',
     sessionsValue: (connected: number, total: number) => `${n(connected)} de ${n(total)}`,
@@ -41,6 +41,10 @@ export const saverAccountsStrings = {
     aria: (label: string, used: number, limit: number | null) =>
       limit === null ? `${label}: ${n(used)}, sem limite` : `${label}: ${n(used)} de ${n(limit)}`,
     full: 'No limite',
+    /** Contagem de contatos que a API não devolveu. */
+    unavailable: 'Indisponível agora',
+    calculating: 'Calculando…',
+    unavailableHelp: 'A contagem de contatos demorou demais e não veio. O resto da conta está certo; abra de novo em instantes.',
   },
   empty: {
     title: 'Nenhuma conta tem o Saver',

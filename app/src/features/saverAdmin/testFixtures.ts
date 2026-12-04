@@ -28,7 +28,7 @@ export const overview = (over: Partial<SaverAdminOverview> = {}): SaverAdminOver
 export const account = (over: Partial<SaverAdminAccountRow> = {}): SaverAdminAccountRow => ({
   id: 't1', tenantId: 't1', name: 'Loja Azul', slug: 'loja-azul', tenantStatus: 'ACTIVE',
   product: { status: 'ACTIVE', planSlug: 'SAVER_PRO', source: 'ADMIN', expiresAt: null, inactiveSince: null, updatedAt: '2026-12-01T12:00:00.000Z' },
-  usage: { groups: { used: 7, limit: 50 }, contacts: { used: 1830, limit: 50_000 }, scansLast24h: { used: 3, limit: 100 } },
+  usage: { groups: { used: 7, limit: 50 }, contacts: { used: null, limit: 50_000 }, scansLast24h: { used: 3, limit: 100 } },
   autoRefreshEnabled: true,
   sessions: { total: 2, connected: 1 },
   lastExtractionAt: '2026-12-03T22:10:00.000Z',
@@ -36,8 +36,18 @@ export const account = (over: Partial<SaverAdminAccountRow> = {}): SaverAdminAcc
 });
 
 export const accountDetail = (over: Partial<SaverAdminAccountDetail> = {}): SaverAdminAccountDetail => {
-  const { id: _id, ...base } = account();
-  return { ...base, affiliatePlanSlug: null, queue: { pending: 0, failedLast24h: 0 }, pausedSessions: 0, recentExtractions: [], ...over };
+  const { id: _id, ...row } = account();
+  const base = { ...row, usage: { ...row.usage, contacts: { used: 1830, limit: 50_000 } } };
+  return {
+    ...base,
+    contactsUnavailable: false,
+    planLimits: [
+      { planSlug: 'SAVER_LITE', groups: 10, contacts: 10_000, groupScansPerDay: 20, autoRefreshEnabled: false },
+      { planSlug: 'SAVER_PRO', groups: 50, contacts: 50_000, groupScansPerDay: 100, autoRefreshEnabled: true },
+      { planSlug: 'SAVER_MAX', groups: null, contacts: null, groupScansPerDay: 500, autoRefreshEnabled: true },
+    ],
+    affiliatePlanSlug: null, queue: { pending: 0, failedLast24h: 0 }, pausedSessions: 0, recentExtractions: [], ...over,
+  };
 };
 
 /** Iguais aos padrões da API. */

@@ -74,7 +74,6 @@ function Usage({ account }: { account: SaverAdminAccountRow }) {
   return (
     <Stack gap={0.75} sx={{ minWidth: 0 }}>
       <UsageBar label={u.groups} usage={account.usage.groups} inactive={inactive} />
-      <UsageBar label={u.contacts} usage={account.usage.contacts} inactive={inactive} />
       <UsageBar label={u.scans} usage={account.usage.scansLast24h} inactive={inactive} />
     </Stack>
   );

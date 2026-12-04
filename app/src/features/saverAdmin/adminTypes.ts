@@ -61,10 +61,25 @@ export interface SaverAdminAccount {
   tenantStatus: SaverTenantStatus;
   /** `null` só no detalhe: a conta nunca teve o Saver. */
   product: SaverAccountProduct | null;
-  usage: { groups: SaverUsage; contacts: SaverUsage; scansLast24h: SaverUsage };
+  /** `contacts.used` nulo = não calculado: sempre na lista; no detalhe, só com `contactsUnavailable`. */
+  usage: { groups: SaverUsage; contacts: SaverContactsUsage; scansLast24h: SaverUsage };
   autoRefreshEnabled: boolean;
   sessions: { total: number; connected: number };
   lastExtractionAt: string | null;
+}
+
+export interface SaverContactsUsage {
+  used: number | null;
+  limit: number | null;
+}
+
+/** Limites que o plano dá hoje (preset gravado na API, editável em `/admin/plan-entitlements`). `null` = sem limite. */
+export interface SaverPlanLimits {
+  planSlug: string;
+  groups: number | null;
+  contacts: number | null;
+  groupScansPerDay: number | null;
+  autoRefreshEnabled: boolean;
 }
 
 /** Linha da lista: `id` = `tenantId`, que é a chave das listas por cursor. */
@@ -82,6 +97,10 @@ export interface SaverAccountFilters {
 }
 
 export interface SaverAdminAccountDetail extends SaverAdminAccount {
+  /** A contagem de contatos passou do tempo máximo; o resto da conta é válido. */
+  contactsUnavailable: boolean;
+  /** LITE, PRO, MAX. */
+  planLimits: SaverPlanLimits[];
   affiliatePlanSlug: string | null;
   queue: { pending: number; failedLast24h: number };
   pausedSessions: number;

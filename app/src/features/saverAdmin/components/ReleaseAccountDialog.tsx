@@ -9,7 +9,7 @@ import { formatDateTime } from '@/features/warmerAdmin/tabFormat';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import { saverAdminService } from '@/services/saverAdmin.service';
 import { saverAdminErrorMessage } from '../adminErrors';
-import type { SaverAdminAccountDetail, SaverPlanSlug, SaverTenantMatch } from '../adminTypes';
+import type { SaverAdminAccountDetail, SaverPlanLimits, SaverPlanSlug, SaverTenantMatch } from '../adminTypes';
 import { n, saverAreaStrings as S } from '../strings/area';
 import { saverAccountsStrings } from '../strings/accounts';
 
@@ -54,10 +54,14 @@ function ReleaseForm({ tenantId, view, onDone, onClose }: FormProps) {
   const planChanged = chosen !== null && (!productActive || chosen.planSlug !== current?.planSlug);
   const canSave = !saving && planChanged;
   const paidByBilling = productActive && product?.source === 'BILLING';
-  const below = chosen && planChanged
+  // Limites reais de cada plano (preset da API); o catálogo da vitrine só dá o nome.
+  const limitsOf = (planSlug: string): SaverPlanLimits | undefined => view.planLimits?.find((p) => p.planSlug === planSlug);
+  const chosenLimits = chosen ? limitsOf(chosen.planSlug) : undefined;
+  const below = chosenLimits && planChanged
     ? (['groups', 'contacts'] as const).flatMap((key) => {
-      const limit = chosen.limits[key];
-      return limit !== null && usage[key].used > limit ? [s.below(s.belowLabels[key], usage[key].used, limit)] : [];
+      const limit = chosenLimits[key];
+      const used = usage[key].used;
+      return limit !== null && used !== null && used > limit ? [s.below(s.belowLabels[key], used, limit)] : [];
     })
     : [];
 
@@ -74,7 +78,11 @@ function ReleaseForm({ tenantId, view, onDone, onClose }: FormProps) {
     }
   };
 
-  const usageText = (key: 'groups' | 'contacts' | 'scansLast24h') => (productActive ? u.value(usage[key].used, usage[key].limit) : n(usage[key].used));
+  const usageText = (key: 'groups' | 'contacts' | 'scansLast24h') => {
+    const { used, limit } = usage[key];
+    if (used === null) return view.contactsUnavailable ? u.unavailable : u.calculating;
+    return productActive ? u.value(used, limit) : n(used);
+  };
 
   return (
     <>
@@ -114,17 +122,20 @@ function ReleaseForm({ tenantId, view, onDone, onClose }: FormProps) {
               onChange={(_, next: SaverPlanSlug | null) => next && setDraft({ plan: next })}
               aria-labelledby="saver-release-plan"
             >
-              {SAVER_PLAN_CATALOG.map((p) => (
-                <ToggleButton
-                  key={p.planSlug}
-                  value={p.planSlug}
-                  aria-label={s.planOption(p.name, s.groups(p.limits.groups), s.contacts(p.limits.contacts))}
-                  sx={{ flexDirection: 'column', minHeight: 64, lineHeight: 1.3, px: 0.5 }}
-                >
-                  <strong>{p.name}</strong>
-                  <Typography component="span" variant="caption" sx={{ textTransform: 'none' }}>{s.groups(p.limits.groups)}</Typography>
-                </ToggleButton>
-              ))}
+              {SAVER_PLAN_CATALOG.map((p) => {
+                const limits = limitsOf(p.planSlug);
+                return (
+                  <ToggleButton
+                    key={p.planSlug}
+                    value={p.planSlug}
+                    aria-label={limits ? s.planOption(p.name, s.groups(limits.groups), s.contacts(limits.contacts)) : p.name}
+                    sx={{ flexDirection: 'column', minHeight: 64, lineHeight: 1.3, px: 0.5 }}
+                  >
+                    <strong>{p.name}</strong>
+                    {limits && <Typography component="span" variant="caption" sx={{ textTransform: 'none' }}>{s.groups(limits.groups)}</Typography>}
+                  </ToggleButton>
+                );
+              })}
             </ToggleButtonGroup>
             {chosen === null && <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.75 }}>{s.planMissing}</Typography>}
           </Box>
@@ -134,6 +145,7 @@ function ReleaseForm({ tenantId, view, onDone, onClose }: FormProps) {
           ) : (
             <Alert severity="warning"><AlertTitle>{s.manualTitle}</AlertTitle>{s.manual}</Alert>
           )}
+          {view.contactsUnavailable && <Alert severity="info">{u.unavailableHelp}</Alert>}
           {below.map((text) => <Alert key={text} severity="warning">{text}</Alert>)}
           {error && <Alert severity="error" role="alert">{error}</Alert>}
         </Stack>

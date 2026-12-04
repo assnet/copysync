@@ -33,7 +33,7 @@ beforeEach(() => {
 describe('AccountsTab do Saver', () => {
   it('lista a conta com plano, origem e uso × limite legível', async () => {
     svc.listAccounts.mockResolvedValue({
-      items: [account({ usage: { groups: { used: 50, limit: 50 }, contacts: { used: 1830, limit: null }, scansLast24h: { used: 3, limit: 100 } } })],
+      items: [account({ usage: { groups: { used: 50, limit: 50 }, contacts: { used: null, limit: null }, scansLast24h: { used: 3, limit: 100 } } })],
       nextCursor: null,
     });
     tab();
@@ -42,7 +42,8 @@ describe('AccountsTab do Saver', () => {
     expect(row.getByText('PRO')).toBeInTheDocument();
     expect(row.getByText(S.sources.ADMIN.label)).toBeInTheDocument();
     expect(row.getByText(`50 de 50 · ${s.usage.full}`)).toBeInTheDocument();
-    expect(row.getByText('1.830 · sem limite')).toBeInTheDocument();
+    // Contatos não entram na lista (a API não conta por página): só em Gerenciar.
+    expect(row.queryByText(s.usage.contacts)).not.toBeInTheDocument();
     expect(row.getByRole('progressbar', { name: s.usage.aria(s.usage.scans, 3, 100) })).toHaveAttribute('aria-valuenow', '3');
   });
 
@@ -123,6 +124,33 @@ describe('AccountsTab do Saver', () => {
     await user.click(within(screen.getByRole('dialog', { name: r.suspendTitle })).getByRole('button', { name: r.suspend }));
     expect(svc.setTenantPlan).toHaveBeenCalledWith('t1', { status: 'INACTIVE' });
     expect(await screen.findByText(r.done.suspended)).toBeInTheDocument();
+  });
+
+  it('limites dos planos e o aviso de uso acima vêm da API, não do catálogo da vitrine', async () => {
+    const detail = accountDetail({ usage: { groups: { used: 7, limit: 50 }, contacts: { used: 1830, limit: 50_000 }, scansLast24h: { used: 3, limit: 100 } } });
+    svc.getAccount.mockResolvedValue({ ...detail, planLimits: detail.planLimits.map((p) => (p.planSlug === 'SAVER_LITE' ? { ...p, groups: 5, contacts: 1_000 } : p)) });
+    const user = userEvent.setup();
+    tab('/admin/saver/accounts?release=t1');
+    const d = await dialog();
+    expect(await d.findByText('1.830 de 50.000')).toBeInTheDocument();
+    await user.click(d.getByRole('button', { name: r.planOption('LITE', r.groups(5), r.contacts(1_000)) }));
+    expect(d.getByText(r.below(r.belowLabels.groups, 7, 5))).toBeInTheDocument();
+    expect(d.getByText(r.below(r.belowLabels.contacts, 1830, 1_000))).toBeInTheDocument();
+  });
+
+  it('contagem de contatos indisponível: o diálogo abre, avisa e não compara contatos com o plano', async () => {
+    svc.getAccount.mockResolvedValue(accountDetail({
+      contactsUnavailable: true,
+      usage: { groups: { used: 7, limit: 50 }, contacts: { used: null, limit: 50_000 }, scansLast24h: { used: 3, limit: 100 } },
+    }));
+    const user = userEvent.setup();
+    tab('/admin/saver/accounts?release=t1');
+    const d = await dialog();
+    expect(await d.findByText(s.usage.unavailable)).toBeInTheDocument();
+    expect(d.getByText(s.usage.unavailableHelp)).toBeInTheDocument();
+    await user.click(d.getByRole('button', { name: /^LITE/ }));
+    expect(d.getByRole('button', { name: r.save })).toBeEnabled();
+    expect(d.queryByText(/contatos e o plano escolhido/)).not.toBeInTheDocument();
   });
 
   it('suspender conta que paga pela cobrança avisa que a assinatura liga o Saver de novo', async () => {
