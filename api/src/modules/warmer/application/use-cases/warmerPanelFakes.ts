@@ -5,7 +5,8 @@ import type { WarmerAdminNumberRow } from '../../domain/contracts/IWarmerAdminRe
 import type { WarmerSessionRef } from '../../domain/contracts/IWarmerSessionReader';
 import type { WarmerDailyCounters, WarmerNumber } from '../../domain/entities/WarmerEntities';
 import { WarmerBreakerState, WarmerNumberStatus } from '../../domain/enums/WarmerEnums';
-import { DEFAULT_ENGINE_SETTINGS, type WarmerEngineSettings } from '../../domain/services/engineSettings';
+import type { WarmerEngineSettings } from '../../domain/services/engineSettings';
+import { fixtureEngineSettings } from '../../domain/services/engineSettingsFixture';
 import type { WarmerActor } from './warmerActor';
 
 /** 12h em São Paulo: longe da virada do dia. */
@@ -31,7 +32,7 @@ export const counters = (over: Partial<WarmerDailyCounters> = {}): WarmerDailyCo
 });
 
 export const engineSettings = (over: Partial<WarmerEngineSettings> = {}): WarmerEngineSettings => ({
-  ...structuredClone(DEFAULT_ENGINE_SETTINGS), enabled: true, ...over,
+  ...fixtureEngineSettings(), enabled: true, ...over,
 });
 
 export const settingsRepo = (settings: WarmerEngineSettings | null = engineSettings()) => ({

@@ -35,7 +35,8 @@ import {
   WarmerRestrictionResolution,
 } from '../../domain/enums/WarmerEnums';
 import { CLOSED_BREAKER } from '../../domain/services/circuitBreaker';
-import { DEFAULT_ENGINE_SETTINGS, type WarmerEngineSettings } from '../../domain/services/engineSettings';
+import type { WarmerEngineSettings } from '../../domain/services/engineSettings';
+import { fixtureEngineSettings } from '../../domain/services/engineSettingsFixture';
 import type { ComposeWarmerDialogueInput, WarmerDialogueContentResult } from '../ports/IWarmerDialogueContent';
 import type { WarmerNotificationRequest } from '../ports/IWarmerNotificationTrigger';
 import { DetectWarmerRestrictionUseCase } from './DetectWarmerRestrictionUseCase';
@@ -69,7 +70,7 @@ const later = (a: Date | null, b: Date) => (a && a > b ? a : b);
  */
 export class WarmerWorld {
   now = NOON;
-  settings: WarmerEngineSettings = { ...structuredClone(DEFAULT_ENGINE_SETTINGS), enabled: true };
+  settings: WarmerEngineSettings = fixtureEngineSettings({ enabled: true });
   settingsUpdatedAt = new Date(0);
   numbers = new Map<string, WarmerNumber>();
   sessions = new Map<string, FakeSession>();

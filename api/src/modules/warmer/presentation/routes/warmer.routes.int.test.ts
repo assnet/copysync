@@ -83,8 +83,8 @@ describe('audiência e produto', () => {
     await openAudience(true);
     const first = await call('GET', '/warmer/overview');
     expect(first).toMatchObject({ status: 200, data: { slots: { limit: 1 } } });
-    // Plano das fases: só a faixa de dias (WARM-16).
-    expect(first.data.plan.phases[0]).toEqual({ phase: 1, fromDay: 1, untilDay: 3 });
+    // Plano das fases: só a faixa de dias (WARM-16); sem configuração salva, valem os padrões.
+    expect(first.data.plan.phases[0]).toEqual({ phase: 1, fromDay: 1, untilDay: DEFAULT_ENGINE_SETTINGS.phases[0]!.untilDay });
     expect(first.data.plan.phases.at(-1)).toMatchObject({ untilDay: null });
     expect((await call('GET', '/warmer/access')).data).toEqual({ visible: true });
     // Conta sem o produto, e conta liberada de que o usuário não é membro.

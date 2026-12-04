@@ -11,6 +11,7 @@ import type { WarmerNotificationRequest } from '../modules/warmer/application/po
 import type { WarmerNumber } from '../modules/warmer/domain/entities/WarmerEntities';
 import { warmerDayKey } from '../modules/warmer/domain/services/activeWindow';
 import { DEFAULT_ENGINE_SETTINGS, type WarmerEngineSettings } from '../modules/warmer/domain/services/engineSettings';
+import { fixtureEngineSettings } from '../modules/warmer/domain/services/engineSettingsFixture';
 import { seededRng } from '../modules/warmer/domain/services/rampPolicy';
 import { WarmerExecutorJob } from '../modules/warmer/infrastructure/jobs/WarmerExecutorJob';
 import { WarmerEngineListener } from '../modules/warmer/infrastructure/listeners/WarmerEngineListener';
@@ -52,7 +53,8 @@ async function world(settings: Partial<WarmerEngineSettings>, seed: string) {
   }
   const previous = await warmerContainer.settings.get();
   await warmerContainer.settings.save(
-    { ...DEFAULT_ENGINE_SETTINGS, enabled: true, content: { ...DEFAULT_ENGINE_SETTINGS.content, aiPercent: 0 }, ...settings },
+    // Rampa e janela fixas: o dia simulado (08:00 + 14 h) e os volumes esperados dependem delas.
+    { ...fixtureEngineSettings(), enabled: true, content: { ...DEFAULT_ENGINE_SETTINGS.content, aiPercent: 0 }, ...settings },
     null,
     previous?.updatedAt ?? null,
   );

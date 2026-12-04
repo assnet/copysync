@@ -51,7 +51,7 @@ export const DEFAULT_ENGINE_SETTINGS: WarmerEngineSettings = {
   enabled: false,
   strategy: WarmerStrategy.COVERAGE,
   allowSameTenantPairs: true,
-  activeHours: { startMinute: 480, endMinute: 1320, weekdaysMask: 127 },
+  activeHours: { startMinute: 360, endMinute: 1410, weekdaysMask: 127 },
   turnsPerDialogue: [2, 8],
   delays: {
     readSeconds: [4, 90],
@@ -59,11 +59,13 @@ export const DEFAULT_ENGINE_SETTINGS: WarmerEngineSettings = {
     typingCharsPerSecond: [3, 7],
     betweenDialoguesMinutes: [12, 90],
   },
+  // Subida de 30 dias, como o dono configurou em produção (2026-12-04).
   phases: [
-    { untilDay: 3, messagesPerDay: [8, 16], newPartnersPerDay: 2, mediaPercent: 0 },
-    { untilDay: 7, messagesPerDay: [16, 35], newPartnersPerDay: 4, mediaPercent: 5 },
-    { untilDay: 14, messagesPerDay: [30, 60], newPartnersPerDay: 6, mediaPercent: 10 },
-    { untilDay: null, messagesPerDay: [20, 45], newPartnersPerDay: 4, mediaPercent: 10 },
+    { untilDay: 5, messagesPerDay: [6, 12], newPartnersPerDay: 2, mediaPercent: 0 },
+    { untilDay: 12, messagesPerDay: [12, 25], newPartnersPerDay: 3, mediaPercent: 2 },
+    { untilDay: 21, messagesPerDay: [25, 45], newPartnersPerDay: 6, mediaPercent: 3 },
+    { untilDay: 30, messagesPerDay: [35, 60], newPartnersPerDay: 9, mediaPercent: 4 },
+    { untilDay: null, messagesPerDay: [40, 75], newPartnersPerDay: 4, mediaPercent: 6 },
   ],
   maxDialoguesPerPairPerDay: 2,
   timeouts: { deliverySeconds: 600, replySeconds: 1800, sendingSeconds: 180 },

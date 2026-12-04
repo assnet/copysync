@@ -35,6 +35,17 @@ export function onHeat(theme: Theme): string {
   return theme.palette.mode === 'dark' ? '#1c1206' : '#ffffff';
 }
 
+/** Fundo de ação em destaque (botão, opção selecionada): só paradas com 4,5:1 contra o texto de `onHeat`. */
+export function heatCta(theme: Theme): string {
+  const [from, to] = theme.palette.mode === 'dark' ? [0, 0.6] : [0.5, 1];
+  return `linear-gradient(135deg, ${heatAt(theme, from)} 0%, ${heatAt(theme, to)} 100%)`;
+}
+
+/** Texto e ícone na cor do calor sobre o papel (4,5:1 nos dois modos). */
+export function heatText(theme: Theme): string {
+  return theme.palette.mode === 'dark' ? '#fbbf24' : '#b0440a';
+}
+
 /** Trecho ainda não percorrido. */
 export function trackColor(theme: Theme): string {
   return alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.14 : 0.1);
@@ -63,4 +74,10 @@ export const flicker = keyframes({
   '30%': { transform: 'scale(1.1, 1.16) rotate(-4deg)' },
   '55%': { transform: 'scale(0.96, 1.04) rotate(3deg)' },
   '80%': { transform: 'scale(1.06, 1.12) rotate(-2deg)' },
+});
+/** Sinal que corre de um ponto ao outro (o pai define a largura do trilho). */
+export const travel = keyframes({
+  '0%': { opacity: 0, transform: 'translateX(0)' },
+  '15%, 85%': { opacity: 1 },
+  '100%': { opacity: 0, transform: 'translateX(var(--travel, 40px))' },
 });

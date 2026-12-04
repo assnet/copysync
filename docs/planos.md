@@ -11,12 +11,28 @@ checkout, suporte): `.specs/features/plans-modal/spec.md`. Este doc registra o q
 | Página `/affiliates/plans` (`/plans` redireciona com a query) | `app/src/pages/plans/PlansPage.tsx` | Hero (banner) + 3 cards + faixa de confiança + nota; no celular os cards viram carrossel por deslize (`SwipeCards`, `app/src/components/`) abrindo no PRO (`recommended`) |
 | Catálogo de vitrine | `app/src/features/plans/catalog.ts` | Slug, nome, tagline, preço de/por, benefícios (com `hint` para Tooltip), limites |
 | Textos | `app/src/features/plans/strings.ts` | pt-BR, chaves semânticas; `formatPrice` com `Intl.NumberFormat` |
-| Componentes | `features/plans/components/` | `PlansHero`, `PlanCard`, `ChannelLimitsTable`, `PlansTrustStrip`, `GuaranteeSeal` |
+| Componentes | `features/plans/components/` | `PlansHero`, `PlanCard`, `ChannelLimitsTable`, `PlansTrustStrip` (montados sobre o kit abaixo) |
+| Kit das vitrines | `app/src/components/planShowcase/` | Compartilhado entre produtos: `ShowcaseHero`, `GuaranteeSeal`, `BillingPeriodToggle`, `ShowcasePlanFrame`, `ShowcasePrice`, `TrustStrip`, `motion.ts`, `strings.ts` |
 | Teste | `features/plans/catalog.test.ts` | 3 planos, 1 recomendado, preço por < de, limites crescentes, limites por canal = presets da API |
 
 Referência visual: `pulsosocial_api/lp-pulsosocial/src/components/Pricing.tsx` e a extensão do Pulso. Estrutura copiada
 (hero com coroa, selo de garantia, card recomendado com moldura em gradiente, faixa de confiança); cores só do tema
 (`primary` → `secondary` no gradiente, `alpha()`), sem hex fixo fora do selo dourado.
+
+## Kit das vitrines (app 0.133.0)
+
+A vitrine de Afiliados e a do Aquecedor (`/warmer/plans`, [`aquecedor-de-chip.md`](aquecedor-de-chip.md)) usam as mesmas
+peças de `app/src/components/planShowcase/`. Vitrine de produto novo começa por elas, não por cópia.
+
+- O kit só recebe cor por propriedade (`tint`, `gradient`, `accent`, `onGradient`): Afiliados passa `primary` → `secondary`;
+  o Aquecedor passa a escala de calor de `features/warmer/warmerStyle.ts`. Sem cor de produto dentro do kit.
+- `strings.ts` do kit guarda o que é igual em toda vitrine: período, rótulos de preço, faixa de confiança e a **garantia de
+  7 dias** (`plansStrings.guarantee`/`period`/`trust` apontam para lá). Mudou a promessa, muda nesse arquivo, uma vez.
+- `ShowcasePrice`: `strike` (preço "de") e `savings` são opcionais. Só passar `strike` quando existe preço anterior real.
+- `GuaranteeSeal` gera os ids do SVG por instância (`useId`): dois selos na mesma página, um oculto no celular, não quebram
+  o gradiente do outro.
+- Mexeu no kit → conferir as duas vitrines em claro/escuro, 1280 e 375. Os testes de `features/plans/components/` e
+  `components/planShowcase/planShowcase.test.tsx` travam o comportamento.
 
 ## Margem de infraestrutura (app 0.108.0)
 
@@ -83,7 +99,7 @@ regra: o preço nunca vai à API; tenant sem plano do catálogo fica sem margem.
 - **Caçador de Ofertas** (MAX, `exclusive: true`, sem `spotlight`): `offer_hunter_enabled` e `offer_hunter_finds_per_day`
   (10/dia) em `FIXED_MIN_PLAN`/`SUBSCRIPTION_LIMIT_KEYS`; liberar para outro plano pelo admin → atualizar este texto
   de vitrine ([`cacador-de-ofertas.md`](cacador-de-ofertas.md)).
-- **Animações** (`components/planMotion.ts`): entrada escalonada (`index` do card, `fill-mode: backwards` para não
+- **Animações** (`components/planShowcase/motion.ts`): entrada escalonada (`index` do card, `fill-mode: backwards` para não
   prender o `transform` do hover), troca de preço por `key`, moldura do recomendado fluindo. Só
   `transform`/`opacity`/`background-position`; tudo desligado em `prefers-reduced-motion`. Sem ícone de brilho.
 - **Preço**: "/mês" e "cobrado …" ficam ao lado do número, centralizados na altura dele (`alignItems: center`).

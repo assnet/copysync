@@ -31,6 +31,15 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.108.3] — 2026-12-04 — Aquecedor: padrões do motor iguais à configuração de produção
+
+### Changed
+
+#### Backend (api/) — `warmer` ([`docs/aquecedor-de-chip.md`](../docs/aquecedor-de-chip.md))
+
+- **`modules/warmer/domain/services/engineSettings.ts`** — `DEFAULT_ENGINE_SETTINGS` passa a ser a configuração que o dono salvou em produção em 2026-12-04: subida de 30 dias em 5 fases (até o dia 5, 12, 21, 30 e manutenção; 6–12, 12–25, 25–45, 35–60 e 40–75 mensagens/dia; 2/3/6/9/4 contatos novos/dia; mídia 0/2/3/4/6 %) e janela 06:00–23:30. `enabled` segue `false`. Quem já salvou a configuração não muda: o padrão só vale sem linha gravada, para campo ausente ou em linha inválida.
+- **`modules/warmer/domain/services/engineSettingsFixture.ts`** (novo) — rampa (viradas nos dias 3, 7 e 14) e janela (08:00–22:00) fixas dos testes de regra; `warmerEngineFakes.ts`, `warmerPanelFakes.ts`, `rampPolicy.test.ts`, `engineSettings.test.ts` e `app/warmerEngine.int.test.ts` deixam de depender dos padrões, que ganham um teste próprio. Nenhuma asserção removida.
+
 ## [0.108.2] — 2026-12-03 — Aquecedor: plano de fases no resumo da conta (app 0.132.0)
 
 ### Added

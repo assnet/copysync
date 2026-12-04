@@ -4,6 +4,8 @@
  * sem nome de marca (white label).
  */
 
+import { planShowcaseStrings as shared } from '@/components/planShowcase/strings';
+
 const whole = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const cents = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -63,36 +65,17 @@ export const plansStrings = {
     sheinTooltip: 'Shein: disponível no plano MAX',
   },
 
-  period: {
-    groupLabel: 'Período de cobrança',
-    monthly: 'Mensal',
-    annual: 'Anual',
-    discount: (percent: number) => `−${percent}%`,
-  },
+  /** Período e garantia são comuns a todas as vitrines (`components/planShowcase/strings.ts`). */
+  period: shared.period,
 
-  guarantee: {
-    ribbon: 'Garantia',
-    days: '7',
-    daysLabel: 'dias',
-    aria: '7 dias de garantia. Não gostou? Devolvemos 100% do valor pago, sem perguntas.',
-  },
+  guarantee: shared.guarantee,
 
   card: {
-    recommended: 'Mais escolhido',
+    ...shared.card,
     exclusive: 'Exclusivo',
     /** Chip do benefício em destaque (`PlanBenefit.spotlight`). */
     newBadge: 'Novidade',
-    perMonth: '/mês',
-    billedMonthly: 'cobrado mensalmente',
-    billedAnnually: 'cobrado anualmente',
     from: (value: string) => `de ${value}`,
-    savingsPerMonth: (value: string) => `economize ${value}/mês`,
-    savingsPerYear: (value: string) => `economize ${value}/ano`,
-    cta: (planName: string) => `Assinar ${planName}`,
-    /** Nome acessível do botão: avisa que o pagamento abre em nova aba. */
-    ctaNewTab: (planName: string) => `Assinar ${planName} (abre o pagamento em nova aba)`,
-    ctaHint: 'Sem fidelidade. Cancele quando quiser.',
-    fit: 'Ideal para',
     everythingFrom: (planName: string) => `Tudo do ${planName}`,
   },
 
@@ -119,13 +102,7 @@ export const plansStrings = {
     hint: 'Quantas etiquetas da sua conta de afiliado você pode usar nos links das ofertas.',
   },
 
-  trust: {
-    securePayment: 'Pagamento seguro e criptografado',
-    cancelAnytime: 'Cancele quando quiser',
-    humanSupport: 'Suporte humano de verdade',
-    guarantee: '7 dias de garantia, 100% de volta',
-    upgradeAnytime: 'Faça upgrade a qualquer momento',
-  },
+  trust: shared.trust,
 
   footnote: 'Limites de uso se aplicam. Preços e planos sujeitos a alteração.',
 };

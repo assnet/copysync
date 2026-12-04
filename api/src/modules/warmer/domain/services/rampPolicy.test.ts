@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ENGINE_SETTINGS } from './engineSettings';
+import { FIXTURE_PHASES } from './engineSettingsFixture';
 import { dailyMessageCap, rampDay, rampPlan, resolveRampPhase, seededRng } from './rampPolicy';
 
-const { phases, health } = DEFAULT_ENGINE_SETTINGS;
+const phases = FIXTURE_PHASES;
+const { health } = DEFAULT_ENGINE_SETTINGS;
 const cap = (patch: Partial<Parameters<typeof dailyMessageCap>[0]> = {}) =>
   dailyMessageCap({ numberId: 'n1', dayKey: '2026-12-03', phase: phases[0]!, healthScore: 100, ...patch }, health);
 
@@ -64,7 +66,7 @@ describe('seededRng', () => {
 
 describe('rampPlan', () => {
   it('devolve só a faixa de dias de cada fase, com a última sem fim', () => {
-    const plan = rampPlan(DEFAULT_ENGINE_SETTINGS.phases);
+    const plan = rampPlan(phases);
     expect(plan).toEqual([
       { phase: 1, fromDay: 1, untilDay: 3 },
       { phase: 2, fromDay: 4, untilDay: 7 },
@@ -74,6 +76,6 @@ describe('rampPlan', () => {
   });
 
   it('fase única é a manutenção desde o dia 1', () => {
-    expect(rampPlan([{ ...DEFAULT_ENGINE_SETTINGS.phases[3]! }])).toEqual([{ phase: 1, fromDay: 1, untilDay: null }]);
+    expect(rampPlan([{ ...phases[3]! }])).toEqual([{ phase: 1, fromDay: 1, untilDay: null }]);
   });
 });

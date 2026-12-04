@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ENGINE_SETTINGS, parseEngineSettings, validateEngineSettings, type WarmerEngineSettings } from './engineSettings';
+import { fixtureEngineSettings } from './engineSettingsFixture';
+import { rampPlan } from './rampPolicy';
 
-/** Padrões com uma alteração (`mutate` recebe cópia). */
+/** Configuração dos testes (rampa e janela fixas) com uma alteração. */
 function settings(mutate: (s: any) => void): unknown {
-  const copy = structuredClone(DEFAULT_ENGINE_SETTINGS);
+  const copy = fixtureEngineSettings();
   mutate(copy);
   return copy;
 }
@@ -17,6 +19,18 @@ describe('validateEngineSettings', () => {
   it('aceita os padrões e mantém o motor desligado', () => {
     expect(validateEngineSettings(DEFAULT_ENGINE_SETTINGS)).toEqual({ ok: true, value: DEFAULT_ENGINE_SETTINGS });
     expect(DEFAULT_ENGINE_SETTINGS.enabled).toBe(false);
+  });
+
+  it('padrão: subida de 30 dias em 5 fases, janela das 06:00 às 23:30', () => {
+    expect(rampPlan(DEFAULT_ENGINE_SETTINGS.phases)).toEqual([
+      { phase: 1, fromDay: 1, untilDay: 5 },
+      { phase: 2, fromDay: 6, untilDay: 12 },
+      { phase: 3, fromDay: 13, untilDay: 21 },
+      { phase: 4, fromDay: 22, untilDay: 30 },
+      { phase: 5, fromDay: 31, untilDay: null },
+    ]);
+    expect(DEFAULT_ENGINE_SETTINGS.phases.map((p) => p.messagesPerDay)).toEqual([[6, 12], [12, 25], [25, 45], [35, 60], [40, 75]]);
+    expect(DEFAULT_ENGINE_SETTINGS.activeHours).toEqual({ startMinute: 360, endMinute: 1410, weekdaysMask: 127 });
   });
 
   it.each<[string, (s: any) => void]>([
