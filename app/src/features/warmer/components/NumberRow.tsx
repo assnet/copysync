@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { Box, Button, Chip, CircularProgress, IconButton, Paper, Switch, Tooltip, Typography, useTheme } from '@mui/material';
 import { ArrowLeftRight, CircleMinus, Flame, MessageCircle, Play, QrCode, Trash2 } from 'lucide-react';
 import { Link as RouterLink } from 'react-router-dom';
@@ -7,10 +7,13 @@ import { SUPPORT_CHAT_PATH } from '@/features/platformLinks/links';
 import { Blurred, useBlur } from '@/features/privacy';
 import { WARMER_PLANS_PATH } from '@/features/products';
 import { formatInternationalPhone } from '@/features/sessions/utils';
+import { buildJourney } from '../journey';
 import { isSwitchLocked, isWarmingOn, needsConnection, statusKeyOf } from '../rules';
 import { warmerStrings } from '../strings';
-import type { WarmerSessionItem } from '../types';
+import type { WarmerPlan, WarmerSessionItem } from '../types';
+import { warmWash } from '../warmerStyle';
 import { NumberStatusChip } from './NumberStatusChip';
+import { PhaseJourney } from './PhaseJourney';
 
 const t = warmerStrings.row;
 
@@ -19,6 +22,8 @@ export type RowAction = 'toggle' | 'connect' | 'resume' | 'useCurrentPhone' | 'r
 
 interface Props {
   item: WarmerSessionItem;
+  /** Fases planejadas; sem plano válido, a linha mostra só dia e fase. */
+  plan?: WarmerPlan | null;
   /** false = operador: só lê. */
   canManage: boolean;
   busy: boolean;
@@ -26,7 +31,7 @@ interface Props {
 }
 
 /** Uma sessão de WhatsApp da conta. Nunca mostra contador, parceiro nem nota (WARM-16). */
-export function NumberRow({ item, canManage, busy, onAction }: Props) {
+export function NumberRow({ item, plan, canManage, busy, onAction }: Props) {
   const theme = useTheme();
   const guidanceId = useId();
   const blurName = useBlur('warmer.sessionName');
@@ -36,6 +41,9 @@ export function NumberRow({ item, canManage, busy, onAction }: Props) {
   const { hint, guidance } = warmerStrings.status[status];
   const on = isWarmingOn(number);
   const locked = isSwitchLocked(item);
+  const day = number?.day;
+  const journey = useMemo(() => (day === undefined ? null : buildJourney(plan, day)), [plan, day]);
+  const moving = status === 'WARMING';
 
   const actions = !canManage ? [] : [
     status === 'RESTRICTED' && (
@@ -78,8 +86,22 @@ export function NumberRow({ item, canManage, busy, onAction }: Props) {
     : number && { action: 'remove' as const, title: t.remove, aria: t.removeAria(name), icon: CircleMinus };
 
   return (
-    <Paper variant="outlined" component="li" aria-busy={busy} sx={{ p: 2, borderRadius: 3, display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: { xs: 1, sm: 1.5 } }}>
+    <Paper
+      variant="outlined"
+      component="li"
+      aria-busy={busy}
+      data-status={status}
+      sx={{ position: 'relative', overflow: 'hidden', p: 2, borderRadius: 3, display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}
+    >
+      {/* Brilho morno só de quem está aquecendo; some devagar ao parar. */}
+      <Box
+        aria-hidden
+        sx={{
+          position: 'absolute', inset: 0, pointerEvents: 'none', background: warmWash(theme, journey ? journey.percent / 100 : 0),
+          opacity: moving ? 1 : 0, transition: 'opacity 420ms ease', '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+        }}
+      />
+      <Box sx={{ position: 'relative', display: 'flex', alignItems: 'flex-start', gap: { xs: 1, sm: 1.5 } }}>
         <Box
           role="img"
           aria-label={t.channel}
@@ -136,12 +158,14 @@ export function NumberRow({ item, canManage, busy, onAction }: Props) {
             <Chip size="small" variant="outlined" tabIndex={0} icon={<AppIcon icon={Flame} size="sm" />} label={t.dedicated} sx={{ '& .MuiChip-icon': { ml: 0.75 } }} />
           </Tooltip>
         )}
-        {number && (
+        {number && !journey && (
           <Tooltip title={t.dayPhaseTooltip} describeChild enterTouchDelay={0}>
             <Typography variant="body2" color="text.secondary" component="span" tabIndex={0}>{t.dayPhase(number.day, number.phase)}</Typography>
           </Tooltip>
         )}
       </Box>
+
+      {journey && <PhaseJourney journey={journey} moving={moving} showStopped={!guidance} />}
 
       {guidance && <Typography id={guidanceId} variant="body2" color="text.secondary">{hint}</Typography>}
       {actions.length > 0 && <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>{actions}</Box>}

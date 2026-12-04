@@ -6,7 +6,7 @@ import { serviceUpdatingStrings } from '@/components';
 import { PrivacyProvider } from '@/features/privacy';
 import { sessionStrings } from '@/features/sessions/strings';
 import { renderWithTheme } from '@/test/renderWithTheme';
-import type { WarmerNumber, WarmerOverview, WarmerSessionItem } from '../types';
+import type { WarmerNumber, WarmerOverview, WarmerPlan, WarmerSessionItem } from '../types';
 
 const svc = vi.hoisted(() => ({
   getOverview: vi.fn(), acceptTerm: vi.fn(), enable: vi.fn(), setActive: vi.fn(), remove: vi.fn(),
@@ -27,8 +27,11 @@ const warming: WarmerNumber = { id: 'n1', state: 'WARMING', pauseReason: null, d
 const item = (over: Partial<WarmerSessionItem> = {}): WarmerSessionItem => ({
   sessionId: 's1', name: 'Vendas', phone: '5511999990000', sessionStatus: 'CONNECTED', dedicated: false, number: null, unavailableReason: null, ...over,
 });
+const plan: WarmerPlan = {
+  phases: [{ phase: 1, fromDay: 1, untilDay: 3 }, { phase: 2, fromDay: 4, untilDay: 7 }, { phase: 3, fromDay: 8, untilDay: 14 }, { phase: 4, fromDay: 15, untilDay: null }],
+};
 const overview = (rows: WarmerSessionItem[], over: Partial<WarmerOverview> = {}): WarmerOverview => ({
-  slots: { used: 2, limit: 5 }, term: { version: s.term.version, accepted: true }, canManage: true, sessions: rows, ...over,
+  slots: { used: 2, limit: 5 }, term: { version: s.term.version, accepted: true }, canManage: true, plan, sessions: rows, ...over,
 });
 const apiError = (code: string, meta?: Record<string, unknown>) => Object.assign(new Error(code), { code, meta });
 
@@ -60,7 +63,11 @@ describe('lista', () => {
     expect(await screen.findByText(s.slots.used(2, 5))).toBeInTheDocument();
     expect(screen.getByText('+55 (11) 99999-0000')).toBeInTheDocument();
     expect(screen.getByText(s.status.WARMING.label)).toBeInTheDocument();
-    expect(screen.getByText('Dia 4 · Fase 2')).toBeInTheDocument();
+    // Mostrador da evolução: dia até a manutenção, fase e o que vem a seguir
+    expect(screen.getByRole('progressbar', { name: s.journey.label })).toHaveAttribute('aria-valuetext', 'Dia 4 de 14 até a manutenção. Fase 2 de 4.');
+    expect(screen.getByText('A fase 3 começa em 4 dias.')).toBeInTheDocument();
+    expect(screen.getByTestId('account-summary')).toHaveTextContent(s.summary.warming(1));
+    expect(screen.getByRole('img', { name: `${s.slots.title}: ${s.slots.used(2, 5)}` }).querySelectorAll('[data-slot]')).toHaveLength(5);
     expect(await toggle()).toBeChecked();
     // Motivo escrito na tela, não só no Tooltip
     expect(await toggle('Novo')).toBeDisabled();
@@ -73,6 +80,13 @@ describe('lista', () => {
     page();
     expect((await screen.findByText('Vendas')).closest('[data-blurred]')).not.toBeNull();
     expect(screen.getByText('+55 (11) 99999-0000').closest('[data-blurred]')).not.toBeNull();
+  });
+
+  it('API antiga, sem o plano das fases: mostra só dia e fase', async () => {
+    svc.getOverview.mockResolvedValue({ ...overview([item({ number: warming })]), plan: undefined });
+    page();
+    expect(await screen.findByText('Dia 4 · Fase 2')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).toBeNull();
   });
 
   it('operador só lê', async () => {
@@ -90,6 +104,11 @@ describe('lista', () => {
     expect(await screen.findByText(s.empty.title)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: s.page.connectDedicated })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: s.empty.sessions })).toHaveAttribute('href', '/settings/sessions');
+    // Fases planejadas: só a faixa de dias
+    const planned = within(screen.getByRole('region', { name: s.empty.planTitle }));
+    expect(planned.getByText('Dias 4 a 7')).toBeInTheDocument();
+    expect(planned.getByText('Do dia 15 em diante')).toBeInTheDocument();
+    expect(screen.getByTestId('account-summary')).toHaveTextContent(s.summary.none);
   });
 
   it('API fora: estado de atualização; outro erro: mensagem e nova tentativa', async () => {

@@ -1,5 +1,8 @@
 import type { WarmerStatusKey } from './rules';
 
+const numbers = (n: number) => (n === 1 ? 'número' : 'números');
+const days = (n: number) => (n === 1 ? '1 dia' : `${n} dias`);
+
 /**
  * Textos do Aquecedor de Chip para o cliente (a vitrine tem os seus em `plans/strings.ts`). Sem nome de marca; o termo
  * é "sessão" e, ligada no aquecimento, "número". Nunca "banido" nem promessa contra bloqueio.
@@ -29,11 +32,16 @@ export const warmerStrings = {
     description: 'Conecte um número só para aquecer ou use uma sessão de WhatsApp que você já tem.',
     readOnlyDescription: 'Peça ao administrador da conta para conectar o primeiro número.',
     sessions: 'Ir para Sessões',
+    planTitle: 'Como o aquecimento evolui',
+    steps: ['Conecte um número', 'Ligue o aquecimento', 'Acompanhe as fases'] as const,
   },
 
   slots: {
     title: 'Vagas do plano',
-    used: (used: number, limit: number) => `${used} de ${limit} ${limit === 1 ? 'número' : 'números'}`,
+    used: (used: number, limit: number) => `${used} de ${limit} ${numbers(limit)}`,
+    legendHot: 'Vaga aquecendo',
+    legendHeld: 'Vaga ocupada, sem aquecer',
+    legendFree: 'Vaga livre',
     none: 'Nenhum plano ativo',
     noneHint: 'Escolha um plano para começar a aquecer.',
     hint: 'Pausar não libera a vaga. Para usar a vaga em outro número, remova um da lista.',
@@ -41,6 +49,40 @@ export const warmerStrings = {
     over: 'Você tem mais números do que o plano permite. Os mais recentes ficam pausados.',
     seePlans: 'Ver planos',
     seePlansTooltip: 'Compare os planos e quantos números cada um aquece.',
+  },
+
+  /** Resumo do andamento da conta: só o estado dos números, nunca volume (WARM-16). */
+  summary: {
+    none: 'Nenhum número aquecendo ainda. Ligue o primeiro para começar.',
+    warming: (n: number) => (n === 1 ? '1 número aquecendo agora.' : `${n} números aquecendo agora.`),
+    someMaintenance: (n: number) => (n === 1 ? '1 já chegou à manutenção.' : `${n} já chegaram à manutenção.`),
+    allMaintenance: (n: number) => (n === 1 ? 'O seu número já está em manutenção.' : `Os ${n} números já estão em manutenção.`),
+    resting: 'O aquecimento está em espera e volta sozinho.',
+    allStopped: 'Nenhum número aquecendo agora. Ligue um para continuar.',
+    attention: (n: number) => (n === 1 ? '1 precisa da sua atenção.' : `${n} precisam da sua atenção.`),
+  },
+
+  /** Mostrador da evolução. Só dia e fase: nada de volume (WARM-16) nem promessa contra bloqueio. */
+  journey: {
+    label: 'Evolução do aquecimento',
+    dayOf: (day: number, total: number) => `Dia ${day} de ${total}`,
+    untilMaintenance: 'até a manutenção',
+    phaseOf: (phase: number, count: number) => `Fase ${phase} de ${count}`,
+    phaseTooltip: (range: string) => `${range}. O volume de conversas cresce aos poucos, a cada fase.`,
+    phaseLabel: (phase: number) => `Fase ${phase}`,
+    maintenanceLabel: 'Manutenção',
+    maintenanceHeadline: 'Em manutenção',
+    maintenanceDay: (day: number) => `Dia ${day}`,
+    maintenanceTooltip: 'As fases de subida terminaram. O número segue conversando em ritmo estável para manter o histórico de uso.',
+    maintenanceNext: 'As fases de subida terminaram. O número segue conversando em ritmo estável.',
+    nextPhaseIn: (phase: number, n: number) => (n === 1 ? `A fase ${phase} começa amanhã.` : `A fase ${phase} começa em ${days(n)}.`),
+    maintenanceIn: (n: number) => (n === 1 ? 'A manutenção começa amanhã.' : `A manutenção começa em ${days(n)}.`),
+    stopped: 'A contagem dos dias fica parada enquanto o número não conversa.',
+    phaseRange: (phase: number, from: number, until: number) => `Fase ${phase}: do dia ${from} ao ${until}`,
+    phaseRangeSingle: (phase: number, day: number) => `Fase ${phase}: dia ${day}`,
+    maintenanceRange: (from: number) => `Manutenção: a partir do dia ${from}`,
+    daysRange: (from: number, until: number) => (from === until ? `Dia ${from}` : `Dias ${from} a ${until}`),
+    fromDayOn: (from: number) => `Do dia ${from} em diante`,
   },
 
   row: {

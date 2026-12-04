@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { Alert, Box, Button, Skeleton, Snackbar, Stack, Tooltip } from '@mui/material';
-import { Flame, Lock, Plus } from 'lucide-react';
+import { Lock, Plus } from 'lucide-react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import { AppIcon, ConfirmDialog, EmptyState, PageHeader, ServiceUpdatingState } from '@/components';
+import { AppIcon, ConfirmDialog, PageHeader, ServiceUpdatingState } from '@/components';
 import { useTenant } from '@/contexts/TenantContext';
 import { useBlur } from '@/features/privacy';
 import { WARMER_PLANS_PATH } from '@/features/products';
@@ -12,6 +12,7 @@ import { DedicatedSessionDialog } from '../components/DedicatedSessionDialog';
 import { NumberRow, type RowAction } from '../components/NumberRow';
 import { SlotsSummary } from '../components/SlotsSummary';
 import { TermDialog } from '../components/TermDialog';
+import { WarmerEmptyState } from '../components/WarmerEmptyState';
 import { describeWarmerError, type WarmerError } from '../errors';
 import { useConnectFlow } from '../hooks/useConnectFlow';
 import { useWarmerOverview } from '../hooks/useWarmerOverview';
@@ -186,9 +187,9 @@ function WarmerNumbers({ tenantId }: { tenantId: string | null }) {
       }
       return (
         <Stack spacing={2} role="status" aria-label={s.page.loading}>
-          <Skeleton variant="rounded" height={88} />
-          <Skeleton variant="rounded" height={112} />
-          <Skeleton variant="rounded" height={112} />
+          <Skeleton variant="rounded" height={148} />
+          <Skeleton variant="rounded" height={196} />
+          <Skeleton variant="rounded" height={196} />
         </Stack>
       );
     }
@@ -196,19 +197,17 @@ function WarmerNumbers({ tenantId }: { tenantId: string | null }) {
       <Stack spacing={2}>
         {error && <Alert severity="info" variant="outlined">{s.page.staleData}</Alert>}
         {!data.canManage && <Alert severity="info" icon={<AppIcon icon={Lock} size="md" />}>{s.page.readOnly}</Alert>}
-        <SlotsSummary slots={data.slots} />
+        <SlotsSummary slots={data.slots} sessions={data.sessions} plan={data.plan} />
         {data.sessions.length === 0 ? (
-          <EmptyState
-            icon={<AppIcon icon={Flame} size="lg" />}
-            title={s.empty.title}
-            description={data.canManage ? s.empty.description : s.empty.readOnlyDescription}
+          <WarmerEmptyState
+            plan={data.plan}
+            canManage={data.canManage}
             action={data.canManage && (
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
                 {dedicatedButton}
                 <Button component={RouterLink} to="/settings/sessions" sx={{ minHeight: 44 }}>{s.empty.sessions}</Button>
               </Stack>
             )}
-            sx={{ py: 6, px: 2 }}
           />
         ) : (
           <Box
@@ -217,7 +216,7 @@ function WarmerNumbers({ tenantId }: { tenantId: string | null }) {
             sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' } }}
           >
             {data.sessions.map((item) => (
-              <NumberRow key={item.sessionId} item={item} canManage={data.canManage} busy={busyId === item.sessionId} onAction={handleAction} />
+              <NumberRow key={item.sessionId} item={item} plan={data.plan} canManage={data.canManage} busy={busyId === item.sessionId} onAction={handleAction} />
             ))}
           </Box>
         )}

@@ -5,7 +5,7 @@ cresce por dia, para criar histórico de uso em chips novos. O cliente só escol
 detalhe de cada troca são do super admin. Produto `WARMER` do [acesso por produto](acesso-por-produto.md), roadmap item 19.
 Decisões do dono: `.specs/features/chip-warmer/context.md`.
 
-Estado (api 0.108.1 · app 0.131.1): **API e painel prontos**, testados com engine simulada e Postgres descartável.
+Estado (api 0.108.2 · app 0.132.0): **API e painel prontos**, testados com engine simulada e Postgres descartável.
 **Nada rodou com número real**: os itens do [roteiro de smoke](#roteiro-de-smoke) ainda são hipótese. Nasce visível só ao
 super admin e com o motor desligado.
 
@@ -207,9 +207,18 @@ Variáveis em `hubEmailMapping.ts`, **iguais** às da central: variável fora da
 
 ## Painel
 
-- **Cliente** (`features/warmer/`): `/warmer` (liga/desliga, vagas, estado, dia e fase) e `/warmer/plans`. `ADMIN` gerencia;
-  `OPERATOR` só vê. **Sem** contador, parceiro, texto ou nota. Sessão Telegram não aparece. Sessão dedicada recém-conectada
-  entra sozinha (evento, leitura da tela ou manutenção).
+- **Cliente** (`features/warmer/`): `/warmer` (liga/desliga, vagas, estado, evolução por fases) e `/warmer/plans`. `ADMIN`
+  gerencia; `OPERATOR` só vê. **Sem** contador, parceiro, texto ou nota. Sessão Telegram não aparece. Sessão dedicada
+  recém-conectada entra sozinha (evento, leitura da tela ou manutenção).
+- **Evolução do número** (`journey.ts` puro + `PhaseJourney`): trilha com um trecho por fase de subida, largura proporcional
+  aos dias, e a manutenção como marco final. Vem de `overview.plan.phases` (só `phase`, `fromDay`, `untilDay`). Textos: "Dia 5
+  de 14 até a manutenção", "Fase 2 de 4", "A fase 3 começa em 3 dias."; na manutenção, "Em manutenção" e o dia. Só o estado
+  `WARMING` fica quente e animado; os demais ficam frios, sem movimento, e avisam que a contagem dos dias para (o dia só
+  anda no 1º envio do dia). Plano ausente ou inválido (API antiga) = só "Dia · Fase", sem trilha.
+- **Cabeçalho** (`SlotsSummary`): uma marca por vaga (aquecendo / ocupada sem aquecer / livre, com legenda em texto; acima
+  de 20 vagas só o texto) e uma frase do andamento da conta, feita **só** com o estado dos números.
+- Visual em `warmerStyle.ts`: escala de calor por tema, só `transform`/`opacity`, tudo parado com `prefers-reduced-motion`.
+  Cor nunca é o único sinal (chip com ícone e texto, `role="progressbar"` com `aria-valuetext`).
 - **Super admin** (`features/warmerAdmin/`, `/admin/warmer/{map,overview,numbers,exchanges,settings,content}`; a raiz abre o
   mapa). Mapa = roda e matriz da mesma resposta, 24 h/7/30 dias, até 60 números. Cobertura = pares em que **os dois** lados
   enviaram ÷ pares possíveis.
@@ -219,7 +228,7 @@ Variáveis em `hubEmailMapping.ts`, **iguais** às da central: variável fora da
 
 ## Rotas
 
-Cliente (`/warmer`, gate `WARMER`): `GET /access` (sem gate), `GET /overview`, `POST /term-acceptances`, `POST /numbers`,
+Cliente (`/warmer`, gate `WARMER`): `GET /access` (sem gate), `GET /overview` (vagas, termo, sessões e `plan.phases`), `POST /term-acceptances`, `POST /numbers`,
 `PATCH|DELETE /numbers/:id`, `POST /numbers/:id/resume-after-restriction`, `POST /dedicated-sessions`. Conectar a dedicada usa as
 rotas comuns de `/sessions`.
 
@@ -297,7 +306,8 @@ Fechar a audiência **não para** números já habilitados: para parar, usar `en
 - Reenviar turno que falhou ou ficou preso; agendar turno com `setTimeout`; guardar ritmo em memória.
 - Planejar por worker ou mandar um worker pedir números a outro: o banco é o diretório único.
 - Mandar mensagem para número fora do conjunto, ou texto com link, telefone, oferta ou marca.
-- Devolver contador, parceiro, texto ou nota em `/warmer/*`.
+- Devolver contador, parceiro, texto ou nota em `/warmer/*`. De `plan.phases` só sai a faixa de dias: nunca `messagesPerDay`,
+  `newPartnersPerDay` nem `mediaPercent`. Nem frase na tela que prometa proteção contra bloqueio.
 - Acusar restrição por falha com um só parceiro, baixar `minDistinctPeers` de 2 ou retomar `RESTRICTED` por job.
 - Escrever "banido" ou prometer proteção contra bloqueio em tela, e-mail ou venda.
 - Suprimir no adapter; suprimir quando a leitura falha; baixar a espera de 2 min para perto dos 60 s do cache.

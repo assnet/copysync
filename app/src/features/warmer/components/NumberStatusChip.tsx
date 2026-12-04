@@ -1,4 +1,4 @@
-import { Chip, Tooltip } from '@mui/material';
+import { Chip, Tooltip, useTheme } from '@mui/material';
 import {
   ArrowLeftRight, CircleOff, Flame, Hourglass, Pause, PauseCircle, ShieldAlert, ShieldCheck, TriangleAlert, Unplug,
   type LucideIcon,
@@ -6,9 +6,11 @@ import {
 import { AppIcon } from '@/components';
 import type { WarmerStatusKey } from '../rules';
 import { warmerStrings } from '../strings';
+import { heatAt } from '../warmerStyle';
 
 const LOOK: Record<WarmerStatusKey, { icon: LucideIcon; tone: string }> = {
-  WARMING: { icon: Flame, tone: 'success.main' },
+  /** Tom vem da escala de calor, em `NumberStatusChip`. */
+  WARMING: { icon: Flame, tone: '' },
   WAITING: { icon: Hourglass, tone: 'info.main' },
   PROTECTED: { icon: ShieldCheck, tone: 'info.main' },
   DISCONNECTED: { icon: Unplug, tone: 'warning.main' },
@@ -25,7 +27,9 @@ const LOOK: Record<WarmerStatusKey, { icon: LucideIcon; tone: string }> = {
 /** Estado do número: ícone + rótulo (nunca só cor). O texto fica na cor do tema para manter contraste. */
 export function NumberStatusChip({ status }: { status: WarmerStatusKey }) {
   const { label, hint } = warmerStrings.status[status];
-  const { icon, tone } = LOOK[status];
+  const theme = useTheme();
+  const { icon } = LOOK[status];
+  const tone = status === 'WARMING' ? heatAt(theme, 0.5) : LOOK[status].tone;
   return (
     <Tooltip title={hint} arrow describeChild enterTouchDelay={0} leaveTouchDelay={6000}>
       <Chip
