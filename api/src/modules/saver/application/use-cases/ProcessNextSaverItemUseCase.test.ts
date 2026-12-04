@@ -1,11 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   ProcessNextSaverItemUseCase,
+  SAVER_BACKOFF_BASE_MS,
   SAVER_CONTACTS_ALERT_THRESHOLD,
   SAVER_DISCONNECTED_RETRY_MS,
   SAVER_ITEM_MAX_AGE_MS,
+  SAVER_MAX_ATTEMPTS,
   SAVER_PAUSE_MS,
+  SAVER_SCAN_MAX_GAP_MS,
+  SAVER_SCAN_MIN_GAP_MS,
 } from './ProcessNextSaverItemUseCase';
+import { DEFAULT_SAVER_ENGINE_SETTINGS, saverEngineTimings, type SaverEngineSettings } from '../../domain/services/saverEngineSettings';
 import { makeSaverStepHarness, member, type SaverStepHarness } from './saverTestFakes';
 import { SaverExtractionItemStatus as I, SaverExtractionStatus as E } from '../../domain/enums/SaverEnums';
 import { SessionNotConnectedError } from '../../../../shared/errors/internal/SessionErrors';
@@ -408,6 +413,102 @@ describe('ProcessNextSaverItemUseCase', () => {
     expect(extraction(h).finishedAt).toBeNull();
     await run(h, at(10_000));
     expect(extraction(h)).toMatchObject({ status: E.PARTIAL, doneGroups: 1, failedGroups: 1 });
+  });
+
+  describe('configuração do motor (super admin)', () => {
+    const withSettings = (h: SaverStepHarness, over: Partial<SaverEngineSettings>) => {
+      h.deps.settings = () => ({ ...DEFAULT_SAVER_ENGINE_SETTINGS, ...over });
+      return h;
+    };
+
+    it('os padrões da configuração são as constantes de sempre', () => {
+      expect(saverEngineTimings(DEFAULT_SAVER_ENGINE_SETTINGS)).toEqual({
+        scanMinGapMs: SAVER_SCAN_MIN_GAP_MS,
+        scanMaxGapMs: SAVER_SCAN_MAX_GAP_MS,
+        pauseMs: SAVER_PAUSE_MS,
+        maxAttempts: SAVER_MAX_ATTEMPTS,
+        backoffBaseMs: SAVER_BACKOFF_BASE_MS,
+        itemMaxAgeMs: SAVER_ITEM_MAX_AGE_MS,
+        contactsAlertThreshold: SAVER_CONTACTS_ALERT_THRESHOLD,
+      });
+    });
+
+    it('sem configuração e com a configuração padrão o passo dá o mesmo resultado', async () => {
+      const outcome = async (configured: boolean) => {
+        const h = setup(() => 0.5);
+        if (configured) withSettings(h, {});
+        h.reads.set('g1@g.us', new EngineRateLimitedError());
+        await run(h);
+        h.groups.add('g2', T);
+        h.queue.addItem({ id: 'i2', sessionId: 'sess-2', tenantId: T, groupId: 'g2' });
+        h.reads.set('g2@g.us', new Error('boom'));
+        await run(h, NOW, ['sess-2']);
+        return { states: [...h.states.states.entries()], items: h.queue.items.map((i) => ({ ...i })) };
+      };
+      expect(await outcome(true)).toEqual(await outcome(false));
+    });
+
+    it('chave geral ligada: nada é pego, a fila fica como está; desligada, retoma', async () => {
+      const h = withSettings(setup(), { extractionPaused: true });
+      h.reads.set('g1@g.us', [member('551100001')]);
+      const r = await run(h);
+      expect(r).toEqual({ processed: 0, outcomes: [], errors: [] });
+      expect(h.engineCalls).toEqual([]);
+      expect(item(h)).toMatchObject({ status: I.QUEUED, attempts: 0 });
+      expect(h.states.states.size).toBe(0);
+
+      withSettings(h, { extractionPaused: false });
+      expect((await run(h, at(60_000))).outcomes[0]!.outcome).toBe('DONE');
+    });
+
+    it('intervalo entre leituras segue a faixa configurada', async () => {
+      const low = withSettings(setup(() => 0), { scanGapSeconds: [10, 20] });
+      low.reads.set('g1@g.us', []);
+      await run(low);
+      expect(low.states.states.get(S)!.nextScanAt).toEqual(at(10_000));
+      const high = withSettings(setup(() => 0.999_999_9), { scanGapSeconds: [10, 20] });
+      high.reads.set('g1@g.us', []);
+      await run(high);
+      expect(high.states.states.get(S)!.nextScanAt).toEqual(at(20_000));
+    });
+
+    it('pausa por limite de taxa usa os minutos configurados', async () => {
+      const h = withSettings(setup(), { pauseMinutes: 45 });
+      h.reads.set('g1@g.us', new EngineRateLimitedError());
+      await run(h);
+      expect(h.states.states.get(S)!.pausedUntil).toEqual(at(45 * 60_000));
+      expect(item(h).nextAttemptAt).toEqual(at(45 * 60_000));
+    });
+
+    it('tentativas e backoff configurados: 1 tentativa falha de primeira; base 60 s dobra', async () => {
+      const one = withSettings(setup(), { maxAttempts: 1 });
+      one.reads.set('g1@g.us', new Error('boom'));
+      await run(one);
+      expect(item(one)).toMatchObject({ status: I.FAILED, attempts: 1 });
+
+      const slow = withSettings(setup(), { maxAttempts: 5, backoffBaseSeconds: 60 });
+      slow.reads.set('g1@g.us', new Error('boom'));
+      await run(slow);
+      expect(item(slow)).toMatchObject({ status: I.QUEUED, attempts: 1, nextAttemptAt: at(60_000 * 2) });
+    });
+
+    it('idade máxima configurada: item adiado mais velho que 2 h falha', async () => {
+      const h = withSettings(setup(), { itemMaxAgeHours: 2 });
+      item(h).createdAt = new Date(NOW.getTime() - 2 * 60 * 60_000);
+      h.reads.set('g1@g.us', new SessionNotConnectedError(S));
+      await run(h);
+      expect(item(h).status).toBe(I.FAILED);
+    });
+
+    it('limiar de alerta configurado', async () => {
+      const h = withSettings(setup(), { contactsAlertThreshold: 1_000 });
+      const warn = vi.fn();
+      h.deps.log = { warn } as never;
+      h.store.memberships.countDistinctContacts = async () => 999;
+      h.reads.set('g1@g.us', [member('551100001'), member('551100002')]);
+      await run(h);
+      expect(warn.mock.calls[0]![0]).toEqual({ tenantId: T, contacts: 1_001, threshold: 1_000 });
+    });
   });
 
   it('leitura vazia não marca saída de ninguém', async () => {

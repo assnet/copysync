@@ -9,30 +9,42 @@ import type { ISaverKnownContactReader } from '../../domain/contracts/ISaverKnow
 import { enrichWithKnownContacts } from '../../domain/services/enrichWithKnownContacts';
 import { mergeGroupRead, normalizeLid, normalizePhone, type SaverReadMember } from '../../domain/services/mergeGroupRead';
 import { effectiveSaverLimits, fitsSaverLimit } from '../../domain/services/saverLimits';
+import {
+  DEFAULT_SAVER_ENGINE_SETTINGS,
+  saverEngineTimings,
+  type SaverEngineSettings,
+  type SaverEngineTimings,
+} from '../../domain/services/saverEngineSettings';
 import type { IProductAccessReader } from '../../../tenants/domain/contracts/IProductAccessReader';
 import type { IEntitlementSnapshotReader } from '../../../tenants/domain/contracts/IEntitlementSnapshotReader';
 import { AppError } from '../../../../shared/errors/AppError';
 import { logger } from '../../../../shared/logger/logger';
 
-/** Ritmo por sessão: 1 grupo a cada 3–5 s (sorteio), design.md §4.3. */
+/*
+ * Os valores marcados "padrão" são configuráveis pelo super admin (`saver_engine`, `saverEngineSettings.ts`): as
+ * constantes daqui são o que vale sem configuração gravada e têm de bater com `DEFAULT_SAVER_ENGINE_SETTINGS` (teste).
+ */
+/** Padrão. Ritmo por sessão: 1 grupo a cada 3–5 s (sorteio), design.md §4.3. */
 export const SAVER_SCAN_MIN_GAP_MS = 3_000;
 export const SAVER_SCAN_MAX_GAP_MS = 5_000;
 /** Trava do item em execução; vencida, o item volta a concorrer. */
 export const SAVER_ITEM_LOCK_MS = 60_000;
 /** Sessão desconectada: item volta sem contar tentativa. */
 export const SAVER_DISCONNECTED_RETRY_MS = 60_000;
-/** Limite de taxa ou engine indisponível: pausa da sessão no Saver. */
+/** Padrão. Limite de taxa ou engine indisponível: pausa da sessão no Saver. */
 export const SAVER_PAUSE_MS = 15 * 60_000;
 /** Corrida perdida com outra gravação (outro tenant): repete logo, sem contar tentativa. */
 export const SAVER_CONFLICT_RETRY_MS = 5_000;
+/** Padrão. */
 export const SAVER_MAX_ATTEMPTS = 3;
-/** Alerta de volume (design.md §3): tenant passa disto em contatos vinculados → `warn`, sem bloquear. */
+/** Padrão. Alerta de volume (design.md §3): tenant passa disto em contatos vinculados → `warn`, sem bloquear. */
 export const SAVER_CONTACTS_ALERT_THRESHOLD = 500_000;
 /**
- * Teto de idade dos adiamentos sem tentativa (sessão desconectada, limite de taxa, conflito, leitura do
+ * Padrão. Teto de idade dos adiamentos sem tentativa (sessão desconectada, limite de taxa, conflito, leitura do
  * acesso): item pedido há mais que isso vira FAILED com o código atual, para não prender o índice de pendente.
  */
 export const SAVER_ITEM_MAX_AGE_MS = 24 * 60 * 60_000;
+/** Padrão. */
 export const SAVER_BACKOFF_BASE_MS = 30_000;
 
 /** Motivos gravados em `errorCode`/`pauseReason` (nunca texto cru do engine). */
@@ -63,6 +75,8 @@ export interface ProcessNextSaverItemDeps {
   entitlements: IEntitlementSnapshotReader;
   /** Contatos que o próprio tenant já conhece (completa número oculto e nome). Ausente = sem complemento. */
   knownContacts?: ISaverKnownContactReader;
+  /** Configuração do motor, lida a cada passo (nunca guardada). Ausente = padrões. */
+  settings?: () => SaverEngineSettings;
   /** [0, 1); injetado nos testes. */
   random?: () => number;
   /** Padrão: logger do processo. */
@@ -99,6 +113,8 @@ export interface ProcessNextSaverItemResult {
  */
 export class ProcessNextSaverItemUseCase {
   private readonly random: () => number;
+  /** Tempos do passo em curso, relidos da configuração a cada `execute`. */
+  private timings: SaverEngineTimings = saverEngineTimings(DEFAULT_SAVER_ENGINE_SETTINGS);
 
   constructor(private readonly deps: ProcessNextSaverItemDeps) {
     this.random = deps.random ?? Math.random;
@@ -107,6 +123,10 @@ export class ProcessNextSaverItemUseCase {
   async execute({ localSessionIds, now }: ProcessNextSaverItemInput): Promise<ProcessNextSaverItemResult> {
     const result: ProcessNextSaverItemResult = { processed: 0, outcomes: [], errors: [] };
     if (localSessionIds.length === 0) return result;
+    const settings = this.deps.settings?.() ?? DEFAULT_SAVER_ENGINE_SETTINGS;
+    // Chave geral: nenhum item é pego. A fila, as travas e as pausas ficam como estão.
+    if (settings.extractionPaused) return result;
+    this.timings = saverEngineTimings(settings);
     const local = new Set(localSessionIds);
     const due = (await this.deps.sessionStates.dueSessions(localSessionIds, now)).filter((id) => local.has(id));
     for (const sessionId of due) {
@@ -126,7 +146,8 @@ export class ProcessNextSaverItemUseCase {
 
   private gapMs(): number {
     const r = Math.min(Math.max(this.random(), 0), 0.999_999);
-    return SAVER_SCAN_MIN_GAP_MS + Math.floor(r * (SAVER_SCAN_MAX_GAP_MS - SAVER_SCAN_MIN_GAP_MS + 1));
+    const { scanMinGapMs, scanMaxGapMs } = this.timings;
+    return scanMinGapMs + Math.floor(r * (scanMaxGapMs - scanMinGapMs + 1));
   }
 
   private async processItem(item: SaverExtractionItem, now: Date): Promise<SaverItemOutcome> {
@@ -239,9 +260,10 @@ export class ProcessNextSaverItemUseCase {
 
   /** Só na travessia do limiar (não a cada leitura); `after` é teto (insert que virou update conta). */
   private alertVolume(tenantId: string, before: number, after: number): void {
-    if (before > SAVER_CONTACTS_ALERT_THRESHOLD || after <= SAVER_CONTACTS_ALERT_THRESHOLD) return;
+    const threshold = this.timings.contactsAlertThreshold;
+    if (before > threshold || after <= threshold) return;
     (this.deps.log ?? logger).warn(
-      { tenantId, contacts: after, threshold: SAVER_CONTACTS_ALERT_THRESHOLD },
+      { tenantId, contacts: after, threshold },
       'saver tenant contacts above alert threshold',
     );
   }
@@ -252,14 +274,15 @@ export class ProcessNextSaverItemUseCase {
       return this.requeue(item, now, SAVER_DISCONNECTED_RETRY_MS, item.attempts, null, 'DISCONNECTED', code);
     }
     if (code === 'ENGINE_RATE_LIMITED' || code === 'ENGINE_TEMPORARILY_UNAVAILABLE') {
-      const until = new Date(now.getTime() + SAVER_PAUSE_MS);
+      const { pauseMs } = this.timings;
+      const until = new Date(now.getTime() + pauseMs);
       await this.deps.sessionStates.pause(item.sessionId, item.tenantId, until, code);
       // Limite de taxa não conta tentativa. Indisponível conta: o engine também devolve isso para
       // grupo inacessível, e sem teto o item pausaria a sessão para sempre.
       const rateLimited = code === 'ENGINE_RATE_LIMITED';
       const attempts = rateLimited ? item.attempts : item.attempts + 1;
-      if (!rateLimited && attempts >= SAVER_MAX_ATTEMPTS) return this.fail(item, now, code, attempts);
-      return this.requeue(item, now, SAVER_PAUSE_MS, attempts, code, 'PAUSED');
+      if (!rateLimited && attempts >= this.timings.maxAttempts) return this.fail(item, now, code, attempts);
+      return this.requeue(item, now, pauseMs, attempts, code, 'PAUSED');
     }
     if (code === 'CONCURRENT_WRITE_CONFLICT') {
       return this.requeue(item, now, SAVER_CONFLICT_RETRY_MS, item.attempts, code, 'CONFLICT');
@@ -267,8 +290,8 @@ export class ProcessNextSaverItemUseCase {
     const errorCode = code ?? 'UNEXPECTED';
     if (code && DEFINITIVE_CODES.has(code)) return this.fail(item, now, errorCode, item.attempts + 1);
     const attempts = item.attempts + 1;
-    if (attempts >= SAVER_MAX_ATTEMPTS) return this.fail(item, now, errorCode, attempts);
-    return this.requeue(item, now, SAVER_BACKOFF_BASE_MS * 2 ** attempts, attempts, errorCode, 'RETRY');
+    if (attempts >= this.timings.maxAttempts) return this.fail(item, now, errorCode, attempts);
+    return this.requeue(item, now, this.timings.backoffBaseMs * 2 ** attempts, attempts, errorCode, 'RETRY');
   }
 
   private async fail(item: SaverExtractionItem, now: Date, errorCode: string, attempts: number): Promise<SaverItemOutcome> {
@@ -301,7 +324,7 @@ export class ProcessNextSaverItemUseCase {
     outcome: SaverItemOutcome,
     expiredCode: string = errorCode ?? 'UNEXPECTED',
   ): Promise<SaverItemOutcome> {
-    if (now.getTime() - item.createdAt.getTime() >= SAVER_ITEM_MAX_AGE_MS) return this.fail(item, now, expiredCode, attempts);
+    if (now.getTime() - item.createdAt.getTime() >= this.timings.itemMaxAgeMs) return this.fail(item, now, expiredCode, attempts);
     await this.release(item, {
       status: SaverExtractionItemStatus.QUEUED,
       attempts,

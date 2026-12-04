@@ -37,7 +37,7 @@ export interface SaverOverviewDTO {
   autoRefreshEnabled: boolean;
   permissions: SaverPermissionSet;
   config: SaverConfigDTO;
-  /** `false` = job de extração desligado neste ambiente (fila parada). */
+  /** `false` = job de extração desligado neste ambiente ou leituras pausadas pelo super admin (fila parada). */
   queueRunning: boolean;
   /** SAVER-47: super admin num tenant sem o produto; limites = preset `SAVER_MAX`. */
   pilot: boolean;
@@ -59,8 +59,8 @@ export interface GetSaverOverviewDeps {
   queue: Pick<ISaverExtractionQueue, 'countScansSince'>;
   configs: Pick<ISaverConfigRepository, 'findByTenant'>;
   exportGrants: Pick<ISaverExportGrantRepository, 'hasGrant'>;
-  /** Flag do job lida a cada chamada. */
-  queueRunning: () => boolean;
+  /** Flag do job e chave geral do super admin, lidas a cada chamada. */
+  queueRunning: () => boolean | Promise<boolean>;
   now?: () => Date;
 }
 
@@ -79,13 +79,14 @@ export class GetSaverOverviewUseCase {
     assertCanSaver(actor, 'view');
     const { tenantId } = actor;
     const now = this.deps.now?.() ?? new Date();
-    const [{ limits, pilot }, groupsUsed, contactsUsed, scansUsed, config, grants] = await Promise.all([
+    const [{ limits, pilot }, groupsUsed, contactsUsed, scansUsed, config, grants, queueRunning] = await Promise.all([
       loadSaverLimits(this.deps, actor),
       this.deps.groups.countActive(tenantId),
       this.deps.memberships.countDistinctContacts(tenantId),
       this.deps.queue.countScansSince(tenantId, new Date(now.getTime() - SAVER_SCAN_WINDOW_MS)),
       this.deps.configs.findByTenant(tenantId),
       loadSaverGrants(this.deps.exportGrants, actor),
+      this.deps.queueRunning(),
     ]);
     return {
       groups: usage(limits.groups, groupsUsed),
@@ -94,7 +95,7 @@ export class GetSaverOverviewUseCase {
       autoRefreshEnabled: limits.autoRefreshEnabled,
       permissions: saverPermissionSet(actor.role, grants),
       config: toConfigDTO(config),
-      queueRunning: this.deps.queueRunning(),
+      queueRunning,
       pilot,
     };
   }

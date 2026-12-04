@@ -32,9 +32,11 @@ export function createSaverExtractionJob(): SaverExtractionJob {
         products,
         entitlements,
         knownContacts: c.knownContacts,
+        settings: () => c.engineSettingsProvider.current(),
       });
     },
     maintenance: new CloseOrphanSaverExtractionsUseCase({ queue: c.queue }),
     lease: new PrismaJobLease(prisma),
+    settings: c.engineSettingsProvider,
   });
 }

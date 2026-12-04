@@ -19,6 +19,9 @@ import type { ISaverConfigRepository } from '../domain/contracts/ISaverConfigRep
 import type { ISaverKnownContactReader } from '../domain/contracts/ISaverKnownContactReader';
 import { PrismaSaverKnownContactReader } from './repositories/PrismaSaverKnownContactReader';
 import { env } from '../../../shared/config/env';
+import { PrismaSaverEngineSettingsRepository } from './repositories/PrismaSaverEngineSettingsRepository';
+import { RefreshingSaverEngineSettingsProvider } from './RefreshingSaverEngineSettingsProvider';
+import type { ISaverEngineSettingsProvider, ISaverEngineSettingsRepository } from '../domain/contracts/ISaverEngineSettings';
 import { featureAudienceReader } from '../../tenants/infrastructure/featureAudience';
 import type { IFeatureAudienceReader } from '../../tenants/domain/contracts/IFeatureAudienceRepository';
 import { PrismaEntitlementReader } from '../../tenants/infrastructure/repositories/PrismaEntitlementReader';
@@ -69,6 +72,8 @@ const queue            = lazy(() => new PrismaSaverExtractionQueue(prisma, curre
 const sessionStates    = lazy(() => new PrismaSaverSessionStateStore(prisma, currentWorkerId()));
 const configs          = lazy(() => new PrismaSaverConfigRepository(prisma));
 const knownContacts    = lazy(() => new PrismaSaverKnownContactReader(prisma));
+const engineSettings   = lazy(() => new PrismaSaverEngineSettingsRepository(prisma));
+const engineSettingsProvider = lazy(() => new RefreshingSaverEngineSettingsProvider(engineSettings()));
 
 export const saverContainer = {
   get groups(): ISaverGroupRepository { return groups(); },
@@ -80,6 +85,9 @@ export const saverContainer = {
   get sessionStates(): ISaverSessionStateStore { return sessionStates(); },
   get configs(): ISaverConfigRepository { return configs(); },
   get knownContacts(): ISaverKnownContactReader { return knownContacts(); },
+  get engineSettings(): ISaverEngineSettingsRepository { return engineSettings(); },
+  /** Só o `worker` liga o refresh (junto com o job); no `http` a leitura é direta no repositório. */
+  get engineSettingsProvider(): ISaverEngineSettingsProvider { return engineSettingsProvider(); },
 
   get getOverview(): GetSaverOverviewUseCase { return getOverview(); },
   get listSessionGroups(): ListSaverSessionGroupsUseCase { return listSessionGroups(); },
@@ -92,11 +100,19 @@ export const saverContainer = {
 
 /*
  * Use cases do tenant (T10–T12). Ficam no fim do arquivo para não conflitar com outras tasks.
- * `queueRunning` = `SAVER_EXTRACTION_WORKER_ENABLED` (ligar no `http` e no `worker`: o job só sobe no `worker`).
+ * `queueRunning` = `SAVER_EXTRACTION_WORKER_ENABLED` (ligar no `http` e no `worker`: o job só sobe no `worker`) e chave
+ * geral `extractionPaused` desligada (lida do banco a cada pedido: o `http` não mantém o provider em memória).
  */
 const entitlements = lazy(() => new PrismaEntitlementReader(prisma));
-const saverQueueRunning = (): boolean =>
-  env.SAVER_EXTRACTION_WORKER_ENABLED;
+const saverQueueRunning = async (): Promise<boolean> => {
+  if (!env.SAVER_EXTRACTION_WORKER_ENABLED) return false;
+  try {
+    return !((await engineSettings().get())?.settings.extractionPaused ?? false);
+  } catch {
+    // Sem a leitura da chave geral vale só a flag: o resumo do tenant não cai por causa dela.
+    return true;
+  }
+};
 
 const getOverview = lazy(() => new GetSaverOverviewUseCase({
     entitlements: entitlements(),
