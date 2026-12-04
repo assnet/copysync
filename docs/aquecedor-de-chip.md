@@ -5,7 +5,7 @@ cresce por dia, para criar histórico de uso em chips novos. O cliente só escol
 detalhe de cada troca são do super admin. Produto `WARMER` do [acesso por produto](acesso-por-produto.md), roadmap item 19.
 Decisões do dono: `.specs/features/chip-warmer/context.md`.
 
-Estado (api 0.108.2 · app 0.132.0): **API e painel prontos**, testados com engine simulada e Postgres descartável.
+Estado (api 0.108.3 · app 0.132.0): **API e painel prontos**, testados com engine simulada e Postgres descartável.
 **Nada rodou com número real**: os itens do [roteiro de smoke](#roteiro-de-smoke) ainda são hipótese. Nasce visível só ao
 super admin e com o motor desligado.
 
@@ -107,19 +107,22 @@ Regras que seguram o motor:
 ### Ritmo, rampa e estratégias
 
 Padrões em `domain/services/engineSettings.ts`. São ponto de partida, **não medida validada**; o super admin muda em
-`/admin/warmer/settings` sem deploy (os workers releem em até 30 s).
+`/admin/warmer/settings` sem deploy (os workers releem em até 30 s). Desde a api 0.108.3 os padrões são a configuração
+que o dono salvou em produção em 2026-12-04 (subida de 30 dias); configuração já salva não muda com o padrão. Teste de
+regra usa a rampa e a janela fixas de `engineSettingsFixture.ts`, nunca os padrões: mudar o padrão não pode quebrar teste.
 
-- Janela 08:00–22:00, todos os dias, `America/Sao_Paulo`. Fora dela nada é planejado, lido nem enviado.
+- Janela 06:00–23:30, todos os dias, `America/Sao_Paulo`. Fora dela nada é planejado, lido nem enviado.
 - Conversa de 2 a 8 turnos; lido em 4–90 s; resposta em 8–240 s; digitando a 3–7 caracteres/s (1 a 25 s, renovado a cada
   8 s); descanso de 12–90 min entre conversas. Tudo sorteado.
 - O dia do aquecimento só soma no **1º envio** do dia: dia desconectado não avança a fase.
 
 | Fase | Dias ativos | Mensagens/dia | Contatos novos/dia | Mídia |
 | --- | --- | --- | --- | --- |
-| 1 | 1–3 | 8–16 | 2 | 0 % |
-| 2 | 4–7 | 16–35 | 4 | 5 % |
-| 3 | 8–14 | 30–60 | 6 | 10 % |
-| 4 | 15 em diante | 20–45 | 4 | 10 % |
+| 1 | 1–5 | 6–12 | 2 | 0 % |
+| 2 | 6–12 | 12–25 | 3 | 2 % |
+| 3 | 13–21 | 25–45 | 6 | 3 % |
+| 4 | 22–30 | 35–60 | 9 | 4 % |
+| 5 (manutenção) | 31 em diante | 40–75 | 4 | 6 % |
 
 O teto do dia é sorteado uma vez por número + dia (semente fixa, sem coluna). Nota abaixo de 60 corta o teto pela metade.
 
@@ -211,8 +214,8 @@ Variáveis em `hubEmailMapping.ts`, **iguais** às da central: variável fora da
   gerencia; `OPERATOR` só vê. **Sem** contador, parceiro, texto ou nota. Sessão Telegram não aparece. Sessão dedicada
   recém-conectada entra sozinha (evento, leitura da tela ou manutenção).
 - **Evolução do número** (`journey.ts` puro + `PhaseJourney`): trilha com um trecho por fase de subida, largura proporcional
-  aos dias, e a manutenção como marco final. Vem de `overview.plan.phases` (só `phase`, `fromDay`, `untilDay`). Textos: "Dia 5
-  de 14 até a manutenção", "Fase 2 de 4", "A fase 3 começa em 3 dias."; na manutenção, "Em manutenção" e o dia. Só o estado
+  aos dias, e a manutenção como marco final. Vem de `overview.plan.phases` (só `phase`, `fromDay`, `untilDay`). Textos: "Dia 8
+  de 30 até a manutenção", "Fase 2 de 5", "A fase 3 começa em 5 dias."; na manutenção, "Em manutenção" e o dia. Só o estado
   `WARMING` fica quente e animado; os demais ficam frios, sem movimento, e avisam que a contagem dos dias para (o dia só
   anda no 1º envio do dia). Plano ausente ou inválido (API antiga) = só "Dia · Fase", sem trilha.
 - **Cabeçalho** (`SlotsSummary`): uma marca por vaga (aquecendo / ocupada sem aquecer / livre, com legenda em texto; acima
