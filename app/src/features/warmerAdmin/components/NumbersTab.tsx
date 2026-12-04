@@ -55,10 +55,14 @@ export default function NumbersTab() {
       setVersion((v) => v + 1);
     } catch (err) {
       setToast({ severity: 'error', text: warmerErrorMessage(err) });
-      // O estado mudou por fora (cliente, motor ou outro admin): mostra o atual.
-      if ([404, 409].includes(asApiError(err).status ?? 0)) {
+      const { status } = asApiError(err);
+      if (status !== 404 && status !== 409) return;
+      // O estado mudou por fora (cliente, motor ou outro admin): mostra o atual, só na linha.
+      setVersion((v) => v + 1);
+      try {
+        list.replace((await adminWarmerService.getNumber(number.id)).number);
+      } catch {
         void list.reload();
-        setVersion((v) => v + 1);
       }
     }
   };
@@ -66,7 +70,10 @@ export default function NumbersTab() {
   const filtered = Object.values(query).some(Boolean);
   const onAction = (number: WarmerAdminNumber, action: WarmerNumberAction) => setPending({ number, action });
   const onExtras = (number: WarmerAdminNumber) => setExtrasFor({ id: number.tenantId, name: number.tenantName });
-  const copy = pending && s.actions[pending.action];
+  const copy = pending && {
+    ...s.actions[pending.action],
+    ...(pending.action === 'PAUSE' && pending.number.status === 'PAUSED' ? s.pauseLocked : {}),
+  };
 
   return (
     <Stack gap={3} sx={{ minWidth: 0 }}>

@@ -85,6 +85,11 @@ export const warmerNumbersStrings = {
     filteredTitle: 'Nenhum número com esses filtros',
   },
   actions,
+  /** Pausar um número que já estava parado. */
+  pauseLocked: {
+    title: 'Travar a pausa deste número?',
+    description: 'Ele já está parado. O motivo passa a ser "pausado pelo suporte" e o cliente não consegue mais retomar.',
+  },
   detail: {
     title: 'Detalhes do número',
     gone: 'Este número não existe mais.',

@@ -11,7 +11,9 @@ describe('numberActions', () => {
   it.each([
     ['ativo', {}, ['PAUSE', 'REMOVE']],
     ['ativo em descanso', { breaker: open }, ['PAUSE', 'REARM', 'REMOVE']],
-    ['pausado', { status: 'PAUSED', pauseReason: 'ADMIN' }, ['RESUME', 'REMOVE']],
+    ['pausado pelo suporte', { status: 'PAUSED', pauseReason: 'ADMIN' }, ['RESUME', 'REMOVE']],
+    ['pausado pelo cliente ainda pode ser travado', { status: 'PAUSED', pauseReason: 'USER' }, ['RESUME', 'PAUSE', 'REMOVE']],
+    ['pausado pelo plano ainda pode ser travado', { status: 'PAUSED', pauseReason: 'PLAN_LIMIT' }, ['RESUME', 'PAUSE', 'REMOVE']],
     ['pausado por restrição não oferece retomar comum', { status: 'PAUSED', pauseReason: 'RESTRICTION', openRestriction: restricted }, ['RESUME_AFTER_RESTRICTION', 'REMOVE']],
     ['removido', { status: 'REMOVED' }, []],
   ] as const)('%s', (_, over, expected) => {

@@ -48,15 +48,26 @@ describe('NumbersTab', () => {
     expect(within(rows()[0]!).getByText(warmerAdminStrings.states.PAUSED.label)).toBeInTheDocument();
   });
 
-  it('ação que não vale mais (409) explica e relê a lista', async () => {
+  it('ação que não vale mais (409) explica e relê só a linha', async () => {
     svc.runNumberAction.mockRejectedValue({ status: 409, code: 'WARMER_ACTION_NOT_ALLOWED', meta: { reason: 'NOT_ACTIVE' } });
+    svc.getNumber.mockResolvedValue({ number: adminNumber({ status: 'REMOVED', state: 'REMOVED' }), last7Days: counters() });
     const user = userEvent.setup();
     tab();
     await user.click(await screen.findByRole('button', { name: s.table.menu }));
     await user.click(screen.getByRole('menuitem', { name: s.actions.PAUSE.label }));
     await user.click(await screen.findByRole('button', { name: s.actions.PAUSE.confirm }));
     expect(await screen.findByText(warmerSharedStrings.errors.action.NOT_ACTIVE!)).toBeInTheDocument();
-    await waitFor(() => expect(svc.listNumbers).toHaveBeenCalledTimes(2));
+    expect(await within(rows()[0]!).findByText(warmerAdminStrings.states.REMOVED.label)).toBeInTheDocument();
+    expect(svc.listNumbers).toHaveBeenCalledTimes(1);
+  });
+
+  it('pausar um número já pausado pelo cliente avisa que ele não retoma mais', async () => {
+    svc.listNumbers.mockResolvedValue(page([adminNumber({ status: 'PAUSED', state: 'PAUSED', pauseReason: 'USER' })]));
+    const user = userEvent.setup();
+    tab();
+    await user.click(await screen.findByRole('button', { name: s.table.menu }));
+    await user.click(screen.getByRole('menuitem', { name: s.actions.PAUSE.label }));
+    expect(await screen.findByRole('dialog', { name: s.pauseLocked.title })).toHaveTextContent(s.pauseLocked.description);
   });
 
   it('cursor recusado recomeça do início com aviso', async () => {

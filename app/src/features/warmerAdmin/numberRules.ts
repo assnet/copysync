@@ -4,11 +4,16 @@ import { warmerNumbersStrings } from './strings/numbers';
 import type { WarmerAdminNumber, WarmerNumberAction, WarmerRestriction } from './types';
 
 /** Só o que a API aceita no estado atual (o resto responde 409). */
-export function numberActions(number: Pick<WarmerAdminNumber, 'status' | 'breaker' | 'openRestriction'>): WarmerNumberAction[] {
+export function numberActions(
+  number: Pick<WarmerAdminNumber, 'status' | 'pauseReason' | 'breaker' | 'openRestriction'>,
+): WarmerNumberAction[] {
   if (number.status === 'REMOVED') return [];
-  if (number.openRestriction) return ['RESUME_AFTER_RESTRICTION', 'REMOVE'];
-  const rearm: WarmerNumberAction[] = number.breaker.state === 'CLOSED' ? [] : ['REARM'];
-  return [number.status === 'ACTIVE' ? 'PAUSE' : 'RESUME', ...rearm, 'REMOVE'];
+  if (number.openRestriction || number.pauseReason === 'RESTRICTION') return ['RESUME_AFTER_RESTRICTION', 'REMOVE'];
+  const actions: WarmerNumberAction[] = number.status === 'PAUSED' ? ['RESUME'] : [];
+  // Pausar um já pausado troca o motivo para o suporte: o cliente deixa de conseguir retomar.
+  if (number.pauseReason !== 'ADMIN') actions.push('PAUSE');
+  if (number.breaker.state !== 'CLOSED') actions.push('REARM');
+  return [...actions, 'REMOVE'];
 }
 
 const count = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);

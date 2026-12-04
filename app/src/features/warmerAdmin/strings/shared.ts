@@ -21,9 +21,9 @@ export const warmerSharedStrings = {
         : `A conta já usa as ${limit} vagas que tem. Libere um número ou dê números extras.`,
     action: {
       RESTRICTION: 'Há possível restrição aberta: use "Retomar após restrição".',
-      NOT_ACTIVE: 'O número já não estava ativo. A lista foi atualizada.',
-      NOT_PAUSED: 'O número já não estava pausado. A lista foi atualizada.',
-      NOT_RESTRICTED: 'A restrição deste número já foi resolvida. A lista foi atualizada.',
+      NOT_ACTIVE: 'O número mudou de situação enquanto você confirmava. Mostrando a situação atual.',
+      NOT_PAUSED: 'O número já não estava pausado. Mostrando a situação atual.',
+      NOT_RESTRICTED: 'A restrição deste número já foi resolvida. Mostrando a situação atual.',
     } as Record<string, string>,
     actionOther: 'Esta ação não vale mais para o estado atual do número.',
   },
