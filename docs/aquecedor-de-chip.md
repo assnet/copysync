@@ -5,7 +5,7 @@ cresce por dia, para criar histórico de uso em chips novos. O cliente só escol
 detalhe de cada troca são do super admin. Produto `WARMER` do [acesso por produto](acesso-por-produto.md), roadmap item 19.
 Decisões do dono: `.specs/features/chip-warmer/context.md`.
 
-Estado (api 0.108.3 · app 0.132.0): **API e painel prontos**, testados com engine simulada e Postgres descartável.
+Estado (api 0.108.3 · app 0.133.0): **API e painel prontos**, testados com engine simulada e Postgres descartável.
 **Nada rodou com número real**: os itens do [roteiro de smoke](#roteiro-de-smoke) ainda são hipótese. Nasce visível só ao
 super admin e com o motor desligado.
 
@@ -227,7 +227,24 @@ Variáveis em `hubEmailMapping.ts`, **iguais** às da central: variável fora da
   enviaram ÷ pares possíveis.
 - Privacidade: `warmer.sessionName`, `warmer.phone`, `warmerAdmin.tenantName`, `warmerAdmin.phone`, `warmerAdmin.messageText`,
   `warmerAdmin.platformEmails`, `warmerAdmin.userName` (quem resolveu a restrição).
-- Vitrine: preço só em `features/warmer/plans/catalog.ts`. O botão de assinar abre `/redirect/warmer-<plano>-<mensal|anual>`.
+- **Vitrine** (`/warmer/plans`, app 0.133.0; `features/warmer/plans/` + kit `components/planShowcase/`, o mesmo de
+  `/affiliates/plans`, ver [`planos.md`](planos.md)): herói com o selo de 7 dias, o desenho "computador desligado → nuvem →
+  número aquecendo" e o seletor Mensal/Anual; cartões (PRO "Mais escolhido", plano atual "Seu plano"); cartão da garantia ao
+  lado de "Antes de assinar"; diferenciais; 3 passos; número extra; 5 perguntas; faixa de confiança.
+  - Preço só em `catalog.ts`. Sem preço "de" riscado: não existe preço anterior. Economia do anual sai de
+    `warmerAnnualSavings` (mensal − parcela em 12x; percentual arredondado **para baixo**); o seletor mostra o maior
+    ("até −33%"). No anual ficam sempre visíveis "cobrado anualmente" e "12x de … no cartão ou … à vista".
+  - Assinar abre `/redirect/warmer-<plano>-<mensal|anual>` em nova aba; só `ADMIN` da conta ou super admin vê o botão.
+  - Garantia: texto único em `components/planShowcase/strings.ts` (`guarantee`, `trust.guarantee`), igual ao de Afiliados.
+    Os textos do Aquecedor (`plans/strings.ts`) **não** usam a palavra "garantia": o teste do catálogo barra, para ela nunca
+    virar promessa contra bloqueio.
+  - O que a vitrine pode dizer: funciona com o **computador** desligado e sem aba nem WhatsApp Web abertos (a sessão fica nos
+    servidores); "conectado na nuvem 24 h". **Não** dizer "celular desligado" (o aparelho principal precisa seguir com a
+    conta ativa) nem "aquece 24 h" (as conversas só acontecem dentro da janela do motor). "Cerca de duas semanas" na pergunta
+    "Quanto tempo leva?" vem dos padrões das fases: mudou a rampa de forma relevante, revisar o texto.
+  - "Antes de assinar" (não impede bloqueios; número visível aos outros assinantes) fica aberto na página, nunca dentro de
+    Tooltip ou de pergunta recolhida.
+  - Estado salvo na aba: `warmerPlans.period` e `warmerPlans.faq` (pergunta aberta). Sem dado sensível, sem flag de borrar.
 
 ## Rotas
 

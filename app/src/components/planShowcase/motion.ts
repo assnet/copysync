@@ -1,7 +1,7 @@
 import { keyframes } from '@mui/material/styles';
 
 /**
- * Animações da vitrine de planos. Só `transform`/`opacity`/`background-position` (sem reflow) e
+ * Animações das vitrines de planos (todos os produtos). Só `transform`/`opacity`/`background-position` (sem reflow) e
  * todas desligadas em `prefers-reduced-motion` via `REDUCED_MOTION`. Sem brilhos/estrelas: o
  * destaque vem de luz e movimento, não de ícone.
  */

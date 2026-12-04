@@ -1,4 +1,4 @@
-import { Box, Button, Chip, Divider, Paper, Tooltip, Typography, alpha, darken, useTheme, type Theme } from '@mui/material';
+import { Box, Button, Chip, Divider, Tooltip, Typography, alpha, useTheme, type Theme } from '@mui/material';
 import { ArrowLeftRight, Check, Crown, Info } from 'lucide-react';
 import { AppIcon, TelegramIcon, WhatsAppIcon, brandColor } from '@/components';
 import { priceFor, savingsFor, type BillingPeriod, type PlanBenefit, type PlanCatalogItem } from '../catalog';
@@ -8,7 +8,7 @@ import { ChannelLimitsTable } from './ChannelLimitsTable';
 import { openCheckout } from '../openCheckout';
 import { AFFILIATE_PROVIDERS } from '@/features/settings/affiliateProviders';
 import { MarketplaceLogo } from '@/features/settings/components/MarketplaceLogo';
-import { REDUCED_MOTION, cardEnter, enterDelay, gradientFlow, haloPulse, priceSwap, sheenSweep } from './planMotion';
+import { REDUCED_MOTION, ShowcasePlanFrame, ShowcasePrice, gradientFlow, haloPulse, sheenSweep } from '@/components/planShowcase';
 
 const ML_LOGO = AFFILIATE_PROVIDERS.find((p) => p.provider === 'MERCADO_LIVRE')?.logo;
 const MARKETPLACE_LOGO = new Map(AFFILIATE_PROVIDERS.map((p) => [p.provider, p.logo]));
@@ -324,33 +324,12 @@ export function PlanCard({ plan, period, getCheckoutUrl, index = 0 }: Props) {
         </Typography>
       </Box>
 
-      <Box>
-        <Typography variant="caption" sx={{ color: 'text.secondary', textDecoration: 'line-through', fontWeight: 600 }}>
-          {t.card.from(formatPrice(period === 'annual' ? plan.price : plan.priceFrom))}
-        </Typography>
-        {/* "/mês" e "cobrado …" centralizados na altura do número, os dois ao lado dele */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-          <Typography
-            key={price}
-            component="span"
-            sx={{
-              fontSize: 34, fontWeight: 800, lineHeight: 1, letterSpacing: -1, fontVariantNumeric: 'tabular-nums',
-              animation: `${priceSwap} .35s cubic-bezier(.2,.8,.2,1)`, [REDUCED_MOTION]: { animation: 'none' },
-            }}
-          >
-            {formatPrice(price)}
-          </Typography>
-          <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-            <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.secondary', lineHeight: 1.2 }}>{t.card.perMonth}</Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary', lineHeight: 1.2 }}>{period === 'annual' ? t.card.billedAnnually : t.card.billedMonthly}</Typography>
-          </Box>
-        </Box>
-        <Chip
-          label={savingsLabel}
-          size="small"
-          sx={{ mt: 1, height: 22, fontWeight: 800, fontSize: 11, bgcolor: alpha(theme.palette.success.main, 0.18), color: theme.palette.mode === 'dark' ? 'success.main' : darken(theme.palette.success.dark, 0.25) }}
-        />
-      </Box>
+      <ShowcasePrice
+        price={formatPrice(price)}
+        annual={period === 'annual'}
+        strike={t.card.from(formatPrice(period === 'annual' ? plan.price : plan.priceFrom))}
+        savings={savingsLabel}
+      />
 
       <Box>
         <Button
@@ -388,46 +367,9 @@ export function PlanCard({ plan, period, getCheckoutUrl, index = 0 }: Props) {
     </Box>
   );
 
-  if (recommended) {
-    return (
-      <Box
-        sx={{
-          position: 'relative', height: '100%', p: '1.5px', borderRadius: '18px', backgroundImage: gradient,
-          boxShadow: `0 12px 40px -14px ${alpha(accent, 0.7)}`,
-          backgroundSize: '200% 200%',
-          animation: `${cardEnter} .55s cubic-bezier(.2,.8,.2,1) ${enterDelay(index)} backwards, ${gradientFlow} 8s ease-in-out 1s infinite`,
-          transition: 'transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s',
-          '&:hover': { transform: 'translateY(-4px)', boxShadow: `0 22px 50px -16px ${alpha(accent, 0.85)}` },
-          [REDUCED_MOTION]: { animation: 'none', transition: 'none', '&:hover': { transform: 'none' } },
-        }}
-      >
-        <Chip
-          label={t.card.recommended}
-          size="small"
-          sx={{
-            position: 'absolute', top: -11, left: '50%', transform: 'translateX(-50%)', zIndex: 1,
-            backgroundImage: gradient, color: '#fff', fontWeight: 800, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', height: 22,
-          }}
-        />
-        <Paper elevation={0} sx={{ height: '100%', p: 2.5, borderRadius: '16.5px' }}>
-          {body}
-        </Paper>
-      </Box>
-    );
-  }
-
   return (
-    <Paper
-      variant="outlined"
-      sx={{
-        height: '100%', p: 2.5, borderRadius: '18px',
-        animation: `${cardEnter} .55s cubic-bezier(.2,.8,.2,1) ${enterDelay(index)} backwards`,
-        transition: 'transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s, border-color .3s',
-        '&:hover': { transform: 'translateY(-4px)', borderColor: alpha(accent, 0.45), boxShadow: `0 18px 40px -20px ${alpha(accent, 0.6)}` },
-        [REDUCED_MOTION]: { animation: 'none', transition: 'none', '&:hover': { transform: 'none' } },
-      }}
-    >
+    <ShowcasePlanFrame highlighted={recommended} gradient={gradient} accent={accent} badge={recommended ? t.card.recommended : undefined} index={index}>
       {body}
-    </Paper>
+    </ShowcasePlanFrame>
   );
 }

@@ -9,6 +9,19 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Changed — app 0.133.0 — Aquecedor: vitrine de planos com garantia e destaque de nuvem
+
+#### app ([`docs/aquecedor-de-chip.md`](docs/aquecedor-de-chip.md), [`docs/planos.md`](docs/planos.md))
+
+- **`components/planShowcase/`** (novo) — kit das vitrines de planos, extraído de `features/plans/components/`: `ShowcaseHero`, `GuaranteeSeal`, `BillingPeriodToggle`, `ShowcasePlanFrame`, `ShowcasePrice`, `TrustStrip`, `motion.ts` e `strings.ts` (período, preço, confiança e a garantia de 7 dias, texto único para todos os produtos). Cor entra por propriedade.
+- **`PlansHero.tsx`**, **`PlanCard.tsx`**, **`PlansTrustStrip.tsx`**, **`features/plans/strings.ts`** — a vitrine de Afiliados passou a usar o kit. Mesma aparência e mesmo comportamento (prints antes/depois iguais em claro/escuro, 1280 e 375).
+- **`GuaranteeSeal.tsx`** — ids do SVG por instância: com dois selos na página e um deles oculto no celular, o gradiente do outro sumia.
+- **`WarmerPlansHero.tsx`** (novo) — herói com a identidade de calor, selo "Garantia 7 dias" e a mensagem principal: o número fica conectado nos servidores e aquece com o computador desligado, sem aba nem WhatsApp Web abertos. O texto diz que o celular precisa seguir com a conta ativa.
+- **`WarmerPlanCard.tsx`** — cartão no padrão da vitrine: quantidade de números em destaque, preço grande, "cobrado anualmente", as duas formas de pagar o ano, selo "economize R$ X/mês", "Mais escolhido" no PRO e "Seu plano" no atual. Sem preço "de" riscado.
+- **`plans/catalog.ts`** — `warmerAnnualSavings` e `warmerMaxAnnualDiscountPercent`: a economia do anual e o "até −33%" do seletor saem do catálogo, com o percentual arredondado para baixo.
+- **`WarmerPlanAssurance.tsx`**, **`WarmerPlanGuide.tsx`** (novos) — cartão da garantia ao lado de "Antes de assinar" (não impede bloqueios; número visível aos outros assinantes), diferenciais, "Como funciona" em 3 passos, perguntas frequentes e faixa de confiança.
+- **`warmerStyle.ts`** — `heatCta` e `heatText` (contraste 4,5:1 nos dois temas) e a animação `travel`.
+
 ### Changed — app 0.132.0 / api 0.108.2 — Aquecedor: tela de Números com a evolução do aquecimento
 
 #### app / api ([`docs/aquecedor-de-chip.md`](docs/aquecedor-de-chip.md))

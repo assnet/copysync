@@ -75,3 +75,17 @@ export function warmerCheckoutPath(tier: WarmerPlanTier, period: WarmerBillingPe
 export function warmerPriceFor(plan: WarmerPlanCatalogItem, period: WarmerBillingPeriod): number {
   return period === 'annual' ? plan.priceAnnualMonthly : plan.price;
 }
+
+/**
+ * Economia do anual contra o mensal, pela parcela em 12x (o menor desconto dos dois jeitos de pagar o ano).
+ * `percent` arredonda para baixo: o selo nunca anuncia mais do que o plano entrega.
+ */
+export function warmerAnnualSavings(plan: WarmerPlanCatalogItem): { perMonth: number; percent: number } {
+  const perMonth = Math.round((plan.price - plan.priceAnnualMonthly) * 100) / 100;
+  return { perMonth, percent: Math.floor((perMonth / plan.price) * 100) };
+}
+
+/** Maior desconto do anual entre os planos, para o selo "até −N%" do seletor. */
+export function warmerMaxAnnualDiscountPercent(catalog: readonly WarmerPlanCatalogItem[] = WARMER_PLAN_CATALOG): number {
+  return Math.max(0, ...catalog.map((plan) => warmerAnnualSavings(plan).percent));
+}
