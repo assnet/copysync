@@ -26,9 +26,6 @@ o WhatsApp não confirma bloqueio.
 - **Liberar conta** (`/admin/warmer/numbers`, botão de mesmo nome): libera, troca o plano, dá números extras ou suspende. Usa
   `PUT /admin/tenants/:tenantId/products/WARMER` + `extra-numbers`. A liberação grava `source = ADMIN`, sem prazo: a cobrança não
   corta depois, só alguém suspendendo. Por isso, não trocar por aqui o plano de conta que paga.
-  `extra-numbers` devolve `source` (`ADMIN`, `BILLING` ou `null` sem linha do produto). Com `BILLING` e produto ativo o
-  diálogo avisa: a conferência da cobrança (1×/h) e a renovação religam o produto suspenso pelo suporte e devolvem o
-  plano da assinatura, mantendo `source = ADMIN` (mesma regra do Saver, ver `saver.md`, "Liberar conta × cobrança").
 - O extra fica fora dos presets de propósito: a sincronização do plano só grava as chaves do preset, e assim ele sobrevive à
   renovação. É cobrança manual (R$ 24,90/mês); a central não vende quantidade.
 - Sessões 0 explícitas no preset: no merge entre produtos vale o maior, então quem tem Afiliados não perde sessão.

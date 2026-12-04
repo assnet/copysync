@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, AlertTitle, Box, Button, DialogActions, DialogContent, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Alert, Box, Button, DialogActions, DialogContent, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { ConfirmDialog } from '@/components';
 import { useBlur } from '@/features/privacy';
 import { ReleaseDialogShell, type ReleaseTenantOption } from '@/features/productRelease/ReleaseDialogShell';
@@ -56,7 +56,6 @@ function ReleaseForm({ tenantId, view, onDone, onReload, onClose }: FormProps) {
   const total = extras === null ? null : planNumbers + extras;
   const changed = planChanged || extras !== view.extraNumbers;
   const canSave = !saving && extras !== null && changed && (view.productActive || plan !== null);
-  const paidByBilling = view.productActive && view.source === 'BILLING';
 
   const save = async () => {
     if (!canSave || extras === null) return;
@@ -155,7 +154,6 @@ function ReleaseForm({ tenantId, view, onDone, onReload, onClose }: FormProps) {
               ? <Alert severity="warning">{s.below(view.slots.used, total)}</Alert>
               : <Typography variant="body2" role="status">{s.total(total)}</Typography>
           )}
-          {paidByBilling && <Alert severity="error"><AlertTitle>{s.billingTitle}</AlertTitle>{s.billing}</Alert>}
           {error && <Alert severity="error" role="alert">{error}</Alert>}
         </Stack>
       </DialogContent>
@@ -171,7 +169,7 @@ function ReleaseForm({ tenantId, view, onDone, onReload, onClose }: FormProps) {
       <ConfirmDialog
         open={suspending}
         title={s.suspendTitle}
-        description={paidByBilling ? s.suspendBillingDescription : s.suspendDescription}
+        description={s.suspendDescription}
         confirmLabel={s.suspend}
         cancelLabel={warmerSharedStrings.cancel}
         confirmColor="error"

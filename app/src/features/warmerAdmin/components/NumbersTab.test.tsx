@@ -199,25 +199,6 @@ describe('NumbersTab', () => {
     expect(await screen.findByRole('button', { ...max, pressed: false })).toBeInTheDocument();
   });
 
-  it('conta que paga pela cobrança: aviso de não trocar o plano e de que a suspensão não se sustenta', async () => {
-    svc.getExtraNumbers.mockResolvedValue(access({ source: 'BILLING' }));
-    const user = userEvent.setup();
-    tab(WARMER_RELEASE_PATH);
-    expect(await screen.findByText(r.billingTitle)).toBeInTheDocument();
-    expect(screen.getByText(r.billing)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: r.suspend }));
-    const confirm = within(await screen.findByRole('dialog', { name: r.suspendTitle }));
-    expect(confirm.getByText(r.suspendBillingDescription)).toBeInTheDocument();
-    expect(confirm.queryByText(r.suspendDescription)).not.toBeInTheDocument();
-  });
-
-  it('conta liberada pelo suporte não mostra o aviso de cobrança', async () => {
-    svc.getExtraNumbers.mockResolvedValue(access({ source: 'ADMIN' }));
-    tab(WARMER_RELEASE_PATH);
-    await screen.findByRole('button', { name: r.suspend });
-    expect(screen.queryByText(r.billingTitle)).not.toBeInTheDocument();
-  });
-
   it('suspender avisa que os números pausam antes de chamar a API', async () => {
     svc.getExtraNumbers.mockResolvedValue(access());
     const user = userEvent.setup();

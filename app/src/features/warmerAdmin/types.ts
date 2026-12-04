@@ -363,8 +363,6 @@ export interface WarmerTenantExtraNumbers {
   productActive: boolean;
   /** Último plano do Aquecedor, mesmo suspenso; null = nunca liberado. */
   planSlug: string | null;
-  /** Quem ligou o produto: suporte ou cobrança; null = conta sem linha do produto. Ausente em API antiga. */
-  source?: 'ADMIN' | 'BILLING' | null;
   planNumbers: number;
   extraNumbers: number;
   slots: { used: number; limit: number };

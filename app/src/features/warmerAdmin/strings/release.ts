@@ -32,16 +32,12 @@ export const warmerReleaseStrings = {
   total: (count: number) => `A conta fica com ${count === 1 ? '1 vaga' : `${n(count)} vagas`}.`,
   below: (used: number, total: number) => `A conta usa ${n(used)} e ficaria com ${n(total)}. Os números a mais serão pausados por limite do plano.`,
   manual: 'A liberação por aqui não tem prazo: só termina quando alguém suspender.',
-  /** Conta com assinatura: a conferência da cobrança (1×/h) e a renovação desfazem a troca e a suspensão feitas aqui. */
-  billingTitle: 'Esta conta paga pela cobrança',
-  billing: 'Não troque o plano por aqui. Em até 1 hora a cobrança devolve o plano da assinatura, e a conta passa a valer como liberação do suporte: a cobrança deixa de cortar o acesso. Para mudar o plano de quem paga, o cliente troca a assinatura. Os números extras podem ser ajustados normalmente.',
   release: 'Liberar conta',
   save: 'Salvar',
   saving: 'Salvando…',
   suspend: 'Suspender',
   suspendTitle: 'Suspender o Aquecedor desta conta?',
   suspendDescription: 'Todos os números da conta pausam em alguns minutos e o cliente perde o acesso à tela. Nada é apagado: ao liberar de novo, os números voltam.',
-  suspendBillingDescription: 'Esta conta tem assinatura ativa: os números pausam, mas a cobrança liga o Aquecedor de novo em até 1 hora. Para cortar de vez, a assinatura precisa ser cancelada. Nada é apagado.',
   done: {
     released: 'Conta liberada.',
     saved: 'Alterações salvas.',
