@@ -32,6 +32,7 @@ describe('validateDraft', () => {
     ['fases fora de ordem', 'phases.1.untilDay', 'phases.1.untilDay', 3],
     ['pausar acima de reduzir', 'health.pauseBelow', 'health.pauseBelow', 70],
     ['prazo de resposta menor que as esperas', 'delays.replySeconds', 'timeouts.replySeconds', [8, 1800]],
+    ['prazo de resposta que não cabe no horário', 'activeHours', 'timeouts.replySeconds', { startMinute: 480, endMinute: 500, weekdaysMask: 127 }],
     ['e-mail inválido', 'notifications.platformEmails', 'notifications.platformEmails', ['a@b.com', 'errado']],
   ])('%s', (_, path, field, value) => {
     const errors = validateDraft(draft({ values: writePath(engineSettings(), path, value) }));

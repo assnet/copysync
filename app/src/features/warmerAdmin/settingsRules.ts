@@ -156,6 +156,10 @@ export function validateDraft({ values, typed }: SettingsDraft): SettingsErrors 
   if (values.health.pauseBelow > values.health.reduceBelow) add('health.pauseBelow', s.errors.pauseAboveReduce);
   const slowestReply = values.delays.readSeconds[1] + values.delays.replySeconds[1];
   if (values.timeouts.replySeconds <= slowestReply) add('timeouts.replySeconds', s.errors.replyTooShort(slowestReply));
+  // Mesma conta da API: o prazo precisa caber na janela, ou a conversa sem resposta prenderia os dois números.
+  const windowSeconds = ((values.activeHours.endMinute - values.activeHours.startMinute + 1440) % 1440 || 1440) * 60;
+  const ofDay = values.timeouts.replySeconds % 86_400;
+  if (Math.min(ofDay, 86_400 - ofDay) + 300 > windowSeconds) add('timeouts.replySeconds', s.errors.replyOutsideWindow);
   const { platformEmails } = values.notifications;
   const badEmail = platformEmails.find((email) => !EMAIL.test(email));
   if (badEmail) add('notifications.platformEmails', s.errors.email(badEmail));

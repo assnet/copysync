@@ -113,6 +113,7 @@ export const warmerSettingsStrings = {
     phaseOrder: 'Precisa ser maior que o dia da fase anterior.',
     pauseAboveReduce: 'Não pode ser maior que a nota de reduzir o ritmo.',
     replyTooShort: (seconds: number) => `Precisa passar de ${n(seconds)} s, a maior espera para ler e responder.`,
+    replyOutsideWindow: 'Não cabe no horário das conversas. Diminua o prazo ou aumente o horário.',
     email: (value: string) => `"${value}" não é um e-mail válido.`,
     emailMax: 'Use no máximo 20 e-mails.',
     rejected: 'O servidor recusou este valor.',
