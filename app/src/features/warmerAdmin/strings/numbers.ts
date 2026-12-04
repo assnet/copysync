@@ -150,7 +150,6 @@ export const warmerNumbersStrings = {
       `Em ${window}, ${undelivered === 1 ? '1 mensagem' : `${n(undelivered)} mensagens`} de ${n(peers)} números saudáveis não ${undelivered === 1 ? 'chegou' : 'chegaram'} até ele.`,
     rateLimits: (count: number) => (count === 1 ? 'O WhatsApp limitou os envios dele 1 vez no dia.' : `O WhatsApp limitou os envios dele ${n(count)} vezes no mesmo dia.`),
     rejections: (count: number) => (count === 1 ? 'O WhatsApp recusou 1 envio.' : `O WhatsApp recusou ${n(count)} envios seguidos.`),
-    codes: (codes: string) => `Códigos: ${codes}.`,
   },
   extras: {
     title: 'Números extras da conta',

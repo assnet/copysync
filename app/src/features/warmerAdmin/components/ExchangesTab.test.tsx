@@ -86,7 +86,9 @@ describe('regras das trocas', () => {
     expect(exchangeSeconds({ startedAt: '2026-12-03T15:00:00.000Z', finishedAt: null }, Date.parse('2026-12-03T15:01:30.000Z'))).toBe(90);
   });
 
-  it('código desconhecido aparece junto da frase', () => {
+  it('recusa com código mostra o código; desconhecido aparece junto da frase', () => {
+    expect(exchangeErrorText('SEND_REJECTED_479')).toBe(s.errorRejected('479'));
+    expect(exchangeErrorText('SEND_REJECTED')).toBe(s.errors.SEND_REJECTED);
     expect(exchangeErrorText('X_1')).toContain('X_1');
   });
 });

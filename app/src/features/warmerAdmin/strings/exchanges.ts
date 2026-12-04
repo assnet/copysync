@@ -36,6 +36,8 @@ const errors: Record<string, string> = {
   MEDIA_SEND_FAILED: 'O WhatsApp não aceitou o arquivo.',
   NUMBER_UNAVAILABLE: 'O número foi pausado ou removido antes do envio.',
   SEND_FAILED: 'O envio falhou.',
+  ACCOUNT_RESTRICTED: 'O WhatsApp recusou: a conta pode estar restrita ou sem permissão para falar com este contato (código 463).',
+  SEND_REJECTED: 'O WhatsApp recusou a mensagem sem dizer o motivo.',
   MESSAGE_SEND_FAILED: 'O WhatsApp recusou a mensagem.',
   ENGINE_RATE_LIMITED: 'O WhatsApp limitou os envios deste número.',
   ENGINE_NOT_READY: 'O serviço de mensagens ainda não estava pronto.',
@@ -80,6 +82,7 @@ export const warmerExchangesStrings = {
   kinds,
   messageStatuses,
   errors,
+  errorRejected: (code: string) => `O WhatsApp recusou a mensagem, sem motivo confirmado (código ${code}).`,
   errorOther: (code: string) => `Falha sem explicação conhecida (${code}).`,
   detail: {
     title: 'Conversa',
@@ -91,6 +94,11 @@ export const warmerExchangesStrings = {
   },
 } as const;
 
+const REJECTED_WITH_CODE = /^SEND_REJECTED_(.+)$/;
+
+/** Frase do código gravado na mensagem ou na evidência de restrição; desconhecido aparece junto da frase. */
 export function exchangeErrorText(code: string): string {
+  const rejection = REJECTED_WITH_CODE.exec(code)?.[1];
+  if (rejection) return warmerExchangesStrings.errorRejected(rejection);
   return errors[code] ?? warmerExchangesStrings.errorOther(code);
 }

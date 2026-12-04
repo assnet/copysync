@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { evidenceText, numberActions } from './numberRules';
 import { warmerAdminStrings } from './strings';
+import { warmerExchangesStrings } from './strings/exchanges';
 import { formatDuration } from './tabFormat';
 import { adminNumber } from './testFixtures';
 
@@ -22,11 +23,16 @@ describe('numberActions', () => {
 });
 
 describe('evidenceText', () => {
-  it('traduz contagens em frase e inclui os códigos de recusa', () => {
+  it('traduz contagens em frase e explica cada código de recusa', () => {
     expect(evidenceText({ signal: 'UNDELIVERED_OUTBOUND', evidence: { windowMinutes: 180, peers: 3, undelivered: 5, messageIds: ['m1'] } }))
       .toBe('Em 3 h, 5 mensagens dele não chegaram a 3 números que recebem bem dos outros.');
-    expect(evidenceText({ signal: 'SEND_REJECTED', evidence: { rejections: 3, errorCodes: ['403'] } }))
-      .toBe('O WhatsApp recusou 3 envios seguidos. Códigos: 403.');
+    expect(evidenceText({ signal: 'SEND_REJECTED', evidence: { rejections: 3, errorCodes: ['ACCOUNT_RESTRICTED', 'SEND_REJECTED_403', 'NOVO_1'] } }))
+      .toBe([
+        'O WhatsApp recusou 3 envios seguidos.',
+        warmerExchangesStrings.errors.ACCOUNT_RESTRICTED,
+        warmerExchangesStrings.errorRejected('403'),
+        warmerExchangesStrings.errorOther('NOVO_1'),
+      ].join(' '));
   });
 
   it('evidência fora do formato cai na explicação do sinal', () => {

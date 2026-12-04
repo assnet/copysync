@@ -1,5 +1,6 @@
 import { formatDuration } from './tabFormat';
 import { warmerAdminStrings } from './strings';
+import { exchangeErrorText } from './strings/exchanges';
 import { warmerNumbersStrings } from './strings/numbers';
 import type { WarmerAdminNumber, WarmerNumberAction, WarmerRestriction } from './types';
 
@@ -39,7 +40,7 @@ export function evidenceText({ signal, evidence }: Pick<WarmerRestriction, 'sign
       const rejections = count(evidence.rejections);
       if (rejections === null) return fallback;
       const codes = Array.isArray(evidence.errorCodes) ? evidence.errorCodes.filter((c) => typeof c === 'string') : [];
-      return codes.length > 0 ? `${e.rejections(rejections)} ${e.codes(codes.join(', '))}` : e.rejections(rejections);
+      return [e.rejections(rejections), ...new Set(codes.map(exchangeErrorText))].join(' ');
     }
     default:
       return fallback;
