@@ -81,7 +81,11 @@ afterAll(async () => {
 describe('audiência e produto', () => {
   it('fechada: só a conta com o produto ativo vê e usa; as demais recebem 404; super admin lê', async () => {
     await openAudience(true);
-    expect(await call('GET', '/warmer/overview')).toMatchObject({ status: 200, data: { slots: { limit: 1 } } });
+    const first = await call('GET', '/warmer/overview');
+    expect(first).toMatchObject({ status: 200, data: { slots: { limit: 1 } } });
+    // Plano das fases: só a faixa de dias (WARM-16).
+    expect(first.data.plan.phases[0]).toEqual({ phase: 1, fromDay: 1, untilDay: 3 });
+    expect(first.data.plan.phases.at(-1)).toMatchObject({ untilDay: null });
     expect((await call('GET', '/warmer/access')).data).toEqual({ visible: true });
     // Conta sem o produto, e conta liberada de que o usuário não é membro.
     for (const tenantId of [bare, t2]) {

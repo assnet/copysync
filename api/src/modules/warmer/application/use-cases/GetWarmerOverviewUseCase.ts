@@ -2,6 +2,7 @@ import type { IWarmerEngineSettingsRepository } from '../../domain/contracts/IWa
 import type { IWarmerNumberRepository } from '../../domain/contracts/IWarmerNumberRepository';
 import type { IWarmerSessionReader } from '../../domain/contracts/IWarmerSessionReader';
 import type { IWarmerTermAcceptanceRepository } from '../../domain/contracts/IWarmerTermAcceptanceRepository';
+import { rampPlan, type RampPlanPhase } from '../../domain/services/rampPolicy';
 import { canWarmer } from '../../domain/services/warmerPermissions';
 import { WARMER_TERM_VERSION } from '../../domain/services/warmerTerm';
 import type { EnrollConnectedDedicatedSessionsUseCase } from './EnrollConnectedDedicatedSessionsUseCase';
@@ -13,6 +14,8 @@ export interface WarmerOverviewDTO {
   slots: { used: number; limit: number };
   term: { version: string; accepted: boolean };
   canManage: boolean;
+  /** Só a faixa de dias de cada fase: nunca volume, parceiro nem nota (WARM-16). */
+  plan: { phases: RampPlanPhase[] };
   sessions: WarmerSessionItemDTO[];
 }
 
@@ -47,6 +50,7 @@ export class GetWarmerOverviewUseCase {
       slots: { used: usage.used, limit },
       term: { version: WARMER_TERM_VERSION, accepted: acceptance !== null },
       canManage: canWarmer(actor.role, 'manage'),
+      plan: { phases: rampPlan(settings.phases) },
       sessions: sessions.map((s) => toWarmerSessionItem(s, bySession.get(s.id) ?? null, settings, now)),
     };
   }

@@ -40,6 +40,9 @@ describe('GetWarmerOverviewUseCase', () => {
     // Campo novo aqui = o cliente passa a ver mais do que a decisão D3 permite.
     expect([...new Set(paths(out))].sort()).toEqual([
       'canManage',
+      'plan.phases[].fromDay',
+      'plan.phases[].phase',
+      'plan.phases[].untilDay',
       'sessions[].dedicated',
       'sessions[].name',
       'sessions[].number',
@@ -57,6 +60,18 @@ describe('GetWarmerOverviewUseCase', () => {
       'term.accepted',
       'term.version',
     ]);
+  });
+
+  it('o plano traz só a faixa de dias de cada fase; a última não tem fim', async () => {
+    const { uc } = setup();
+    expect((await uc.execute(actorOf())).plan).toEqual({
+      phases: [
+        { phase: 1, fromDay: 1, untilDay: 3 },
+        { phase: 2, fromDay: 4, untilDay: 7 },
+        { phase: 3, fromDay: 8, untilDay: 14 },
+        { phase: 4, fromDay: 15, untilDay: null },
+      ],
+    });
   });
 
   it('casa número com sessão, calcula dia e fase e diz por que não dá para habilitar', async () => {

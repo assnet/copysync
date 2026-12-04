@@ -9,6 +9,17 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Changed — app 0.132.0 / api 0.108.2 — Aquecedor: tela de Números com a evolução do aquecimento
+
+#### app / api ([`docs/aquecedor-de-chip.md`](docs/aquecedor-de-chip.md))
+
+- **`GetWarmerOverviewUseCase.ts`**, **`rampPolicy.ts`**, **`warmer.schema.ts`** (api) — `GET /warmer/overview` devolve `plan.phases` (`phase`, `fromDay`, `untilDay`; manutenção com `untilDay` nulo). Só a faixa de dias: volume, parceiros e mídia das fases seguem fora da resposta (WARM-16).
+- **`features/warmer/journey.ts`** (novo) — funções puras: dia → fase, trechos da trilha, percentual, textos ("Dia 5 de 14 até a manutenção", "A fase 3 começa em 3 dias."), resumo da conta e marcas das vagas. Plano ausente ou inválido = a linha volta a mostrar só "Dia · Fase".
+- **`components/PhaseJourney.tsx`** (novo), **`NumberRow.tsx`** — cada número ganhou a trilha das fases, com a chama no dia atual e a manutenção como marco final. Só quem está aquecendo fica quente e animado; pausado, aguardando, desconectado e possível restrição ficam frios e parados, com os mesmos textos e ações.
+- **`components/SlotsSummary.tsx`** — uma marca por vaga (aquecendo, ocupada sem aquecer, livre) com legenda em texto, e uma frase sobre o andamento da conta. Plano acima de 20 vagas mostra só o texto.
+- **`components/WarmerEmptyState.tsx`** (novo) — lista vazia com os três passos e as fases planejadas.
+- **`warmerStyle.ts`** (novo) — escala de calor por tema (contraste ≥ 3:1), animações só de `transform`/`opacity`, desligadas com `prefers-reduced-motion`. **`NumberStatusChip.tsx`** — "Aquecendo" usa o tom da escala.
+
 ### Changed — app 0.131.1 / api 0.108.1 — Aquecedor aparece para conta com o plano
 
 #### app / api ([`docs/aquecedor-de-chip.md`](docs/aquecedor-de-chip.md))

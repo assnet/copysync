@@ -22,6 +22,18 @@ export function resolveRampPhase(day: number, phases: readonly WarmerPhaseSettin
   return { number: index + 1, settings: phases[index]! };
 }
 
+export interface RampPlanPhase {
+  phase: number;
+  fromDay: number;
+  /** null = última fase (manutenção), sem fim. */
+  untilDay: number | null;
+}
+
+/** Faixa de dias de cada fase, sem volume: é o que o cliente pode ver do plano (WARM-16). */
+export function rampPlan(phases: readonly WarmerPhaseSettings[]): RampPlanPhase[] {
+  return phases.map((phase, i) => ({ phase: i + 1, fromDay: (phases[i - 1]?.untilDay ?? 0) + 1, untilDay: phase.untilDay }));
+}
+
 /** Gerador determinístico por texto (FNV-1a + mulberry32): mesma semente, mesma sequência em qualquer processo. */
 export function seededRng(seed: string): Rng {
   let state = 0x811c9dc5;

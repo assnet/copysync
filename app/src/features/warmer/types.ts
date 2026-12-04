@@ -39,11 +39,24 @@ export interface WarmerSlots {
   limit: number;
 }
 
+export interface WarmerPlanPhase {
+  phase: number;
+  fromDay: number;
+  /** null = última fase (manutenção), sem fim. */
+  untilDay: number | null;
+}
+
+/** Faixa de dias de cada fase. Nunca volume de mensagens (WARM-16). */
+export interface WarmerPlan {
+  phases: WarmerPlanPhase[];
+}
+
 export interface WarmerOverview {
   slots: WarmerSlots;
   term: { version: string; accepted: boolean };
   /** false = operador (só lê). */
   canManage: boolean;
+  plan: WarmerPlan;
   sessions: WarmerSessionItem[];
 }
 
