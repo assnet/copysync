@@ -107,6 +107,6 @@ export interface ISaverAdminReader {
   listAccounts(filter: SaverAdminAccountFilter, after: SaverAdminAccountKey | null, limit: number, now: Date): Promise<SaverAdminAccountRow[]>;
   /** Qualquer conta, com ou sem o produto; null = conta inexistente. */
   findAccount(tenantId: string, now: Date, recentExtractions: number): Promise<SaverAdminAccountDetailRow | null>;
-  /** Chaves `saver_*` gravadas no preset de cada plano (`plan_entitlement_presets`, o que a concessão aplica). */
-  planPresets(planSlugs: readonly string[]): Promise<Record<string, Record<string, unknown>>>;
+  /** Chaves `saver_*` (e as `extraKeys` pedidas) gravadas no preset de cada plano (`plan_entitlement_presets`, o que a concessão aplica). */
+  planPresets(planSlugs: readonly string[], extraKeys?: readonly string[]): Promise<Record<string, Record<string, unknown>>>;
 }

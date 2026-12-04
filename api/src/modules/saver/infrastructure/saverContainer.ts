@@ -21,6 +21,7 @@ import { PrismaSaverKnownContactReader } from './repositories/PrismaSaverKnownCo
 import { env } from '../../../shared/config/env';
 import { PrismaSaverAdminReader } from './repositories/PrismaSaverAdminReader';
 import { GetSaverAdminAccountUseCase, GetSaverAdminOverviewUseCase, ListSaverAdminAccountsUseCase } from '../application/use-cases/SaverAdminUseCases';
+import { ListSaverPlanLimitsUseCase } from '../application/use-cases/ListSaverPlanLimitsUseCase';
 import { GetSaverEngineSettingsUseCase, UpdateSaverEngineSettingsUseCase } from '../application/use-cases/SaverEngineSettingsUseCases';
 import { SearchTenantsByProductUseCase } from '../../tenants/application/use-cases/SearchTenantsByProductUseCase';
 import { PrismaTenantProductSearch } from '../../tenants/infrastructure/repositories/PrismaTenantProductSearch';
@@ -179,6 +180,8 @@ const getConfig           = lazy(() => new GetSaverConfigUseCase(configs(), enti
 const updateConfig        = lazy(() => new UpdateSaverConfigUseCase(configs(), entitlements(), productAccessReader()));
 const listExportGrants    = lazy(() => new ListSaverExportGrantsUseCase(team(), exportGrants()));
 const setExportGrant      = lazy(() => new SetSaverExportGrantUseCase(team(), exportGrants(), audit()));
+// Vitrine: os presets gravados, pela mesma leitura do painel do super admin (`adminReader`, mais abaixo).
+const listPlanLimits      = lazy(() => new ListSaverPlanLimitsUseCase(adminReader()));
 
 export const saverTenantUseCases = {
   get exportSavedContacts(): ExportSavedContactsUseCase { return exportSavedContacts(); },
@@ -186,6 +189,7 @@ export const saverTenantUseCases = {
   get updateConfig(): UpdateSaverConfigUseCase { return updateConfig(); },
   get listExportGrants(): ListSaverExportGrantsUseCase { return listExportGrants(); },
   get setExportGrant(): SetSaverExportGrantUseCase { return setExportGrant(); },
+  get listPlanLimits(): ListSaverPlanLimitsUseCase { return listPlanLimits(); },
 };
 
 // ── Painel do super admin: visão geral, contas, busca para liberar e configuração do motor ──

@@ -124,6 +124,22 @@ const overviewConfig = obj({
 
 export const accessResponse = envelope(obj({ visible: { type: 'boolean' } }));
 
+/** Vitrine: só os limites exibidos, por plano. `null` = ilimitado; em `whatsappSessions`, preset sem número válido. */
+const nullableInteger = { type: ['integer', 'null'] } as const;
+export const plansResponse = envelope(obj({
+  plans: {
+    type: 'array',
+    items: obj({
+      planSlug: { type: 'string' },
+      groups: nullableInteger,
+      contacts: nullableInteger,
+      groupScansPerDay: nullableInteger,
+      autoRefreshEnabled: { type: 'boolean' },
+      whatsappSessions: nullableInteger,
+    }),
+  },
+}));
+
 export const overviewResponse = envelope(obj({
   groups: usage,
   contacts: usage,

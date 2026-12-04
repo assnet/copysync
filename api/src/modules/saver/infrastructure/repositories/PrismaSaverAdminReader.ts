@@ -12,6 +12,7 @@ import type {
   SaverAdminOverviewRead,
   SaverAdminProductCount,
 } from '../../domain/contracts/ISaverAdminReader';
+import { PrismaPlanPresetReader } from '../../../tenants/infrastructure/repositories/PrismaPlanPresetReader';
 import { SAVER_LIMIT_KEYS } from '../../domain/services/saverLimits';
 
 /** Tempo máximo de cada leitura do painel do super admin (`SET LOCAL`, vale só na transação). */
@@ -159,14 +160,8 @@ export class PrismaSaverAdminReader implements ISaverAdminReader {
     };
   }
 
-  async planPresets(planSlugs: readonly string[]): Promise<Record<string, Record<string, unknown>>> {
-    const rows = await this.prisma.planEntitlementPreset.findMany({
-      where: { planSlug: { in: [...planSlugs] }, key: { in: LIMIT_KEYS } },
-      select: { planSlug: true, key: true, value: true },
-    });
-    const out: Record<string, Record<string, unknown>> = {};
-    for (const r of rows) (out[r.planSlug] ??= {})[r.key] = r.value;
-    return out;
+  planPresets(planSlugs: readonly string[], extraKeys: readonly string[] = []): Promise<Record<string, Record<string, unknown>>> {
+    return new PrismaPlanPresetReader(this.prisma).snapshots(planSlugs, [...LIMIT_KEYS, ...extraKeys]);
   }
 
   /**

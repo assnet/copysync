@@ -15,10 +15,12 @@ interface Props {
   index?: number;
 }
 
-function Stat({ value, label, color }: { value: string; label: string; color: string }) {
+/** `wide` = ocupa a faixa inteira (os dois limites ilimitados). */
+function Stat({ value, label, color, wide = false }: { value: string; label: string; color: string; wide?: boolean }) {
   return (
     <Box aria-hidden sx={{ flex: 1, minWidth: 0 }}>
-      <Typography component="span" sx={{ display: 'block', fontSize: 26, fontWeight: 800, lineHeight: 1.1, letterSpacing: -0.5, color, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+      {/* Valor longo ("Ilimitado", "10 milhões") encolhe a letra e mantém a altura da linha: o cartão não muda de tamanho */}
+      <Typography component="span" sx={{ display: 'block', fontSize: value.length > 7 && !wide ? 20 : 26, fontWeight: 800, lineHeight: '29px', letterSpacing: -0.5, color, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
         {value}
       </Typography>
       <Typography variant="caption" sx={{ display: 'block', mt: 0.25, fontWeight: 700, lineHeight: 1.25 }}>{label}</Typography>
@@ -65,13 +67,13 @@ export function SaverPlanCard({ plan, period, current, canSubscribe, index = 0 }
             bgcolor: alpha(tone, theme.palette.mode === 'dark' ? 0.14 : 0.08), border: 1, borderColor: alpha(tone, 0.28),
           }}
         >
-          {l.groups === null || l.contacts === null ? (
-            <Stat value={t.headline.unlimited} label={t.headline.unlimitedLabel} color={color} />
+          {l.groups === null && l.contacts === null ? (
+            <Stat wide value={t.headline.unlimited} label={t.headline.unlimitedLabel} color={color} />
           ) : (
             <>
-              <Stat value={t.headline.groupsValue(l.groups)} label={t.headline.groupsLabel} color={color} />
+              <Stat value={l.groups === null ? t.headline.unlimited : t.headline.groupsValue(l.groups)} label={t.headline.groupsLabel(l.groups)} color={color} />
               <Box aria-hidden sx={{ alignSelf: 'stretch', width: '1px', bgcolor: alpha(tone, 0.28) }} />
-              <Stat value={t.headline.contactsValue(l.contacts)} label={t.headline.contactsLabel} color={color} />
+              <Stat value={l.contacts === null ? t.headline.unlimited : t.headline.contactsValue(l.contacts)} label={t.headline.contactsLabel(l.contacts)} color={color} />
             </>
           )}
         </Box>

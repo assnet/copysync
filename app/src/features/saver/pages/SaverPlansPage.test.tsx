@@ -6,6 +6,8 @@ import { renderWithTheme } from '@/test/renderWithTheme';
 import { formatPrice } from '@/features/plans/strings';
 
 const sub = vi.hoisted(() => ({ getSubscription: vi.fn() }));
+const saver = vi.hoisted(() => ({ getPlans: vi.fn() }));
+vi.mock('@/services/saver.service', () => ({ saverService: saver }));
 const tenant = vi.hoisted(() => ({ value: { activeTenantId: 't1', tenants: [{ id: 't1', role: 'ADMIN' }] } }));
 vi.mock('@/services/subscription.service', () => ({ subscriptionService: sub }));
 vi.mock('@/contexts/TenantContext', () => ({ useTenant: () => tenant.value }));
@@ -13,7 +15,7 @@ const auth = vi.hoisted(() => ({ user: { id: 'u1', isSuperAdmin: false } }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => auth }));
 
 import { SaverPlansPage } from './SaverPlansPage';
-import { planShowcaseStrings as shared } from '@/components/planShowcase';
+import { planShowcaseStrings as shared, resetShowcaseLimitsCache } from '@/components/planShowcase';
 import { saverPlansStrings as t } from '../plans/strings';
 
 const withSaver = (planSlug: string | null) => ({
@@ -29,6 +31,73 @@ beforeEach(() => {
   window.sessionStorage.clear();
   tenant.value = { activeTenantId: 't1', tenants: [{ id: 't1', role: 'ADMIN' }] };
   auth.user.isSuperAdmin = false;
+  resetShowcaseLimitsCache();
+  // Padrão dos testes: leitura dos limites indisponível, a vitrine segue com o catálogo.
+  saver.getPlans.mockRejectedValue(new Error('offline'));
+});
+
+const LIVE = [
+  { planSlug: 'SAVER_LITE', groups: 1, contacts: 1, groupScansPerDay: 1, autoRefreshEnabled: true, whatsappSessions: 1 },
+  { planSlug: 'SAVER_PRO', groups: 70, contacts: null, groupScansPerDay: 120, autoRefreshEnabled: false, whatsappSessions: 3 },
+  { planSlug: 'SAVER_MAX', groups: 900, contacts: 2_000_000, groupScansPerDay: 0, autoRefreshEnabled: true, whatsappSessions: null },
+];
+const card = (slug: string) => within(document.querySelector<HTMLElement>(`[data-plan="${slug}"]`)!);
+
+describe('SaverPlansPage: limites gravados dos planos', () => {
+  it.each(['light', 'dark'] as const)('mostra os limites gravados no lugar dos do catálogo, com os textos certos para cada valor (%s)', async (mode) => {
+    sub.getSubscription.mockResolvedValue(withSaver(null));
+    saver.getPlans.mockResolvedValue(LIVE);
+    page(mode);
+    // Antes da resposta, o catálogo: nada de esqueleto nem cartão vazio.
+    expect(card('SAVER_PRO').getByText(t.limits.scans(100))).toBeInTheDocument();
+    await waitFor(() => expect(card('SAVER_PRO').getByText(t.limits.scans(120))).toBeInTheDocument());
+
+    const lite = card('SAVER_LITE');
+    expect(lite.getByRole('group', { name: 'Até 1 grupo salvo. Até 1 contato guardado.' })).toHaveTextContent(/1.*grupo salvo.*1.*contato guardado/);
+    expect(lite.getByText('1 leitura de grupo por dia')).toBeInTheDocument();
+    expect(lite.getByText(t.limits.autoRefresh)).toBeInTheDocument();
+
+    const pro = card('SAVER_PRO');
+    // Só um dos dois ilimitado: cada limite no seu lado, sem "Ilimitado" valendo para os dois.
+    expect(pro.getByRole('group', { name: 'Até 70 grupos salvos. Contatos guardados ilimitados.' })).toHaveTextContent(/70.*grupos salvos.*Ilimitado.*contatos guardados/);
+    expect(pro.queryByText(t.headline.unlimitedLabel)).toBeNull();
+    expect(pro.getByText('3 números de WhatsApp')).toBeInTheDocument();
+    expect(pro.getByText(t.limits.noAutoRefresh)).toBeInTheDocument();
+    expect(pro.queryByText(t.limits.scans(100))).toBeNull();
+
+    const max = card('SAVER_MAX');
+    expect(max.getByRole('group', { name: 'Até 900 grupos salvos. Até 2.000.000 contatos guardados.' })).toHaveTextContent(/900.*2 milhões/);
+    expect(max.queryByText(t.headline.unlimited)).toBeNull();
+    expect(max.getByText('Nenhuma leitura de grupo por dia')).toBeInTheDocument();
+    // Sem número de WhatsApp gravado, vale o do catálogo; e o MAX limitado não promete "sem limite".
+    expect(max.getByText(t.limits.sessions(2))).toBeInTheDocument();
+    expect(max.getByText(/Ideal para quem cuida de muitos grupos/)).toBeInTheDocument();
+    // Preço segue do catálogo do painel.
+    expect(norm(document.body.textContent ?? '')).toContain(norm(t.card.annualOptions(32.9, 318.45)));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each(['light', 'dark'] as const)('leitura que falha: a vitrine fica com o catálogo e não mostra erro (%s)', async (mode) => {
+    sub.getSubscription.mockResolvedValue(withSaver(null));
+    saver.getPlans.mockRejectedValue(Object.assign(new Error('Forbidden'), { status: 403, code: 'SAVER_UNAVAILABLE' }));
+    page(mode);
+    await waitFor(() => expect(saver.getPlans).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    expect(card('SAVER_LITE').getByRole('group', { name: `${t.limits.groups(10)}. ${t.limits.contacts(10_000)}.` })).toBeInTheDocument();
+    expect(card('SAVER_PRO').getByText(t.limits.scans(100))).toBeInTheDocument();
+    expect(card('SAVER_MAX').getByText(t.headline.unlimitedLabel)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Forbidden|erro|tente novamente/i);
+  });
+
+  it('plano fora do contrato na resposta fica com o catálogo; os demais acompanham a API', async () => {
+    sub.getSubscription.mockResolvedValue(withSaver(null));
+    saver.getPlans.mockResolvedValue([{ ...LIVE[0], groups: 'muitos' }, LIVE[1]]);
+    page();
+    await waitFor(() => expect(card('SAVER_PRO').getByText(t.limits.scans(120))).toBeInTheDocument());
+    expect(card('SAVER_LITE').getByText(t.limits.scans(20))).toBeInTheDocument();
+    expect(card('SAVER_MAX').getByText(t.limits.scans(500))).toBeInTheDocument();
+  });
 });
 
 describe('SaverPlansPage', () => {

@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Crown } from 'lucide-react';
 import { renderWithTheme } from '@/test/renderWithTheme';
+import { resetShowcaseLimitsCache, useShowcaseLimits } from './useShowcaseLimits';
 import { BillingPeriodToggle, GuaranteeCard, GuaranteeSeal, ShowcaseFaq, ShowcaseFeature, ShowcaseHero, ShowcaseHighlights, ShowcaseNotice, ShowcasePlanFrame, ShowcasePrice, ShowcaseSteps, planShowcaseStrings as t } from '.';
 
 const MODES = ['light', 'dark'] as const;
@@ -123,5 +124,52 @@ describe('kit das vitrines de planos', () => {
     expect(hints[0]).toHaveAttribute('tabindex', '0');
     await userEvent.hover(hints[0]!);
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Explicação');
+  });
+});
+
+describe('useShowcaseLimits (limites gravados dos planos)', () => {
+  it('sem valor enquanto carrega; depois, o que a API devolveu', async () => {
+    resetShowcaseLimitsCache();
+    const load = vi.fn(async () => [{ planSlug: 'X', numbers: 8 }]);
+    const { result } = renderHook(() => useShowcaseLimits('a:u1:t1', load));
+    expect(result.current).toBeNull();
+    await waitFor(() => expect(result.current).toEqual([{ planSlug: 'X', numbers: 8 }]));
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('leitura que falha fica sem valor (a vitrine segue com o catálogo) e não lança', async () => {
+    resetShowcaseLimitsCache();
+    const load = vi.fn(async () => { throw new Error('offline'); });
+    const { result } = renderHook(() => useShowcaseLimits('a:u1:t1', load));
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(result.current).toBeNull();
+  });
+
+  it('voltar à vitrine abre com a última leitura boa e relê; falha na releitura mantém a última boa', async () => {
+    resetShowcaseLimitsCache();
+    const first = renderHook(() => useShowcaseLimits('a:u1:t1', async () => 8));
+    await waitFor(() => expect(first.result.current).toBe(8));
+    first.unmount();
+    const again = renderHook(() => useShowcaseLimits('a:u1:t1', async () => 9));
+    expect(again.result.current).toBe(8);
+    await waitFor(() => expect(again.result.current).toBe(9));
+    again.unmount();
+    const failing = renderHook(() => useShowcaseLimits('a:u1:t1', async () => { throw new Error('x'); }));
+    await Promise.resolve();
+    expect(failing.result.current).toBe(9);
+  });
+
+  it('a leitura é de quem pediu: outra conta ou outro usuário não herda, e sem chave nada é lido', async () => {
+    resetShowcaseLimitsCache();
+    const load = vi.fn(async () => 8);
+    const { result, rerender } = renderHook(({ k }: { k: string | null }) => useShowcaseLimits(k, load), { initialProps: { k: 'a:u1:t1' as string | null } });
+    await waitFor(() => expect(result.current).toBe(8));
+    load.mockImplementation(() => new Promise<number>(() => undefined));
+    rerender({ k: 'a:u1:t2' });
+    expect(result.current).toBeNull();
+    rerender({ k: null });
+    expect(result.current).toBeNull();
+    expect(load).toHaveBeenCalledTimes(2);
   });
 });

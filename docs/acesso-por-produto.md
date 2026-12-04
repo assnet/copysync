@@ -163,7 +163,14 @@ Editáveis desde `adminEditableEntitlements.ts` (tipo por chave; `GET` devolve `
 
 Não fazer: aceitar `null` em chave sem `allowUnlimited`; pôr `type` no `value` do corpo do `PUT`; tratar `plans[p] = null`
 como ilimitado sem olhar `unlimitedPlans`; liberar ilimitado em `saver_group_scans_per_day`; ler o limite do Saver do
-preset do código em recurso novo (as vitrines e o piloto `SAVER_MAX` ainda usam a constante, não o preset do banco).
+preset do código em recurso novo (o piloto `SAVER_MAX` ainda usa a constante, não o preset do banco).
+
+**Vitrines acompanham o preset gravado**: `/saver/plans` e `/warmer/plans` leem `GET /saver/plans` e `GET /warmer/plans`
+(limites de cada plano direto de `plan_entitlement_presets`, sem preço e sem dado de conta). As duas rotas ficam fora do
+gate de produto (em `UNGATED_PRODUCT_ROUTE_EXCEPTIONS`) e aplicam no handler a guarda do `/access` do produto (membro da
+conta + audiência). Leitura genérica: `IPlanPresetReader`/`PrismaPlanPresetReader` em `tenants`; a regra de
+ausente/`null` é de cada produto. O catálogo do painel é só o padrão enquanto carrega ou em falha. Detalhes em
+[`saver.md`](saver.md) e [`aquecedor-de-chip.md`](aquecedor-de-chip.md).
 
 ## Leitura e painel
 

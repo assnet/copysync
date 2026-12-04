@@ -84,6 +84,10 @@ const fake = vi.hoisted(() => {
       })),
       listExportGrants: uc(() => [{ userId: 'op1', name: 'Op', email: 'op@x.com', canExport: false }]),
       setExportGrant: uc(() => ({ userId: 'op1', canExport: true })),
+      listPlanLimits: uc(() => [
+        { planSlug: 'SAVER_LITE', groups: 12, contacts: 9_000, groupScansPerDay: 20, autoRefreshEnabled: false, whatsappSessions: 1, price: 29.9, tenantId: 'tenant-a' },
+        { planSlug: 'SAVER_MAX', groups: null, contacts: null, groupScansPerDay: 500, autoRefreshEnabled: true, whatsappSessions: null },
+      ]),
     },
     platform: {
       listContacts: uc(() => ({
@@ -174,6 +178,42 @@ describe('gate de produto em /saver/*', () => {
   it('plano Afiliados MAX sem Saver → 403', async () => {
     st.products = new Set(['AFFILIATES']);
     for (const [m, p, body] of GATED) expect((await call(m, `/api/saver${p}`, body)).statusCode, `${m} ${p}`).toBe(403);
+  });
+});
+
+describe('GET /saver/plans (vitrine)', () => {
+  const PLANS = [
+    { planSlug: 'SAVER_LITE', groups: 12, contacts: 9_000, groupScansPerDay: 20, autoRefreshEnabled: false, whatsappSessions: 1 },
+    { planSlug: 'SAVER_MAX', groups: null, contacts: null, groupScansPerDay: 500, autoRefreshEnabled: true, whatsappSessions: null },
+  ];
+
+  it.each(['off', 'log', 'enforce'] as const)('conta sem o produto lê os limites: a vitrine fica fora do gate (modo %s)', async (mode) => {
+    await app.close();
+    await build(mode);
+    st.products = st.audienceProducts = new Set(['AFFILIATES']);
+    const res = await call('GET', '/api/saver/plans');
+    // O schema fechado corta o que não é limite (preço, conta).
+    expect([res.statusCode, res.json()]).toEqual([200, { success: true, data: { plans: PLANS } }]);
+    expect(reader.has).not.toHaveBeenCalled();
+  });
+
+  it('audiência fechada: só conta com o produto e super admin; as demais 403 SAVER_UNAVAILABLE, sem ler os presets', async () => {
+    st.superAdminOnly = true;
+    expect((await call('GET', '/api/saver/plans')).statusCode).toBe(200);
+    st.audienceProducts = new Set();
+    const denied = await call('GET', '/api/saver/plans');
+    expect([denied.statusCode, denied.json().error.code]).toEqual([403, 'SAVER_UNAVAILABLE']);
+    expect(fake.tenant.listPlanLimits.execute).toHaveBeenCalledTimes(1);
+    st.isSuperAdmin = true;
+    expect((await call('GET', '/api/saver/plans')).json().data.plans).toEqual(PLANS);
+  });
+
+  it('quem não é da conta, ou sem conta no pedido, não lê', async () => {
+    st.memberOf = false;
+    expect((await call('GET', '/api/saver/plans')).json().error.code).toBe('SAVER_UNAVAILABLE');
+    st.memberOf = true;
+    expect((await call('GET', '/api/saver/plans', undefined, {})).statusCode).toBe(403);
+    expect(fake.tenant.listPlanLimits.execute).not.toHaveBeenCalled();
   });
 });
 

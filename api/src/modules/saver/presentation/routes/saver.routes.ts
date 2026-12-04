@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { SaverUnavailableError } from '../../../../shared/errors/internal/SaverExportErrors';
 import { authHook } from '../../../../shared/http/hooks/authHook';
 import { tenantHook } from '../../../../shared/http/hooks/tenantHook';
 import { saverContainer, saverTenantUseCases } from '../../infrastructure/saverContainer';
@@ -18,6 +19,7 @@ import {
   groupsResponse,
   idParamSchema,
   overviewResponse,
+  plansResponse,
   requestExtractionBodySchema,
   sessionGroupsResponse,
   sessionParamSchema,
@@ -45,6 +47,19 @@ export async function saverRoutes(app: FastifyInstance): Promise<void> {
     schema: { tags, summary: 'Se o item Saver aparece no menu (audiência do produto)', response: { 200: accessResponse } },
   }, async (request, reply) => {
     return reply.status(200).send({ success: true, data: { visible: await isSaverVisible(request) } });
+  });
+
+  /*
+   * Vitrine: quem não tem o plano precisa ver, então fica fora do gate de produto (exceção em
+   * `UNGATED_PRODUCT_ROUTE_EXCEPTIONS`). Guarda = a de `/access` (membro da conta + audiência); fora dela, 403
+   * `SAVER_UNAVAILABLE` como nas demais rotas. Só limites gravados dos planos: nenhum dado de conta, nenhum preço.
+   */
+  app.get('/plans', {
+    preHandler: [authHook],
+    schema: { tags, summary: 'Limites gravados de cada plano, para a vitrine', response: { 200: plansResponse } },
+  }, async (request, reply) => {
+    if (!(await isSaverVisible(request))) throw new SaverUnavailableError();
+    return reply.status(200).send({ success: true, data: { plans: await saverTenantUseCases.listPlanLimits.execute() } });
   });
 
   app.get('/overview', {

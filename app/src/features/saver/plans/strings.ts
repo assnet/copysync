@@ -1,9 +1,12 @@
 import { formatPrice } from '@/features/plans/strings';
 
-/** 10.000 → "10 mil"; abaixo de mil ou fora de milhar exato, o número por extenso em pt-BR. */
+/** 10.000 → "10 mil"; 1.500.000 → "1,5 milhão"; abaixo de mil ou fora de milhar exato, o número em pt-BR. */
 function compact(n: number): string {
+  if (n >= 1_000_000 && n % 100_000 === 0) return `${(n / 1_000_000).toLocaleString('pt-BR')} ${n < 2_000_000 ? 'milhão' : 'milhões'}`;
   return n >= 1000 && n % 1000 === 0 ? `${(n / 1000).toLocaleString('pt-BR')} mil` : n.toLocaleString('pt-BR');
 }
+
+const count = (n: number) => n.toLocaleString('pt-BR');
 
 /**
  * Textos da vitrine do Saver (pt-BR, sem marca). Não promete nome nem número de cada membro, não promete
@@ -44,19 +47,23 @@ export const saverPlansStrings = {
   /** Limite principal, em destaque no cartão. */
   headline: {
     groupsValue: (n: number) => compact(n),
-    groupsLabel: 'grupos salvos',
+    /** `null` = ilimitado (o valor ao lado é `unlimited`). */
+    groupsLabel: (n: number | null) => (n === 1 ? 'grupo salvo' : 'grupos salvos'),
     contactsValue: (n: number) => compact(n),
-    contactsLabel: 'contatos guardados',
+    contactsLabel: (n: number | null) => (n === 1 ? 'contato guardado' : 'contatos guardados'),
     unlimited: 'Ilimitado',
     unlimitedLabel: 'grupos salvos e contatos guardados',
   },
 
   limits: {
-    groups: (n: number | null) => (n === null ? 'Grupos salvos ilimitados' : `Até ${n.toLocaleString('pt-BR')} grupos salvos`),
-    contacts: (n: number | null) => (n === null ? 'Contatos guardados ilimitados' : `Até ${n.toLocaleString('pt-BR')} contatos guardados`),
-    scans: (n: number) => `${n.toLocaleString('pt-BR')} leituras de grupo por dia`,
+    groups: (n: number | null) =>
+      n === null ? 'Grupos salvos ilimitados' : n === 0 ? 'Nenhum grupo salvo' : n === 1 ? 'Até 1 grupo salvo' : `Até ${count(n)} grupos salvos`,
+    contacts: (n: number | null) =>
+      n === null ? 'Contatos guardados ilimitados' : n === 0 ? 'Nenhum contato guardado' : n === 1 ? 'Até 1 contato guardado' : `Até ${count(n)} contatos guardados`,
+    scans: (n: number | null) =>
+      n === null ? 'Leituras de grupo sem limite por dia' : n === 0 ? 'Nenhuma leitura de grupo por dia' : n === 1 ? '1 leitura de grupo por dia' : `${count(n)} leituras de grupo por dia`,
     scansHint: 'Cada leitura busca os participantes de um grupo. O ritmo é calmo de propósito, para não forçar o seu número.',
-    sessions: (n: number) => (n === 1 ? '1 número de WhatsApp' : `${n} números de WhatsApp`),
+    sessions: (n: number) => (n === 0 ? 'Nenhum número de WhatsApp' : n === 1 ? '1 número de WhatsApp' : `${count(n)} números de WhatsApp`),
     autoRefresh: 'Atualização diária dos grupos salvos',
     autoRefreshHint: 'Os grupos salvos são lidos de novo, uma vez por dia, para trazer quem entrou.',
     noAutoRefresh: 'Atualização quando você pedir',

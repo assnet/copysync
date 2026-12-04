@@ -3,27 +3,30 @@ import { PageHeader, SwipeCards } from '@/components';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenant } from '@/contexts/TenantContext';
 import { usePersistedState } from '@/hooks/usePersistedState';
-import { SAVER_PLAN_CATALOG, type SaverBillingPeriod } from '../plans/catalog';
+import type { SaverBillingPeriod } from '../plans/catalog';
 import { SaverPlanCard } from '../plans/SaverPlanCard';
 import { SaverFaq, SaverGuaranteeCard, SaverHighlights, SaverHonestNotice, SaverHowItWorks, SaverTrustStrip } from '../plans/SaverPlanGuide';
 import { SaverPlansHero } from '../plans/SaverPlansHero';
 import { saverPlansStrings as t } from '../plans/strings';
 import { useSaverCurrentPlan } from '../plans/useSaverCurrentPlan';
+import { useSaverPlanCatalog } from '../plans/useSaverPlanCatalog';
 
 /**
  * Vitrine de planos do Saver (fora do guard de produto: é o destino do cadeado). Preço vem do
- * catálogo do painel, nunca da API; o plano atual vem de `GET /subscription` só para destaque.
+ * catálogo do painel, nunca da API; os limites são os gravados (`GET /saver/plans`), com o catálogo
+ * como padrão; o plano atual vem de `GET /subscription` só para destaque.
  */
 export function SaverPlansPage() {
   const [period, setPeriod] = usePersistedState<SaverBillingPeriod>('saverPlans.period', 'annual');
   const [faqOpen, setFaqOpen] = usePersistedState<string | null>('saverPlans.faq', null);
   const currentSlug = useSaverCurrentPlan();
+  const plans = useSaverPlanCatalog();
   const { tenants, activeTenantId } = useTenant();
   const isSuperAdmin = useAuth().user?.isSuperAdmin === true;
   // ADMIN da conta ou super admin (que ativa planos pelo suporte); operador vê a orientação.
   const canSubscribe = isSuperAdmin || tenants.find((x) => x.id === activeTenantId)?.role === 'ADMIN';
-  const initialKey = SAVER_PLAN_CATALOG.find((p) => p.planSlug === currentSlug)?.tier
-    ?? SAVER_PLAN_CATALOG.find((p) => p.recommended)?.tier;
+  const initialKey = plans.find((p) => p.planSlug === currentSlug)?.tier
+    ?? plans.find((p) => p.recommended)?.tier;
 
   return (
     <Box>
@@ -34,7 +37,7 @@ export function SaverPlansPage() {
         <SwipeCards
           ariaLabel={t.page.carouselLabel}
           initialKey={initialKey}
-          items={SAVER_PLAN_CATALOG.map((plan, index) => ({
+          items={plans.map((plan, index) => ({
             key: plan.tier,
             label: plan.name,
             content: <SaverPlanCard plan={plan} period={period} current={plan.planSlug === currentSlug} canSubscribe={canSubscribe} index={index} />,

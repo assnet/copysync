@@ -13,6 +13,7 @@ import type { ISaverEngineSettingsRepository } from '../../domain/contracts/ISav
 import { SaverExtractionStatus } from '../../domain/enums/SaverEnums';
 import { readSaverLimits, type SaverLimit } from '../../domain/services/saverLimits';
 import { createSaverAdminAccountCursor, readSaverAdminAccountCursor, saverAdminAccountScope } from '../platformSaverContactCursor';
+import { SAVER_PLAN_ORDER, saverPlanLimitsOf, type SaverPlanLimitsDTO } from './ListSaverPlanLimitsUseCase';
 import { assertSaverPlatform, type SaverPlatformActor } from './saverPlatformActor';
 
 /*
@@ -26,7 +27,7 @@ export const SAVER_ADMIN_ACCOUNTS_PAGE_SIZE = 25;
 export const SAVER_ADMIN_RECENT_EXTRACTIONS = 10;
 const SEARCH_MAX = 80;
 const DAY_MS = 24 * 60 * 60_000;
-const PLAN_ORDER = ['SAVER_LITE', 'SAVER_PRO', 'SAVER_MAX'];
+const PLAN_ORDER = SAVER_PLAN_ORDER;
 const EXTRACTION_STATUSES = Object.values(SaverExtractionStatus);
 
 type ExtractionStatusCounts = Record<SaverExtractionStatus, number>;
@@ -162,13 +163,7 @@ export interface SaverAdminAccountDTO {
 }
 
 /** Limites que cada plano dá hoje (preset gravado, editável em `/admin/plan-entitlements`). */
-export interface SaverAdminPlanLimitsDTO {
-  planSlug: string;
-  groups: SaverLimit;
-  contacts: SaverLimit;
-  groupScansPerDay: SaverLimit;
-  autoRefreshEnabled: boolean;
-}
+export type SaverAdminPlanLimitsDTO = SaverPlanLimitsDTO;
 
 export interface SaverAdminAccountDetailDTO extends SaverAdminAccountDTO {
   /** A contagem de contatos passou do tempo máximo (`usage.contacts.used` null); o resto da conta é válido. */
@@ -252,8 +247,7 @@ export class GetSaverAdminAccountUseCase {
     return {
       ...toAccountDTO(row),
       contactsUnavailable: row.contactsUnavailable,
-      // Chave ausente no preset = 0, como a conta receberia (`readSaverLimits`).
-      planLimits: PLAN_ORDER.map((planSlug) => ({ planSlug, ...readSaverLimits(presets[planSlug] ?? {}) })),
+      planLimits: saverPlanLimitsOf(presets),
       affiliatePlanSlug: row.affiliatePlanSlug,
       queue: { pending: row.queuePending, failedLast24h: row.queueFailedLast24h },
       pausedSessions: row.pausedSessions,

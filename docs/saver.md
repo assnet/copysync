@@ -47,8 +47,21 @@ Planos `SAVER_LITE/PRO/MAX` (`tenants/domain/planPresets.ts`, `SAVER_PLAN_PRESET
 de 7 dias, cartões LITE/PRO/MAX, garantia + "Antes de assinar", diferenciais, 3 passos, perguntas e faixa de confiança.
 
 - Arquivos: `features/saver/plans/` (`SaverPlansHero`, `SaverPlanCard`, `SaverPlanGuide`, `saverPlansStyle.ts`,
-  `catalog.ts`, `strings.ts`) e `pages/SaverPlansPage.tsx`. Sem API: preço e limites vêm do catálogo; o plano atual vem de
+  `catalog.ts`, `strings.ts`) e `pages/SaverPlansPage.tsx`. Preço e textos vêm do catálogo; o plano atual vem de
   `GET /subscription` só para marcar o cartão.
+- **Limites gravados**: os cartões mostram o que está em `plan_entitlement_presets` (o que o super admin edita em
+  `/admin/plan-entitlements` e a conta recebe ao assinar), lido por `GET /saver/plans` → `{ plans: [{ planSlug, groups,
+  contacts, groupScansPerDay, autoRefreshEnabled, whatsappSessions }] }` (`null` = ilimitado; chave sem preset = 0;
+  `whatsappSessions` `null` = preset sem número, a vitrine usa o do catálogo). `ListSaverPlanLimitsUseCase` usa a mesma
+  leitura do detalhe da conta no admin (`ISaverAdminReader.planPresets` + `readSaverLimits`).
+  - Guarda: só `authHook` + a regra de `/saver/access` (membro da conta e audiência); fora dela, 403 `SAVER_UNAVAILABLE`.
+    Fica **fora do gate de produto** (quem não tem o plano precisa ver; exceção em `UNGATED_PRODUCT_ROUTE_EXCEPTIONS`).
+    Nunca devolver preço nem dado de conta por ela.
+  - Painel: `useSaverPlanCatalog` (`useShowcaseLimits` do kit + `withSaverPlanLimits`). Enquanto carrega ou se a leitura
+    falhar, valem os limites de `catalog.ts`, sem esqueleto nem erro; plano com resposta fora do contrato fica com o
+    catálogo. Texto que cita quantidade é função em `strings.ts` (singular, zero, milhar, milhão, ilimitado): nunca
+    escrever número de limite fixo em texto. MAX que deixa de ser ilimitado troca o "Ideal para" por `fitWhenLimited`.
+  - `catalog.ts` continua sendo o padrão e segue travado contra `SAVER_PLAN_PRESETS` pelo teste ao lado.
 - Identidade: verde-azulado → azul (`saverPlansStyle.ts`), com 4,5:1 para texto nos dois temas. Não usar o calor do
   Aquecedor, nem `primary`/`secondary` de Afiliados, nem o verde `success` (é o do "Seu plano").
 - Economia do anual: `saverAnnualSavings`/`saverMaxAnnualDiscountPercent` calculam do catálogo (pela parcela em 12x,
@@ -62,7 +75,7 @@ de 7 dias, cartões LITE/PRO/MAX, garantia + "Antes de assinar", diferenciais, 3
 - **Atualização diária**: o cartão lista "Atualização diária dos grupos salvos" no PRO/MAX porque é o entitlement
   `saver_auto_refresh_enabled` do plano, mas a execução diária é a T29 (P2), ainda não implementada. Não dar mais destaque
   a ela (herói, diferenciais, perguntas) enquanto a T29 não entrar.
-- Mudou limite no preset → `catalog.ts` e o teste ao lado. Mudou a promessa de garantia → só no `strings.ts` do kit.
+- Mudou limite no preset do código (`SAVER_PLAN_PRESETS`) → `catalog.ts` e o teste ao lado. Mudou a promessa de garantia → só no `strings.ts` do kit.
 
 ## Audiência "Só super admin"
 

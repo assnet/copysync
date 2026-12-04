@@ -9,5 +9,6 @@ export { TrustStrip } from './TrustStrip';
 export { GuaranteeCard } from './GuaranteeCard';
 export { ShowcaseNotice } from './ShowcaseNotice';
 export { ShowcaseFeature } from './ShowcaseFeature';
+export { resetShowcaseLimitsCache, useShowcaseLimits } from './useShowcaseLimits';
 export { ShowcaseFaq, ShowcaseHighlights, ShowcaseSteps } from './ShowcaseGuide';
 export { REDUCED_MOTION, cardEnter, enterDelay, gradientFlow, haloPulse, priceSwap, sheenSweep } from './motion';

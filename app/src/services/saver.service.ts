@@ -2,7 +2,7 @@ import { apiClient } from './apiClient';
 import type { ApiSuccess } from '@/types/api.types';
 import type {
   RequestSaverExtractionInput, SaverAccess, SaverConfigDetails, SaverExportFile, SaverExportGrant, SaverExportGrantChange, SaverExportInput,
-  SaverExtraction, SaverGroup, SaverOverview, SaverSessionGroup, UpdateSaverConfigInput,
+  SaverExtraction, SaverGroup, SaverOverview, SaverPlanLimits, SaverSessionGroup, UpdateSaverConfigInput,
 } from '@/features/saver/types';
 
 const BASE = '/saver';
@@ -33,6 +33,12 @@ export const saverService = {
   async getAccess(): Promise<SaverAccess> {
     const res = await apiClient.get<ApiSuccess<SaverAccess>>(`${BASE}/access`);
     return res.data.data;
+  },
+
+  /** Limites gravados dos planos, para a vitrine. Fora do gate de produto; fora da audiência, 403 `SAVER_UNAVAILABLE`. */
+  async getPlans(): Promise<SaverPlanLimits[]> {
+    const res = await apiClient.get<ApiSuccess<{ plans: SaverPlanLimits[] }>>(`${BASE}/plans`);
+    return res.data.data.plans;
   },
 
   async getOverview(): Promise<SaverOverview> {
