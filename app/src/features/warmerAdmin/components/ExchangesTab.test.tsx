@@ -10,6 +10,7 @@ vi.mock('@/services/adminWarmer.service', () => ({ adminWarmerService: svc }));
 
 import ExchangesTab from './ExchangesTab';
 import { exchangeSeconds, toExchangeQuery } from '../exchangeRules';
+import { warmerExchangesPath } from '../paths';
 import { exchangeErrorText, warmerExchangesStrings as s } from '../strings/exchanges';
 import { formatTime } from '../tabFormat';
 import { exchange } from '../testFixtures';
@@ -58,9 +59,9 @@ describe('ExchangesTab', () => {
     expect((await screen.findByText('Oi, tudo bem?')).closest('[data-blurred]')).not.toBeNull();
   });
 
-  it('número da URL vira filtro e sai pelo chip', async () => {
+  it('link do mapa vira filtro e sai pelo chip', async () => {
     const user = userEvent.setup();
-    tab('/admin/warmer/exchanges?numberId=n1');
+    tab(warmerExchangesPath('n1'));
     await waitFor(() => expect(svc.listExchanges).toHaveBeenCalledWith({ status: '', numberId: 'n1', from: '', to: '' }, null));
     (await screen.findByText(new RegExp(s.filters.number))).closest<HTMLElement>('.MuiChip-root')!.focus();
     await user.keyboard('{Backspace}');

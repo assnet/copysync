@@ -75,8 +75,8 @@ function Party({ label, party }: { label: string; party: WarmerExchangeParty }) 
     <Box sx={{ minWidth: 0 }}>
       <Typography variant="caption" color="text.secondary">{label}</Typography>
       <WarmerPhone phone={party.phone} typographyProps={{ variant: 'body2', sx: { fontWeight: 600 } }} />
-      <WarmerTenantName name={party.sessionName} typographyProps={{ variant: 'caption' }} />
-      <WarmerTenantName name={party.tenantName} typographyProps={{ variant: 'caption', color: 'text.secondary' }} />
+      <WarmerTenantName name={party.sessionName} typographyProps={{ variant: 'caption', component: 'p' }} />
+      <WarmerTenantName name={party.tenantName} typographyProps={{ variant: 'caption', component: 'p', color: 'text.secondary' }} />
     </Box>
   );
 }

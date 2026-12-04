@@ -22,7 +22,7 @@ export function RestrictionItem({ restriction: r, onOpenNumber }: { restriction:
   const mode = useTheme().palette.mode;
   const resolved = resolutionText(r);
   return (
-    <Box component="li" sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 1.75 }}>
+    <Box component="li" sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.75 }}>
       <Stack direction="row" gap={1} alignItems="center" sx={{ color: warmerStateColor(resolved ? 'PAUSED' : 'RESTRICTED', mode) }}>
         <AppIcon icon={resolved ? CircleCheck : TriangleAlert} size="sm" />
         <Typography variant="subtitle2" component="p">{warmerAdminStrings.signals[r.signal]?.label ?? r.signal}</Typography>
@@ -31,7 +31,7 @@ export function RestrictionItem({ restriction: r, onOpenNumber }: { restriction:
         <Stack direction="row" alignItems="center" gap={1} sx={{ mt: 0.5 }}>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <WarmerPhone phone={r.phone} typographyProps={{ variant: 'body2', sx: { fontWeight: 600 } }} />
-            <WarmerTenantName name={r.tenantName} typographyProps={{ variant: 'caption', color: 'text.secondary' }} />
+            <WarmerTenantName name={r.tenantName} typographyProps={{ variant: 'caption', component: 'p', color: 'text.secondary' }} />
           </Box>
           <Button size="small" onClick={onOpenNumber} sx={{ minHeight: 40, flexShrink: 0 }}>{s.openNumber}</Button>
         </Stack>

@@ -162,7 +162,7 @@ export function ScriptDialog({ draft, dirty, onChange, onSaved, onClose }: Props
                 </Box>
               </Tooltip>
             </Stack>
-            <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 2 }}>
+            <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2 }}>
               <Typography variant="subtitle2" component="h3" sx={{ mb: 1.5 }}>{t.preview}</Typography>
               <ConversationPreview version={version} />
             </Box>

@@ -17,7 +17,7 @@ export function PhasesEditor(props: SettingsForm) {
         {phases.map((phase, i) => {
           const from = (phases[i - 1]?.untilDay ?? 0) + 1;
           return (
-            <Box component="li" key={i} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 2 }}>
+            <Box component="li" key={i} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2 }}>
               <Stack direction="row" alignItems="center" gap={1} sx={{ mb: 2, minHeight: 40 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography variant="subtitle2" component="h3">{t.title(i + 1)}</Typography>

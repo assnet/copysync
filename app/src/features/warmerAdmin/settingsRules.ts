@@ -53,7 +53,7 @@ export const RANGE_RULES = {
   'delays.replySeconds': { min: 1, max: 900, step: 1, unit: 'seconds' },
   'delays.typingCharsPerSecond': { min: 0.5, max: 20, step: 0.5, unit: 'charsPerSecond' },
   'delays.betweenDialoguesMinutes': { min: 1, max: 240, step: 1, unit: 'minutes' },
-  'phases.*.messagesPerDay': { min: 1, max: 150, step: 1, unit: 'count' },
+  'phases.*.messagesPerDay': { min: 1, max: 100, step: 1, unit: 'count' },
 } as const satisfies Record<string, { min: number; max: number; step: number; unit: Unit }>;
 
 type FieldPath = keyof typeof s.fields;

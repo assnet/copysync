@@ -19,7 +19,7 @@ function Party({ party }: { party: WarmerExchangeParty }) {
   return (
     <Box sx={{ minWidth: 0 }}>
       <WarmerPhone phone={party.phone} focusable={false} typographyProps={{ variant: 'body2', sx: { fontWeight: 600, ...NUMERIC } }} />
-      <WarmerTenantName name={party.tenantName} focusable={false} typographyProps={{ variant: 'caption', color: 'text.secondary' }} />
+      <WarmerTenantName name={party.tenantName} focusable={false} typographyProps={{ variant: 'caption', component: 'p', color: 'text.secondary' }} />
     </Box>
   );
 }

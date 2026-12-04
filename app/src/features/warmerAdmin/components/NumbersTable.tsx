@@ -17,6 +17,8 @@ import { WarmerStateChip } from './WarmerStateChip';
 
 const s = warmerNumbersStrings;
 const NUMERIC = { fontVariantNumeric: 'tabular-nums' } as const;
+/** Com a tabela rolando para o lado, as ações continuam à vista. */
+const STICKY_END = { position: 'sticky', right: 0, bgcolor: 'background.paper' } as const;
 
 interface Props {
   items: WarmerAdminNumber[];
@@ -76,7 +78,7 @@ export function NumberIdentity({ number }: { number: Pick<WarmerAdminNumber, 'ph
             </Box>
           </Tooltip>
         )}
-        <WarmerTenantName name={number.sessionName} focusable={false} typographyProps={{ variant: 'caption' }} />
+        <WarmerTenantName name={number.sessionName} focusable={false} typographyProps={{ variant: 'caption', component: 'p' }} />
       </Stack>
     </Box>
   );
@@ -127,7 +129,7 @@ export function NumbersTable({ items, ...on }: Props) {
                 {[stageOf(n), `${s.table.health}: ${n.healthScore ?? warmerSharedStrings.empty}`].join(' · ')}
               </Typography>
               <Typography variant="caption" color="text.secondary" sx={NUMERIC}>
-                {`${s.table.today}: ${s.table.todayValue(n.today.sent, n.today.received)}`}
+                {`${s.table.today}: ${s.table.sent(n.today.sent)} · ${s.table.received(n.today.received)}`}
               </Typography>
             </Stack>
           </Card>
@@ -148,7 +150,7 @@ export function NumbersTable({ items, ...on }: Props) {
             <TableCell align="right"><HeadHint label={s.table.health} hint={s.table.healthHelp} /></TableCell>
             <TableCell align="right"><HeadHint label={s.table.today} hint={s.table.todayHelp} /></TableCell>
             <TableCell><HeadHint label={s.table.worker} hint={s.table.workerHelp} /></TableCell>
-            <TableCell align="right">{s.table.actions}</TableCell>
+            <TableCell align="right" sx={STICKY_END}>{s.table.actions}</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -162,7 +164,8 @@ export function NumbersTable({ items, ...on }: Props) {
               <TableCell sx={{ whiteSpace: 'nowrap' }}>{stageOf(n)}</TableCell>
               <TableCell align="right" sx={NUMERIC}>{n.healthScore ?? warmerSharedStrings.empty}</TableCell>
               <TableCell align="right" sx={{ whiteSpace: 'nowrap', ...NUMERIC }}>
-                <Typography variant="body2">{s.table.todayValue(n.today.sent, n.today.received)}</Typography>
+                <Typography variant="body2">{s.table.sent(n.today.sent)}</Typography>
+                <Typography variant="body2" color="text.secondary">{s.table.received(n.today.received)}</Typography>
                 {n.today.failed > 0 && <Typography variant="caption" color="error">{s.table.failedToday(n.today.failed)}</Typography>}
               </TableCell>
               <TableCell sx={{ maxWidth: 130 }}>
@@ -172,7 +175,7 @@ export function NumbersTable({ items, ...on }: Props) {
                   </Typography>
                 </Tooltip>
               </TableCell>
-              <TableCell align="right" sx={{ py: 0.5 }}><RowMenu number={n} {...on} /></TableCell>
+              <TableCell align="right" sx={{ py: 0.5, ...STICKY_END }}><RowMenu number={n} {...on} /></TableCell>
             </TableRow>
           ))}
         </TableBody>

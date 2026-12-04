@@ -12,6 +12,7 @@ const svc = vi.hoisted(() => ({
 vi.mock('@/services/adminWarmer.service', () => ({ adminWarmerService: svc }));
 
 import NumbersTab from './NumbersTab';
+import { warmerNumberPath } from '../paths';
 import { warmerAdminStrings } from '../strings';
 import { warmerNumbersStrings as s } from '../strings/numbers';
 import { warmerSharedStrings } from '../strings/shared';
@@ -94,6 +95,15 @@ describe('NumbersTab', () => {
     svc.listNumbers.mockClear();
     tab();
     await waitFor(() => expect(svc.listNumbers).toHaveBeenCalledWith({ ...NO_FILTER, status: 'REMOVED' }, null));
+  });
+
+  it('link do mapa abre o detalhe de um número fora da página carregada', async () => {
+    const far = adminNumber({ id: 'n77', phone: '5521988887777' });
+    svc.getNumber.mockResolvedValue({ number: far, last7Days: counters() });
+    tab(warmerNumberPath('n77'));
+    const drawer = within(await screen.findByRole('dialog', { name: s.detail.title }));
+    expect(await drawer.findByText('+55 (21) 98888-7777')).toBeInTheDocument();
+    expect(svc.getNumber).toHaveBeenCalledWith('n77');
   });
 
   it('abre o detalhe pelo id da URL, com semana, evidência e conversas', async () => {
