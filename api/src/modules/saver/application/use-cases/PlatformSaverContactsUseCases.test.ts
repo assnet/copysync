@@ -40,6 +40,7 @@ function rowsOf(n: number): PlatformSaverContactRow[] {
 function repo(all: PlatformSaverContactRow[], links: PlatformSaverContactLink[] = [], tenants: PlatformSaverTenant[] = []) {
   const calls: { filter: PlatformSaverContactFilter; after: PlatformSaverContactKey | null; limit: number }[] = [];
   const r: IPlatformSaverContactRepository = {
+    countAll: vi.fn(),
     findByKeys: vi.fn(),
     applyGroupRead: vi.fn(),
     findLinks: vi.fn(async () => links),

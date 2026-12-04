@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 
 /*
  * Independência do Saver (design §10): nada em `modules/saver` importa de chat, campaigns, automation,
- * link-rotation nem storefront. Varre `import`/`export … from`/`import()`/`require()` de todo arquivo .ts.
+ * link-rotation, storefront nem warmer. Varre `import`/`export … from`/`import()`/`require()` de todo arquivo .ts.
  */
 const ROOT = __dirname;
-const FORBIDDEN = ['chat', 'campaigns', 'automation', 'link-rotation', 'storefront'];
+const FORBIDDEN = ['chat', 'campaigns', 'automation', 'link-rotation', 'storefront', 'warmer'];
 
 function tsFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -34,7 +34,7 @@ describe('independência do módulo saver', () => {
     expect(files.length).toBeGreaterThan(20);
   });
 
-  it('nenhum import de chat/campaigns/automation/link-rotation/storefront', () => {
+  it('nenhum import de chat/campaigns/automation/link-rotation/storefront/warmer', () => {
     const offending: string[] = [];
     for (const file of files) {
       const src = readFileSync(file, 'utf8');

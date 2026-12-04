@@ -254,3 +254,40 @@ export const platformTenantsResponse = envelope(obj({
   items: { type: 'array', items: obj({ id: { type: 'string' }, name: { type: 'string' } }) },
   nextCursor: nullableString,
 }));
+
+// ── Painel do super admin: visão geral, contas, liberação e configuração do motor ──
+// Sem schema de resposta (molde do admin do Aquecedor): as saídas são DTOs de contagem e conta, nunca contato.
+
+const tenantId = { type: 'string', minLength: 1, maxLength: 64 } as const;
+export const adminTenantParamSchema = { type: 'object', required: ['tenantId'], additionalProperties: false, properties: { tenantId } } as const;
+
+/** Sem `limit`/`offset`: página fixa no servidor. */
+export const adminAccountsQuerySchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    plan: { type: 'string', enum: ['SAVER_LITE', 'SAVER_PRO', 'SAVER_MAX'] },
+    status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] },
+    search: { type: 'string', maxLength: 80 },
+    cursor: { type: 'string', maxLength: 1024 },
+  },
+} as const;
+
+/** O mínimo de 2 letras (depois do trim) é do use case, para o erro levar `meta.field`. */
+export const adminTenantSearchQuerySchema = {
+  type: 'object',
+  required: ['search'],
+  additionalProperties: false,
+  properties: { search: { type: 'string', maxLength: 80 } },
+} as const;
+
+/** Formato fino (campos, faixas) é de `validateSaverEngineSettings`, que aponta o campo. */
+export const adminSettingsBodySchema = {
+  type: 'object',
+  required: ['settings', 'expectedUpdatedAt'],
+  additionalProperties: false,
+  properties: {
+    settings: { type: 'object', additionalProperties: true },
+    expectedUpdatedAt: { type: ['string', 'null'], format: 'date-time' },
+  },
+} as const;
