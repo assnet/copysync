@@ -38,6 +38,8 @@ export interface HandleWarmerSessionDownInput {
   sessionId: string;
   tenantId: string;
   reason?: string;
+  /** Do evento. false = reconexão que falhou: a queda já foi contada. */
+  wasConnected?: boolean;
   now: Date;
 }
 
@@ -48,7 +50,7 @@ export interface HandleWarmerSessionDownInput {
 export class HandleWarmerSessionDownUseCase {
   constructor(private readonly deps: HandleWarmerSessionDownDeps) {}
 
-  async execute({ event, sessionId, tenantId, reason, now }: HandleWarmerSessionDownInput): Promise<void> {
+  async execute({ event, sessionId, tenantId, reason, wasConnected = true, now }: HandleWarmerSessionDownInput): Promise<void> {
     const { numbers, dialogues, daily } = this.deps;
     // Em paralelo e antes de tudo: logo após o evento o adapter regrava o status da sessão.
     const [number, session] = await Promise.all([numbers.findBySession(sessionId), this.deps.sessions.findById(tenantId, sessionId)]);
@@ -63,7 +65,7 @@ export class HandleWarmerSessionDownUseCase {
       now,
       nextPlanAt: drawRestUntil(now, this.deps.settings.current(), this.deps.rng ?? Math.random),
     });
-    if (unexpected) await daily.increment(number.id, warmerDayKey(now), { disconnects: 1 });
+    if (unexpected && wasConnected) await daily.increment(number.id, warmerDayKey(now), { disconnects: 1 });
   }
 
   private async protect(number: WarmerNumber, now: Date): Promise<void> {

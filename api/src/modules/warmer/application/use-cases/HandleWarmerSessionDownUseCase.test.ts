@@ -31,6 +31,23 @@ describe('HandleWarmerSessionDownUseCase', () => {
     expect(world.notices).toEqual([]);
   });
 
+  it('reconexões que falham depois da queda não contam de novo', async () => {
+    const { world, handle } = setup();
+    const lost = { ...down, reason: 'RECOVERABLE_CONNECTION_ERROR' };
+    await handle.execute({ ...lost, wasConnected: true });
+    await handle.execute({ ...lost, wasConnected: false });
+    await handle.execute({ ...lost, wasConnected: false });
+    expect(world.day('1').disconnects).toBe(1);
+  });
+
+  it('"deslogado" descoberto ao reconectar ainda é sinal de restrição', async () => {
+    const { world, handle } = setup();
+    world.sessionOf('1').status = 'DISCONNECTED';
+    await handle.execute({ ...revoked, wasConnected: false });
+    expect(world.number('1').pauseReason).toBe(WarmerPauseReason.RESTRICTION);
+    expect(world.day('1').disconnects).toBe(0);
+  });
+
   it('derrubada pelo WhatsApp com "deslogado" vira possível restrição, com um aviso', async () => {
     const { world, handle } = setup();
     await handle.execute(revoked);

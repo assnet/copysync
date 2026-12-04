@@ -34,6 +34,7 @@ vi.mock('./BaileysAuthStatePersistence', async (importOriginal) => ({
 
 import { BaileysMessagingEngineAdapter } from './BaileysMessagingEngineAdapter';
 import { BaileysSessionRegistry } from './BaileysSessionRegistry';
+import { internalEventBus } from '../../../../../shared/events/InternalEventBus';
 
 const S = 'sess-drop';
 const T = 'tenant-drop';
@@ -60,6 +61,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   registry.delete(S);
+  internalEventBus.removeAllListeners('SESSION_DISCONNECTED');
   vi.useRealTimers();
 });
 
@@ -70,6 +72,18 @@ describe('socket que fecha sozinho', () => {
     const at = new Date();
     await close(428);
     expect(updates().at(-1)).toEqual({ status: 'DISCONNECTED', droppedAt: at });
+  });
+
+  it('o evento separa a queda das reconexões que não chegam a abrir', async () => {
+    const { fire, close } = await setup();
+    const seen: unknown[] = [];
+    internalEventBus.on('SESSION_DISCONNECTED', (e) => { seen.push((e as { wasConnected?: boolean }).wasConnected); });
+    await fire({ connection: 'open' });
+    await close(428);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.sockets).toHaveLength(2);
+    await close(408);
+    expect(seen).toEqual([true, false]);
   });
 
   it('credencial revogada também informa a queda, embora o status vá para novo pareamento', async () => {

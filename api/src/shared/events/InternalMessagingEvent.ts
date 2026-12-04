@@ -27,7 +27,14 @@ export type InternalMessagingEvent =
   | { type: 'SESSION_CREATED'; sessionId: string; tenantId: string }
   | { type: 'SESSION_CONNECTING'; sessionId: string; tenantId: string }
   | { type: 'SESSION_CONNECTED'; sessionId: string; tenantId: string }
-  | { type: 'SESSION_DISCONNECTED'; sessionId: string; tenantId: string; reason?: string }
+  | {
+      type: 'SESSION_DISCONNECTED';
+      sessionId: string;
+      tenantId: string;
+      reason?: string;
+      /** false = tentativa de conexão que não chegou a abrir: a queda já foi avisada antes. Ausente = a engine não informa. */
+      wasConnected?: boolean;
+    }
   | { type: 'SESSION_LOGGED_OUT'; sessionId: string; tenantId: string }
   | { type: 'SESSION_QR_UPDATED'; sessionId: string; tenantId: string; qrCode: string }
   | {

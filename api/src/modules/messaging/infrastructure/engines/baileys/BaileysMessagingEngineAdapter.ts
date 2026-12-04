@@ -1112,7 +1112,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
       return lease;
     }
     // Entre o acquire e o registry.set a sessão conta como local, senão a renovação larga o lease
-    const opened = await this.whileOpening(sessionId, token, async () => {
+    const socketOpening = await this.whileOpening(sessionId, token, async () => {
       const [version, mode] = await Promise.all([waVersionResolver.resolve(), this.readIngestionMode(sessionId)]);
       if (token.cancelled) {
         await this.finishCancelledOpen(sessionId, tenantId, token.cancelled, token);
@@ -1174,11 +1174,11 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
       this.registry.set(sessionId, { socket, tenantId, epoch, reconnectAttempt: attempt });
       return { socket, state, saveCreds, epoch, profile };
     });
-    if (!opened) {
+    if (!socketOpening) {
       if (origin === 'user' && token.cancelled !== 'supersede') throw new SessionLeaseHeldError(sessionId);
       return 'cancelled';
     }
-    const { socket, state, saveCreds, epoch, profile } = opened;
+    const { socket, state, saveCreds, epoch, profile } = socketOpening;
     internalEventBus.emit('SESSION_CONNECTING', { type: 'SESSION_CONNECTING', sessionId, tenantId });
 
     /** True once this socket has been replaced by a newer one — its events must be ignored. */
@@ -1194,6 +1194,9 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
       try { await saveCreds(); }
       catch (err) { baileysLogger.error({ err, sessionId }, 'Failed to persist credentials'); }
     });
+
+    /** Este socket chegou a conectar: separa a queda das reconexões que falham depois dela. */
+    let opened = false;
 
     listen('connection.update', async (update: Partial<ConnectionState>) => {
       try {
@@ -1232,6 +1235,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
         }
 
         if (connection === 'open') {
+          opened = true;
           this.registry.clearQr(sessionId);
           this.registry.clearPairingCode(sessionId);
           this.pairingPhones.delete(sessionId);
@@ -1281,7 +1285,7 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
           }
 
           internalEventBus.emit('SESSION_DISCONNECTED', {
-            type: 'SESSION_DISCONNECTED', sessionId, tenantId, reason: error.code,
+            type: 'SESSION_DISCONNECTED', sessionId, tenantId, reason: error.code, wasConnected: opened,
           });
 
           if (shouldClearCredentials) {
