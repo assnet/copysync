@@ -31,7 +31,7 @@ import {
 } from '../application/use-cases/WarmerNumberUseCases';
 import { WarmerScriptUseCases } from '../application/use-cases/WarmerScriptUseCases';
 import { PrismaWarmerExtraNumbersStore } from './adapters/PrismaWarmerExtraNumbersStore';
-import { PrismaWarmerTenantSearch } from './adapters/PrismaWarmerTenantSearch';
+import { PrismaTenantProductSearch } from '../../tenants/infrastructure/repositories/PrismaTenantProductSearch';
 import { warmerPeerSuppression } from './suppression/warmerSuppressionContainer';
 import { warmerContainer } from './warmerContainer';
 
@@ -94,7 +94,7 @@ const getExchange = lazy(() => new GetWarmerExchangeUseCase(deps()));
 const getSettings = lazy(() => new GetWarmerEngineSettingsUseCase(deps().settings));
 const updateSettings = lazy(() => new UpdateWarmerEngineSettingsUseCase(deps().settings, deps().audit, warmerContainer.settingsProvider));
 const extraNumbersDeps = lazy(() => ({ ...deps(), store: new PrismaWarmerExtraNumbersStore(prisma) }));
-const searchTenants = lazy(() => new SearchWarmerTenantsUseCase(new PrismaWarmerTenantSearch(prisma)));
+const searchTenants = lazy(() => new SearchWarmerTenantsUseCase(new PrismaTenantProductSearch(prisma)));
 const getExtraNumbers = lazy(() => new GetWarmerExtraNumbersUseCase(extraNumbersDeps()));
 const setExtraNumbers = lazy(() => new SetWarmerExtraNumbersUseCase(extraNumbersDeps()));
 const scripts = lazy(() => new WarmerScriptUseCases(warmerContainer.scripts, deps().settings, deps().audit));
