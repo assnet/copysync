@@ -19,6 +19,7 @@ o WhatsApp não confirma bloqueio.
 | `warmer_numbers` (números aquecendo) | 1 | 5 | 15 |
 | `whatsapp_sessions` / `telegram_sessions` (compartilhadas) | 0 / 0 | 0 / 0 | 0 / 0 |
 
+- `warmer_numbers` é editável por plano em `/admin/plan-entitlements` (inteiro 1–500, sem ilimitado; ver [`acesso-por-produto.md`](acesso-por-produto.md)). Reduzir pausa os ativos além do limite (`pauseExcess`), sem apagar. A vitrine (`features/warmer/plans/catalog.ts`) segue fixa em 1/5/15: mudou o preset de um plano à venda, atualizar a vitrine.
 - Vagas = `warmer_numbers` (preset) + `warmer_extra_numbers` (por conta, 0–500, só super admin). Ausente,
   `null` ou inválido = **0**; nunca ilimitado. Conta **sem o produto ativo = 0 vagas**, também para o super admin: não há
   modo piloto como no Saver.

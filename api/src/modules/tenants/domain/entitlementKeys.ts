@@ -79,7 +79,8 @@ export const ENTITLEMENT_KEYS = {
   OFFER_HUNTER_FINDS_PER_DAY: 'offer_hunter_finds_per_day',
   /**
    * Saver (produto próprio). Exceção à regra acima: no Saver ausente = 0/desligado e só `null`
-   * explícito é ilimitado (`saver/domain/services/saverLimits.ts`). LITE 10, PRO 50, MAX ilimitado.
+   * explícito é ilimitado (`saver/domain/services/saverLimits.ts`). LITE 10, PRO 50, MAX ilimitado. Os 4 limites
+   * `saver_*` são editáveis por plano pelo super admin (`adminEditableEntitlements.ts`).
    */
   SAVER_GROUPS: 'saver_groups',
   /** Saver: leituras de grupo em 24 h (proteção do número). LITE 20, PRO 100, MAX 500. Ausente = 0. */
@@ -90,7 +91,7 @@ export const ENTITLEMENT_KEYS = {
   SAVER_AUTO_REFRESH_ENABLED: 'saver_auto_refresh_enabled',
   /**
    * Aquecedor de Chip (produto próprio): vagas de número do plano. LITE 1, PRO 5, MAX 15. Exceção à regra acima:
-   * ausente/`null` = 0, nunca ilimitado. Vagas efetivas = esta chave + `warmer_extra_numbers`.
+   * ausente/`null` = 0, nunca ilimitado. Vagas efetivas = esta chave + `warmer_extra_numbers`. Editável por plano (1–500).
    */
   WARMER_NUMBERS: 'warmer_numbers',
   /**

@@ -42,7 +42,7 @@ describe('PrismaPlanEntitlementPresetRepository', () => {
     expect(await repo.listByKeys([])).toEqual([]);
     expect(await repo.listByKeys([KEY])).toEqual([
       { planSlug: 'COPYSYNC_LITE', key: KEY, value: 7 },
-      { planSlug: 'COPYSYNC_MAX', key: KEY, value: null },
+      { planSlug: 'COPYSYNC_MAX', key: KEY, value: null, explicitNull: true },
       { planSlug: 'COPYSYNC_PRO', key: KEY, value: false },
     ]);
   });

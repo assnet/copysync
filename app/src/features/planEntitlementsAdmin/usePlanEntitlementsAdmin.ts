@@ -32,7 +32,15 @@ export function usePlanEntitlementsAdmin() {
       const out = await adminPlanEntitlementsService.set(planSlug, key, value);
       setData((prev) => prev && {
         ...prev,
-        entitlements: prev.entitlements.map((r) => (r.key === key ? { ...r, plans: { ...r.plans, [planSlug]: out.value } } : r)),
+        entitlements: prev.entitlements.map((r) => {
+          if (r.key !== key) return r;
+          const others = (r.unlimitedPlans ?? []).filter((p) => p !== planSlug);
+          return {
+            ...r,
+            plans: { ...r.plans, [planSlug]: out.value },
+            ...(r.unlimitedPlans || out.value === null ? { unlimitedPlans: out.value === null ? [...others, planSlug] : others } : {}),
+          };
+        }),
       });
       return out;
     } catch (err) {

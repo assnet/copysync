@@ -1,33 +1,34 @@
 import { useState } from 'react';
 import {
-  Alert, Box, Button, CircularProgress, IconButton, Snackbar, Stack, Switch, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, TextField, Tooltip, Typography,
+  Alert, Box, Button, CircularProgress, Snackbar, Stack, Switch, Table, TableBody, TableCell, TableContainer,
+  TableHead, TableRow, Tooltip, Typography,
 } from '@mui/material';
-import { Check, Info, SlidersHorizontal } from 'lucide-react';
+import { Info, SlidersHorizontal } from 'lucide-react';
 import { AppIcon, ConfirmDialog, EmptyState, PageHeader, SectionCard } from '@/components';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import { usePlanEntitlementsAdmin } from '@/features/planEntitlementsAdmin/usePlanEntitlementsAdmin';
+import { PlanLimitCell } from '@/features/planEntitlementsAdmin/PlanLimitCell';
 import {
-  featureLabel, planEntitlementsAdminStrings as t, planName,
+  confirmDetails, featureLabel, planEntitlementsAdminStrings as t, planName, productName,
 } from '@/features/planEntitlementsAdmin/strings';
-import type { EditablePlanEntitlementValue, PlanEntitlementValue } from '@/features/planEntitlementsAdmin/types';
+import type { AdminPlanEntitlementRow, EditablePlanEntitlementValue, PlanEntitlementValue } from '@/features/planEntitlementsAdmin/types';
 
-interface PendingChange { planSlug: string; key: string; value: EditablePlanEntitlementValue; from: PlanEntitlementValue }
+interface PendingChange {
+  planSlug: string; key: string; value: EditablePlanEntitlementValue; from: PlanEntitlementValue;
+  /** O valor atual é ilimitado (a confirmação diz "de ilimitado para N"). */
+  fromUnlimited?: boolean;
+}
 
 const cellId = (key: string, planSlug: string) => `${key}:${planSlug}`;
 
-/** Texto digitado → inteiro na faixa, ou `null` se inválido (vazio, decimal, sinal, fora da faixa). */
-function parseDraft(draft: string, min: number, max: number): number | null {
-  const v = draft.trim();
-  if (!/^\d+$/.test(v)) return null;
-  const n = Number(v);
-  return n >= min && n <= max ? n : null;
-}
+const PRODUCT_ORDER = ['AFFILIATES', 'SAVER', 'WARMER'];
+const productOf = (row: AdminPlanEntitlementRow) => row.product ?? 'AFFILIATES';
 
 /**
- * Super admin: recursos da allowlist por plano. Plano de outro produto mostra "—" sem controle. Booleano: Switch, cada troca confirma e grava.
- * Numérico: campo com salvar explícito + confirmação; o texto digitado e não salvo fica em
- * `usePersistedState` (aba) e some ao gravar.
+ * Super admin: recursos da allowlist por plano, uma tabela por produto (só com os planos daquele produto: 9 colunas de
+ * plano numa tabela só espremiam a de "Recurso"). Booleano: Switch, cada troca confirma e grava.
+ * Numérico: campo com salvar explícito + confirmação; chave com ilimitado ganha a opção "Ilimitado". O texto digitado e
+ * não salvo fica em `usePersistedState` (aba) e some ao gravar.
  */
 export function AdminPlanEntitlementsPage() {
   const pe = usePlanEntitlementsAdmin();
@@ -50,7 +51,10 @@ export function AdminPlanEntitlementsPage() {
     if (!out) return;
     const feature = featureLabel(out.key);
     const plan = planName(out.planSlug);
-    if (typeof out.value === 'number') {
+    if (out.value === null) {
+      dropDraft(cellId(out.key, out.planSlug));
+      setNotice(t.savedUnlimited(feature, plan, out.tenantsUpdated));
+    } else if (typeof out.value === 'number') {
       dropDraft(cellId(out.key, out.planSlug));
       setNotice(t.savedNumber(feature, plan, out.value, out.tenantsUpdated));
     } else {
@@ -68,10 +72,24 @@ export function AdminPlanEntitlementsPage() {
   const audienceFeature = pendingAudience ? featureLabel(pendingAudience.key) : '';
 
   const rows = pe.data?.entitlements ?? [];
-  // Plano sem nenhum recurso editável seria uma coluna inteira de "—", empurrando as outras para fora da tela
-  const plans = (pe.data?.plans ?? []).filter((p) => rows.some((r) => r.type && (r.editablePlans?.includes(p) ?? true)));
+  const products = [...PRODUCT_ORDER, ...rows.map(productOf).filter((p) => !PRODUCT_ORDER.includes(p))]
+    .filter((p, i, all) => all.indexOf(p) === i);
+  const groups = products.map((product) => {
+    const groupRows = rows.filter((r) => productOf(r) === product);
+    // Plano sem nenhum recurso editável do produto seria uma coluna inteira de "—", empurrando as outras para fora da tela
+    const plans = (pe.data?.plans ?? []).filter((p) => groupRows.some((r) => r.type && (r.editablePlans?.includes(p) ?? true)));
+    return { product, rows: groupRows, plans };
+  }).filter((g) => g.rows.length > 0);
   const pendingFeature = pending ? featureLabel(pending.key) : '';
   const pendingPlan = pending ? planName(pending.planSlug) : '';
+  const pendingBase = !pending ? ''
+    : pending.value === null ? t.confirm.descriptionUnlimited(typeof pending.from === 'number' ? pending.from : null, pendingPlan)
+      : typeof pending.value === 'number'
+        ? t.confirm.descriptionNumber(pending.fromUnlimited ? 'unlimited' : typeof pending.from === 'number' ? pending.from : null, pending.value, pendingPlan)
+        : t.confirm.description(pendingPlan);
+  // Nota de "não apaga nada" só quando a mudança aperta: bloquear, sair de ilimitado ou baixar o número
+  const pendingReduces = pending !== null && (pending.value === false
+    || (typeof pending.value === 'number' && (pending.fromUnlimited === true || (typeof pending.from === 'number' && pending.value < pending.from))));
 
   return (
     // Espaço no fim: o botão flutuante de suporte não cobre o controle da última linha.
@@ -86,17 +104,20 @@ export function AdminPlanEntitlementsPage() {
         <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void pe.reload()}>{t.retry}</Button>}>
           {pe.loadError}
         </Alert>
+      ) : rows.length === 0 ? (
+        <SectionCard title={t.listTitle}>
+          <EmptyState icon={<AppIcon icon={SlidersHorizontal} size="lg" />} title={t.empty} description={t.emptyHint} sx={{ py: 5 }} />
+        </SectionCard>
       ) : (
-        <SectionCard title={t.listTitle} noPadding={rows.length > 0}>
-          {rows.length === 0 ? (
-            <EmptyState icon={<AppIcon icon={SlidersHorizontal} size="lg" />} title={t.empty} description={t.emptyHint} sx={{ py: 5 }} />
-          ) : (
-            // Rolagem lateral só dentro da tabela (a coluna "Só super admin" não cabe em 360 px), nunca da página
+        <Stack spacing={3}>
+          {groups.map(({ product, rows: groupRows, plans }) => (
+          <SectionCard key={product} title={productName(product)} noPadding>
+            {/* Rolagem lateral só dentro da tabela (a coluna "Só super admin" não cabe em 360 px), nunca da página */}
             <TableContainer sx={{ overflowX: 'auto' }}>
               {/* 360 px: padding padrão (16 px) das 4 colunas estourava a largura; no celular encolhe. */}
               <Table
                 size="small"
-                aria-label={t.listTitle}
+                aria-label={t.tableAria(productName(product))}
                 sx={{
                   '& .MuiTableCell-root': { px: { xs: 0.75, sm: 2 } },
                   // Sem largura mínima a coluna "Recurso" quebrava letra a letra; a tabela rola no container.
@@ -111,7 +132,7 @@ export function AdminPlanEntitlementsPage() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {rows.map((row) => {
+                  {groupRows.map((row) => {
                     const label = featureLabel(row.key);
                     return (
                       <TableRow key={row.key}>
@@ -149,48 +170,22 @@ export function AdminPlanEntitlementsPage() {
                           if (type.kind === 'integer') {
                             const id = cellId(row.key, p);
                             const current = typeof raw === 'number' ? raw : null;
-                            const draft = drafts[id] ?? (current === null ? '' : String(current));
-                            const parsed = parseDraft(draft, type.min, type.max);
-                            const invalid = draft.trim() !== '' && parsed === null;
-                            const canSave = parsed !== null && parsed !== current && pe.busy === null;
-                            const save = () => {
-                              if (canSave) setPending({ planSlug: p, key: row.key, value: parsed, from: current });
-                            };
+                            const unlimited = type.allowUnlimited === true && (row.unlimitedPlans?.includes(p) ?? false);
                             return (
                               <TableCell key={p} align="center">
-                                <Stack direction="row" spacing={0.25} alignItems="flex-start" justifyContent="center">
-                                  <TextField
-                                    size="small"
-                                    value={draft}
-                                    error={invalid}
-                                    disabled={pe.busy !== null}
-                                    placeholder={t.number.placeholder}
-                                    onChange={(e) => setDrafts((prev) => ({ ...prev, [id]: e.target.value }))}
-                                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } }}
-                                    helperText={invalid ? t.number.invalid(type.min, type.max) : undefined}
-                                    inputProps={{
-                                      inputMode: 'numeric',
-                                      pattern: '[0-9]*',
-                                      'aria-label': t.number.aria(label, plan),
-                                      title: t.number.range(type.min, type.max),
-                                    }}
-                                    sx={{ width: { xs: 64, sm: 84 }, '& .MuiFormHelperText-root': { mx: 0, textAlign: 'center' } }}
-                                  />
-                                  <Tooltip title={t.number.saveTooltip} arrow describeChild enterTouchDelay={0}>
-                                    <span>{/* span: Tooltip segue funcionando com o botão desabilitado */}
-                                    <IconButton size="small" color="primary" disabled={!canSave} onClick={save} aria-label={t.number.save(label, plan)}>
-                                      <AppIcon icon={Check} size="sm" />
-                                    </IconButton>
-                                    </span>
-                                  </Tooltip>
-                                  {missing ? (
-                                    <Tooltip title={t.notPresetHintNumber} arrow describeChild enterTouchDelay={0}>
-                                      <Box component="span" tabIndex={0} aria-label={t.notPresetHintNumber} sx={{ display: 'inline-flex', color: 'text.disabled', pt: 1 }}>
-                                        <AppIcon icon={Info} size="sm" />
-                                      </Box>
-                                    </Tooltip>
-                                  ) : null}
-                                </Stack>
+                                <PlanLimitCell
+                                  feature={label}
+                                  plan={plan}
+                                  min={type.min}
+                                  max={type.max}
+                                  allowUnlimited={type.allowUnlimited === true}
+                                  current={current}
+                                  unlimited={unlimited}
+                                  draft={drafts[id]}
+                                  disabled={pe.busy !== null}
+                                  onDraft={(text) => (text === undefined ? dropDraft(id) : setDrafts((prev) => ({ ...prev, [id]: text })))}
+                                  onSave={(value) => setPending({ planSlug: p, key: row.key, value, from: current, fromUnlimited: unlimited })}
+                                />
                               </TableCell>
                             );
                           }
@@ -242,21 +237,24 @@ export function AdminPlanEntitlementsPage() {
                 </TableBody>
               </Table>
             </TableContainer>
-          )}
-        </SectionCard>
+          </SectionCard>
+          ))}
+        </Stack>
       )}
 
       <ConfirmDialog
         open={pending !== null}
-        title={typeof pending?.value === 'number'
-          ? t.confirm.titleNumber(pendingFeature, pendingPlan)
-          : pending?.value ? t.confirm.titleOn(pendingFeature, pendingPlan) : t.confirm.titleOff(pendingFeature, pendingPlan)}
-        description={typeof pending?.value === 'number'
-          ? t.confirm.descriptionNumber(typeof pending.from === 'number' ? pending.from : null, pending.value, pendingPlan)
-          : t.confirm.description(pendingPlan)}
-        confirmLabel={typeof pending?.value === 'number'
-          ? t.confirm.confirmNumber
-          : pending?.value ? t.confirm.confirmOn : t.confirm.confirmOff}
+        title={pending?.value === null
+          ? t.confirm.titleUnlimited(pendingFeature, pendingPlan)
+          : typeof pending?.value === 'number'
+            ? t.confirm.titleNumber(pendingFeature, pendingPlan)
+            : pending?.value ? t.confirm.titleOn(pendingFeature, pendingPlan) : t.confirm.titleOff(pendingFeature, pendingPlan)}
+        description={pending ? confirmDetails(pendingBase, pe.data?.tenantCounts?.[pending.planSlug], pendingReduces, pending.key) : ''}
+        confirmLabel={pending?.value === null
+          ? t.confirm.confirmUnlimited
+          : typeof pending?.value === 'number'
+            ? t.confirm.confirmNumber
+            : pending?.value ? t.confirm.confirmOn : t.confirm.confirmOff}
         cancelLabel={t.confirm.cancel}
         confirmColor={pending?.value === false ? 'error' : 'primary'}
         onConfirm={() => void confirm()}

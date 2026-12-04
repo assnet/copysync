@@ -30,7 +30,19 @@ export class PrismaPlanEntitlementPresetRepository implements IPlanEntitlementPr
       where: { key: { in: [...keys] } },
       orderBy: [{ key: 'asc' }, { planSlug: 'asc' }],
     });
-    return rows.map((r) => ({ planSlug: r.planSlug, key: r.key, value: toPresetValue(r.value) }));
+    return rows.map((r) => ({ planSlug: r.planSlug, key: r.key, value: toPresetValue(r.value), ...(r.value === null ? { explicitNull: true } : {}) }));
+  }
+
+  async countTenantsByPlan(): Promise<Record<string, number>> {
+    const db = this.db ?? prisma;
+    const [affiliates, products] = await Promise.all([
+      db.tenant.groupBy({ by: ['planSlug'], where: { planSlug: { not: null } }, _count: { _all: true } }),
+      db.tenantProduct.findMany({ where: { status: 'ACTIVE', planSlug: { not: null } }, select: { planSlug: true, tenantId: true }, distinct: ['planSlug', 'tenantId'] }),
+    ]);
+    const out: Record<string, number> = {};
+    for (const a of affiliates) if (a.planSlug && productOfPlanSlug(a.planSlug) === 'AFFILIATES') out[a.planSlug] = a._count._all;
+    for (const p of products) if (p.planSlug && productOfPlanSlug(p.planSlug) !== 'AFFILIATES') out[p.planSlug] = (out[p.planSlug] ?? 0) + 1;
+    return out;
   }
 
   async setForPlan(input: SetPlanEntitlementInput): Promise<{ tenantsUpdated: number }> {

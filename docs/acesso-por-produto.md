@@ -130,6 +130,41 @@ sessão de outro produto. `warmer_extra_numbers` é da conta, fora de preset e d
 /admin/plan-entitlements/:planSlug/:key` com plano de outro produto → 400; a tela mostra "—" sem controle. A propagação
 de preset de produto novo vai por `tenant_products.planSlug` (linha ativa), pula `SHARED_KEYS` e roda o merge.
 
+A tela mostra **uma tabela por produto** (`row.product`), cada uma só com os planos daquele produto: as 9 colunas de plano
+numa tabela só espremiam a coluna "Recurso". Chave de outro produto nem aparece na tabela.
+
+### Limites do Saver e vagas do Aquecedor
+
+Editáveis desde `adminEditableEntitlements.ts` (tipo por chave; `GET` devolve `type`, `unlimitedPlans` e `tenantCounts`):
+
+| Chave | Planos | Tipo | Faixa | Ilimitado |
+| --- | --- | --- | --- | --- |
+| `saver_groups` | `SAVER_*` | inteiro | 0–10.000 | sim |
+| `saver_contacts` | `SAVER_*` | inteiro | 0–10.000.000 | sim |
+| `saver_group_scans_per_day` | `SAVER_*` | inteiro | 0–500 | não (teto protege o número do cliente) |
+| `saver_auto_refresh_enabled` | `SAVER_*` | booleano | — | — |
+| `warmer_numbers` | `WARMER_*` | inteiro | 1–500 | não |
+
+- **Ilimitado** = `allowUnlimited: true` na definição da chave. Só nessas a rota aceita `{ "value": null }` e grava JSON
+  `null` (no Saver ausente = 0, `null` = ilimitado). `null` em qualquer outra chave → 400. O corpo do `PUT` não tem `type`
+  no schema de propósito: o Ajv do Fastify converteria `""` em `null` e `null` em `false`; o use case valida o tipo exato.
+- `GET`: `plans[plano] = null` vale para "sem preset" **e** para ilimitado; quem separa é `unlimitedPlans` (planos com
+  JSON `null` gravado). Tela: opção "Ilimitado" (Switch) embaixo do campo. Ligar pede confirmação e grava `null`;
+  desligar só libera o campo, e o número vale ao salvar.
+- `tenantCounts[plano]` = contas que a propagação alcança (mesmo critério de `setForPlan`); a confirmação diz quantas mudam.
+- Propagação: a mesma das outras chaves (`setForPlan`: preset + `tenant_entitlements` das contas com o plano **ativo** +
+  `PLAN_ENTITLEMENT_CHANGED`, uma transação). Não existe valor próprio por conta para `saver_*`: toda conta ativa do plano
+  recebe o valor. No Aquecedor o valor próprio é outra chave (`warmer_extra_numbers`), que a propagação não toca.
+- Reduzir abaixo do uso **não apaga nada**: a propagação só escreve preset e entitlement. Saver: grupos e contatos ficam,
+  pedido novo acima do limite = `PLAN_LIMIT_REACHED`. Aquecedor: a manutenção pausa os ativos além do limite
+  (`pauseExcess`, motivo `PLAN_LIMIT`) e retoma quando volta a caber.
+- Chave editável deixa de ser sobrescrita pelo seed (`prisma/seed.ts` só cria): mudar `SAVER_PLAN_PRESETS`/
+  `WARMER_PLAN_PRESETS` no código não altera banco que já tem o preset.
+
+Não fazer: aceitar `null` em chave sem `allowUnlimited`; pôr `type` no `value` do corpo do `PUT`; tratar `plans[p] = null`
+como ilimitado sem olhar `unlimitedPlans`; liberar ilimitado em `saver_group_scans_per_day`; ler o limite do Saver do
+preset do código em recurso novo (as vitrines e o piloto `SAVER_MAX` ainda usam a constante, não o preset do banco).
+
 ## Leitura e painel
 
 - `GET /tenants` (e `GET /me`): `tenants[].products: ProductKey[]` (aditivo).

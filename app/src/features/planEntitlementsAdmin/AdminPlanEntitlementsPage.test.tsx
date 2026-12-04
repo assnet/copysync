@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithTheme } from '@/test/renderWithTheme';
 import { AdminPlanEntitlementsPage } from '@/pages/admin/AdminPlanEntitlementsPage';
 import { adminPlanEntitlementsService } from '@/services/adminPlanEntitlements.service';
-import { planEntitlementsAdminStrings as t } from './strings';
+import { confirmDetails, planEntitlementsAdminStrings as t } from './strings';
 import type { AdminPlanEntitlementList } from './types';
 
 afterEach(() => {
@@ -185,6 +185,196 @@ describe('AdminPlanEntitlementsPage', () => {
     for (const p of ['LITE', 'PRO', 'MAX']) expect(screen.queryByRole('checkbox', { name: t.switchAria('Saver', p) })).toBeNull();
     expect(screen.getAllByLabelText(t.audience.noneAria)).toHaveLength(3);
     expect(screen.getByRole('checkbox', { name: t.audience.aria('Saver') })).toBeChecked();
+  });
+
+  describe('limites do Saver e do Aquecedor', () => {
+    const AFF = ['COPYSYNC_LITE', 'COPYSYNC_PRO', 'COPYSYNC_MAX'];
+    const SAVER = ['SAVER_LITE', 'SAVER_PRO', 'SAVER_MAX'];
+    const WARMER = ['WARMER_LITE', 'WARMER_PRO', 'WARMER_MAX'];
+    const GROUPS = 'saver_groups';
+    const G = 'Grupos salvos';
+    const full = (): AdminPlanEntitlementList => ({
+      plans: [...AFF, ...SAVER, ...WARMER],
+      tenantCounts: { COPYSYNC_MAX: 12, SAVER_LITE: 0, SAVER_PRO: 7, SAVER_MAX: 1, WARMER_LITE: 4 },
+      entitlements: [
+        { key: KEY, type: { kind: 'boolean' }, plans: { COPYSYNC_MAX: true }, product: 'AFFILIATES', editablePlans: AFF, superAdminOnly: null },
+        { key: GROUPS, type: { kind: 'integer', min: 0, max: 10000, allowUnlimited: true }, plans: { SAVER_LITE: 10, SAVER_PRO: 50, SAVER_MAX: null }, unlimitedPlans: ['SAVER_MAX'], product: 'SAVER', editablePlans: SAVER, superAdminOnly: null },
+        { key: 'saver_group_scans_per_day', type: { kind: 'integer', min: 0, max: 500 }, plans: { SAVER_LITE: 20, SAVER_PRO: null, SAVER_MAX: 500 }, product: 'SAVER', editablePlans: SAVER, superAdminOnly: null },
+        { key: 'saver_auto_refresh_enabled', type: { kind: 'boolean' }, plans: { SAVER_LITE: false, SAVER_PRO: true, SAVER_MAX: true }, product: 'SAVER', editablePlans: SAVER, superAdminOnly: null },
+        { key: 'warmer_numbers', type: { kind: 'integer', min: 1, max: 500 }, plans: { WARMER_LITE: 1, WARMER_PRO: 5, WARMER_MAX: 15 }, product: 'WARMER', editablePlans: WARMER, superAdminOnly: null },
+        { key: 'saver', plans: {}, product: 'SAVER', editablePlans: [], superAdminOnly: true },
+        { key: 'warmer', plans: {}, product: 'WARMER', editablePlans: [], superAdminOnly: true },
+      ],
+    });
+    const field = (feature: string, plan: string) => screen.queryByRole('textbox', { name: t.number.aria(feature, plan) });
+    const unlimitedSwitch = (plan: string) => screen.getByRole('checkbox', { name: t.unlimited.aria(G, plan) });
+
+    it('uma tabela por produto, cada uma só com os planos do produto: chave de outro produto não vira coluna', async () => {
+      vi.spyOn(adminPlanEntitlementsService, 'list').mockResolvedValue(full());
+      renderWithTheme(<AdminPlanEntitlementsPage />, 'dark');
+      const saver = await screen.findByRole('table', { name: t.tableAria('Saver') });
+      const headers = (table: HTMLElement) => within(table).getAllByRole('columnheader').map((h) => h.textContent);
+      expect(headers(screen.getByRole('table', { name: t.tableAria('Afiliados') }))).toEqual([t.columns.feature, 'LITE', 'PRO', 'MAX', t.columns.audience]);
+      expect(headers(saver)).toEqual([t.columns.feature, 'Saver LITE', 'Saver PRO', 'Saver MAX', t.columns.audience]);
+      expect(headers(screen.getByRole('table', { name: t.tableAria('Aquecedor de Chip') })))
+        .toEqual([t.columns.feature, 'Aquecedor LITE', 'Aquecedor PRO', 'Aquecedor MAX', t.columns.audience]);
+      // Limite do Saver não aparece (nem como "não se aplica") nas tabelas dos outros produtos
+      expect(within(saver).getByText(G)).toBeInTheDocument();
+      expect(screen.getAllByText(G)).toHaveLength(1);
+      expect(field(G, 'LITE')).toBeNull();
+      expect(field(G, 'Aquecedor LITE')).toBeNull();
+      // Linha de audiência do produto fica na tabela dele, com "—" nas colunas de plano
+      expect(within(saver).getByRole('checkbox', { name: t.audience.aria('Saver') })).toBeChecked();
+      expect(within(saver).getAllByLabelText(t.audience.noneAria)).toHaveLength(3 + 3);
+    });
+
+    it('inteiro do Saver: valor no campo, sem preset mostra dica de 0, leituras por dia sem opção Ilimitado', async () => {
+      vi.spyOn(adminPlanEntitlementsService, 'list').mockResolvedValue(full());
+      renderWithTheme(<AdminPlanEntitlementsPage />);
+      await screen.findByRole('table', { name: t.tableAria('Saver') });
+      expect(field(G, 'Saver LITE')).toHaveValue('10');
+      expect(field('Leituras de grupo por dia', 'Saver MAX')).toHaveValue('500');
+      expect(field('Leituras de grupo por dia', 'Saver PRO')).toHaveValue('');
+      expect(screen.getAllByLabelText(t.notPresetHintNumber)).toHaveLength(1);
+      expect(screen.queryByRole('checkbox', { name: t.unlimited.aria('Leituras de grupo por dia', 'Saver MAX') })).toBeNull();
+      expect(screen.queryByRole('checkbox', { name: t.unlimited.aria('Números aquecendo', 'Aquecedor MAX') })).toBeNull();
+      expect(field('Números aquecendo', 'Aquecedor MAX')).toHaveValue('15');
+    });
+
+    it('ilimitado gravado: opção ligada e sem campo de número; não confunde com "sem valor"', async () => {
+      vi.spyOn(adminPlanEntitlementsService, 'list').mockResolvedValue(full());
+      renderWithTheme(<AdminPlanEntitlementsPage />, 'dark');
+      await screen.findByRole('table', { name: t.tableAria('Saver') });
+      expect(unlimitedSwitch('Saver MAX')).toBeChecked();
+      expect(field(G, 'Saver MAX')).toBeNull();
+      expect(unlimitedSwitch('Saver PRO')).not.toBeChecked();
+      expect(field(G, 'Saver PRO')).toHaveValue('50');
+    });
+
+    it('ligar Ilimitado pede confirmação com as contas do plano, grava null e esconde o campo', async () => {
+      vi.spyOn(adminPlanEntitlementsService, 'list').mockResolvedValue(full());
+      const set = vi.spyOn(adminPlanEntitlementsService, 'set').mockResolvedValue({ planSlug: 'SAVER_PRO', key: GROUPS, value: null, tenantsUpdated: 7 });
+      const user = userEvent.setup();
+      renderWithTheme(<AdminPlanEntitlementsPage />);
+      await screen.findByRole('table', { name: t.tableAria('Saver') });
+      await user.click(unlimitedSwitch('Saver PRO'));
+      expect(set).not.toHaveBeenCalled();
+      expect(screen.getByText(t.confirm.titleUnlimited(G, 'Saver PRO'))).toBeInTheDocument();
+      const description = confirmDetails(t.confirm.descriptionUnlimited(50, 'Saver PRO'), 7, false, GROUPS);
+      expect(description).toContain('7 contas');
+      // tirar o limite não aperta ninguém: sem a nota de redução
+      expect(description).not.toContain('não apaga nada');
+      expect(screen.getByText(description)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: t.confirm.confirmUnlimited }));
+      expect(set).toHaveBeenCalledWith('SAVER_PRO', GROUPS, null);
+      expect(await screen.findByText(t.savedUnlimited(G, 'Saver PRO', 7))).toBeInTheDocument();
+      await waitFor(() => expect(unlimitedSwitch('Saver PRO')).toBeChecked());
+      expect(field(G, 'Saver PRO')).toBeNull();
+    });
+
+    it('cancelar a confirmação do Ilimitado não grava e mantém o número', async () => {
+      vi.spyOn(adminPlanEntitlementsService, 'list').mockResolvedValue(full());
+      const set = vi.spyOn(adminPlanEntitlementsService, 'set');
+      const user = userEvent.setup();
+      renderWithTheme(<AdminPlanEntitlementsPage />);
+      await screen.findByRole('table', { name: t.tableAria('Saver') });
+      await user.click(unlimitedSwitch('Saver LITE'));
+      await user.click(screen.getByRole('button', { name: t.confirm.cancel }));
+      expect(set).not.toHaveBeenCalled();
+      // o diálogo fechando ainda esconde a tabela da árvore acessível
+      await waitFor(() => expect(unlimitedSwitch('Saver LITE')).not.toBeChecked());
+      expect(field(G, 'Saver LITE')).toHaveValue('10');
+    });
+
+    it('desligar Ilimitado só libera o campo; o número grava ao salvar ("de ilimitado para N"); religar desiste sem gravar', async () => {
+      vi.spyOn(adminPlanEntitlementsService, 'list').mockResolvedValue(full());
+      const set = vi.spyOn(adminPlanEntitlementsService, 'set').mockResolvedValue({ planSlug: 'SAVER_MAX', key: GROUPS, value: 200, tenantsUpdated: 1 });
+      const user = userEvent.setup();
+      renderWithTheme(<AdminPlanEntitlementsPage />);
+      await screen.findByRole('table', { name: t.tableAria('Saver') });
+      await user.click(unlimitedSwitch('Saver MAX'));
+      expect(set).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(field(G, 'Saver MAX')).toHaveValue('');
+      // religar volta ao que está gravado, sem confirmação nem PUT
+      await user.click(unlimitedSwitch('Saver MAX'));
+      expect(field(G, 'Saver MAX')).toBeNull();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await user.click(unlimitedSwitch('Saver MAX'));
+      await user.type(field(G, 'Saver MAX')!, '200');
+      await user.click(screen.getByRole('button', { name: t.number.save(G, 'Saver MAX') }));
+      const description = confirmDetails(t.confirm.descriptionNumber('unlimited', 200, 'Saver MAX'), 1, true, GROUPS);
+      expect(description).toContain('1 conta');
+      expect(description).toContain('não apaga nada');
+      expect(screen.getByText(description)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: t.confirm.confirmNumber }));
+      expect(set).toHaveBeenCalledWith('SAVER_MAX', GROUPS, 200);
+      await waitFor(() => expect(field(G, 'Saver MAX')).toHaveValue('200'));
+      expect(unlimitedSwitch('Saver MAX')).not.toBeChecked();
+    });
+
+    it('baixar o número avisa que nada é apagado; aumentar não leva a nota', async () => {
+      vi.spyOn(adminPlanEntitlementsService, 'list').mockResolvedValue(full());
+      const user = userEvent.setup();
+      renderWithTheme(<AdminPlanEntitlementsPage />, 'dark');
+      await screen.findByRole('table', { name: t.tableAria('Saver') });
+      const input = field(G, 'Saver PRO')!;
+      await user.clear(input);
+      await user.type(input, '5{Enter}');
+      expect(screen.getByText(confirmDetails(t.confirm.descriptionNumber(50, 5, 'Saver PRO'), 7, true, GROUPS))).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: t.confirm.cancel }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await user.clear(input);
+      await user.type(input, '80{Enter}');
+      const up = confirmDetails(t.confirm.descriptionNumber(50, 80, 'Saver PRO'), 7, false, GROUPS);
+      expect(up).not.toContain('não apaga nada');
+      expect(screen.getByText(up)).toBeInTheDocument();
+    });
+
+    it('faixa por chave: leituras por dia acima de 500 e vagas do Aquecedor em 0 não salvam', async () => {
+      vi.spyOn(adminPlanEntitlementsService, 'list').mockResolvedValue(full());
+      const user = userEvent.setup();
+      renderWithTheme(<AdminPlanEntitlementsPage />);
+      await screen.findByRole('table', { name: t.tableAria('Saver') });
+      const scans = field('Leituras de grupo por dia', 'Saver MAX')!;
+      await user.clear(scans);
+      await user.type(scans, '501');
+      expect(screen.getByText(t.number.invalid(0, 500))).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: t.number.save('Leituras de grupo por dia', 'Saver MAX') })).toBeDisabled();
+      const numbers = field('Números aquecendo', 'Aquecedor LITE')!;
+      await user.clear(numbers);
+      await user.type(numbers, '0');
+      expect(screen.getByText(t.number.invalid(1, 500))).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: t.number.save('Números aquecendo', 'Aquecedor LITE') })).toBeDisabled();
+    });
+
+    it('booleano do Saver confirma com as contas do plano e o efeito de bloquear', async () => {
+      vi.spyOn(adminPlanEntitlementsService, 'list').mockResolvedValue(full());
+      const set = vi.spyOn(adminPlanEntitlementsService, 'set').mockResolvedValue({ planSlug: 'SAVER_PRO', key: 'saver_auto_refresh_enabled', value: false, tenantsUpdated: 7 });
+      const user = userEvent.setup();
+      renderWithTheme(<AdminPlanEntitlementsPage />);
+      await user.click(await screen.findByRole('checkbox', { name: t.switchAria('Atualização diária dos grupos', 'Saver PRO') }));
+      expect(screen.getByText(confirmDetails(t.confirm.description('Saver PRO'), 7, true, 'saver_auto_refresh_enabled'))).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: t.confirm.confirmOff }));
+      expect(set).toHaveBeenCalledWith('SAVER_PRO', 'saver_auto_refresh_enabled', false);
+    });
+
+    it('"Só super admin" do Saver avisa que a conta com o plano ativo continua vendo', async () => {
+      const data = full();
+      data.entitlements = data.entitlements.map((r) => (r.key === 'saver' ? { ...r, superAdminOnly: false } : r));
+      vi.spyOn(adminPlanEntitlementsService, 'list').mockResolvedValue(data);
+      const user = userEvent.setup();
+      renderWithTheme(<AdminPlanEntitlementsPage />);
+      await user.click(await screen.findByRole('checkbox', { name: t.audience.aria('Saver') }));
+      expect(screen.getByText(t.audience.descriptionOnKeepsPlan('Saver'))).toBeInTheDocument();
+    });
+
+    it('serviço grava null como JSON null no corpo', async () => {
+      const { apiClient } = await import('@/services/apiClient');
+      const put = vi.spyOn(apiClient, 'put').mockResolvedValue({ data: { data: { planSlug: 'SAVER_MAX', key: GROUPS, value: null, tenantsUpdated: 1 } } });
+      await expect(adminPlanEntitlementsService.set('SAVER_MAX', GROUPS, null)).resolves.toMatchObject({ value: null });
+      expect(put).toHaveBeenCalledWith('/admin/plan-entitlements/SAVER_MAX/saver_groups', { value: null });
+    });
   });
 
   it('serviço da audiência chama PUT /:key/audience', async () => {
