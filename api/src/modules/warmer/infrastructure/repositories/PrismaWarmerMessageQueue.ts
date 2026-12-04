@@ -31,6 +31,17 @@ const sendableJoinsSql = (workerId: string): Prisma.Sql => Prisma.sql`
   JOIN "warmer_numbers" r ON r."id" = m."recipientId" AND r."status" = 'ACTIVE'
   JOIN "sessions" s ON s."id" = n."sessionId" AND s."phone" = n."phone" AND ${liveSessionSql('s', workerId)}`;
 
+/** Vencido e sem outro envio do mesmo número em curso. */
+const dueSql = (now: Date): Prisma.Sql => Prisma.sql`m."status" = 'DUE' AND m."dueAt" <= ${ts(now)}
+  AND NOT EXISTS (SELECT 1 FROM "warmer_messages" x WHERE x."senderId" = m."senderId" AND x."status" = 'SENDING')`;
+
+/** Lido vencido de sessão deste worker (`r` destinatário, `o` quem enviou). */
+const readableSql = (workerId: string, now: Date): Prisma.Sql => Prisma.sql`
+  JOIN "warmer_numbers" r ON r."id" = m."recipientId" AND r."status" = 'ACTIVE'
+  JOIN "warmer_numbers" o ON o."id" = m."senderId"
+  JOIN "sessions" s ON s."id" = m."recipientSessionId" AND ${liveSessionSql('s', workerId)}
+  WHERE m."readDueAt" <= ${ts(now)} AND COALESCE(m."inboundExternalId", m."externalMessageId") IS NOT NULL`;
+
 /** Corrida pela vaga única de envio do número (`warmer_messages_sender_sending_key`): outro claim venceu. */
 function isUniqueViolation(err: unknown): boolean {
   return err instanceof Prisma.PrismaClientKnownRequestError && (err.code === 'P2002' || err.meta?.['code'] === '23505');
@@ -39,6 +50,15 @@ function isUniqueViolation(err: unknown): boolean {
 export class PrismaWarmerMessageQueue implements IWarmerMessageQueue {
   constructor(private readonly prisma: PrismaClient) {}
 
+  async countDue(workerId: string, now: Date, limit: number): Promise<{ sends: number; hasReads: boolean }> {
+    const [row] = await this.prisma.$queryRaw<{ sends: number; hasReads: boolean }[]>`
+      SELECT
+        (SELECT COUNT(*)::int FROM (
+          SELECT 1 FROM "warmer_messages" m ${sendableJoinsSql(workerId)} WHERE ${dueSql(now)} LIMIT ${limit}) due) AS sends,
+        EXISTS (SELECT 1 FROM "warmer_messages" m ${readableSql(workerId, now)}) AS "hasReads"`;
+    return row!;
+  }
+
   async claimDueSend(workerId: string, now: Date): Promise<WarmerSendJob | null> {
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -46,8 +66,7 @@ export class PrismaWarmerMessageQueue implements IWarmerMessageQueue {
           UPDATE "warmer_messages" SET "status" = 'SENDING', "claimToken" = gen_random_uuid()::text, "claimedAt" = ${ts(now)}
           WHERE "id" = (
             SELECT m."id" FROM "warmer_messages" m ${sendableJoinsSql(workerId)}
-            WHERE m."status" = 'DUE' AND m."dueAt" <= ${ts(now)}
-              AND NOT EXISTS (SELECT 1 FROM "warmer_messages" x WHERE x."senderId" = m."senderId" AND x."status" = 'SENDING')
+            WHERE ${dueSql(now)}
             ORDER BY m."dueAt", m."id"
             FOR UPDATE OF m SKIP LOCKED
             LIMIT 1)
@@ -166,10 +185,7 @@ export class PrismaWarmerMessageQueue implements IWarmerMessageQueue {
       WITH due AS (
         SELECT m."id", s."tenantId", s."id" AS "sessionId", o."phone"
         FROM "warmer_messages" m
-        JOIN "warmer_numbers" r ON r."id" = m."recipientId" AND r."status" = 'ACTIVE'
-        JOIN "warmer_numbers" o ON o."id" = m."senderId"
-        JOIN "sessions" s ON s."id" = m."recipientSessionId" AND ${liveSessionSql('s', workerId)}
-        WHERE m."readDueAt" <= ${ts(now)} AND COALESCE(m."inboundExternalId", m."externalMessageId") IS NOT NULL
+        ${readableSql(workerId, now)}
         ORDER BY m."readDueAt", m."id"
         FOR UPDATE OF m SKIP LOCKED
         LIMIT ${limit})

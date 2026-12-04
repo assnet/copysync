@@ -61,6 +61,12 @@ export interface RunWarmerMaintenanceDeps extends WarmerSlotSources {
   log?: Pick<typeof logger, 'info' | 'warn' | 'error'>;
 }
 
+/**
+ * `FREQUENT` (≈ 1 min): prazos, detector e disjuntores, com custo fixo. `HOUSEKEEPING`: passos que consultam por conta ou
+ * por número (limite do plano, nota, avisos, retenção).
+ */
+export type WarmerMaintenanceScope = 'FREQUENT' | 'HOUSEKEEPING';
+
 /** Passos que falharam neste ciclo (já logados). */
 export interface RunWarmerMaintenanceResult {
   failedSteps: string[];
@@ -79,20 +85,22 @@ export class RunWarmerMaintenanceUseCase {
     this.log = deps.log ?? logger;
   }
 
-  async execute({ now }: { now: Date }): Promise<RunWarmerMaintenanceResult> {
+  /** Sem `scope` = todos os passos. */
+  async execute({ now, scope }: { now: Date; scope?: WarmerMaintenanceScope }): Promise<RunWarmerMaintenanceResult> {
     const failedSteps: string[] = [];
-    const steps: [string, () => Promise<void>][] = [
-      ['stuck', () => this.closeStuck(now)],
-      ['deletedSessions', () => this.removeDeleted(now)],
-      ['planLimits', () => this.applyPlanLimits(now)],
-      ['timeouts', () => this.abortTimedOut(now)],
-      ['delivery', () => this.judgeDelivery(now)],
-      ['health', () => this.scoreHealth(now)],
-      ['globalBreaker', () => this.checkGlobalBreaker(now)],
-      ['disconnected', () => this.notifyDisconnected(now)],
-      ['retention', () => this.purge(now)],
+    const steps: [WarmerMaintenanceScope, string, () => Promise<void>][] = [
+      ['FREQUENT', 'stuck', () => this.closeStuck(now)],
+      ['FREQUENT', 'deletedSessions', () => this.removeDeleted(now)],
+      ['HOUSEKEEPING', 'planLimits', () => this.applyPlanLimits(now)],
+      ['FREQUENT', 'timeouts', () => this.abortTimedOut(now)],
+      ['FREQUENT', 'delivery', () => this.judgeDelivery(now)],
+      ['HOUSEKEEPING', 'health', () => this.scoreHealth(now)],
+      ['FREQUENT', 'globalBreaker', () => this.checkGlobalBreaker(now)],
+      ['HOUSEKEEPING', 'disconnected', () => this.notifyDisconnected(now)],
+      ['HOUSEKEEPING', 'retention', () => this.purge(now)],
     ];
-    for (const [step, run] of steps) {
+    for (const [stepScope, step, run] of steps) {
+      if (scope && stepScope !== scope) continue;
       try {
         await run();
       } catch (err) {

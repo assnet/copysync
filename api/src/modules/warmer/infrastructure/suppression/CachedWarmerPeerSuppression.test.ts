@@ -37,6 +37,14 @@ describe('CachedWarmerPeerSuppression', () => {
     expect(listSessions).toHaveBeenCalledTimes(2);
   });
 
+  it('diz se a sessão é do aquecedor com a mesma leitura; sem leitura, não é', async () => {
+    const { sup, listSessions } = make(async () => [A, { sessionId: 'sd', dedicated: true, phones: [] }]);
+    expect(await Promise.all(['sa', 'sd', 'outra'].map((id) => sup.sessionKind(id)))).toEqual(['ENROLLED', 'DEDICATED', null]);
+    expect(listSessions).toHaveBeenCalledTimes(1);
+    const failing = make(async () => { throw new Error('db'); });
+    expect(await failing.sup.sessionKind('sa')).toBeNull();
+  });
+
   it('consultas simultâneas dividem uma leitura', async () => {
     const { sup, listSessions } = make(async () => [A, B]);
     expect(await Promise.all([sup.shouldSkip(PAIR), sup.shouldSkip(PAIR), sup.shouldSkip(PAIR)])).toEqual([true, true, true]);

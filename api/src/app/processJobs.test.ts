@@ -7,11 +7,11 @@ const ALL: ProcessJob[] = [
   'linkRotationSync', 'sessionBootstrap', 'sessionReconciler', 'leaseKeeper',
   'sessionAdoption', 'workerHeartbeat', 'capacityAlert', 'outboundTmpSweep',
   'opsMetricsSampler', 'workerAutoscaler', 'inactiveTenantSweep', 'infraCostSnapshot', 'offerHunterScheduler',
-  'saverExtraction', 'featureUsageRollup',
+  'saverExtraction', 'featureUsageRollup', 'warmerEngine',
 ];
 
 describe('jobsFor', () => {
-  it('all liga os 23 jobs', () => {
+  it('all liga os 24 jobs', () => {
     expect([...jobsFor('all')].sort()).toEqual([...ALL].sort());
   });
 
@@ -52,6 +52,12 @@ describe('jobsFor', () => {
     expect(jobsFor('worker').has('opsMetricsSampler')).toBe(true);
     expect(jobsFor('all').has('opsMetricsSampler')).toBe(true);
     expect(jobsFor('http').has('opsMetricsSampler')).toBe(false);
+  });
+
+  it('motor do aquecedor só em worker/all, nunca no http (WARM-05)', () => {
+    expect(jobsFor('worker').has('warmerEngine')).toBe(true);
+    expect(jobsFor('all').has('warmerEngine')).toBe(true);
+    expect(jobsFor('http').has('warmerEngine')).toBe(false);
   });
 
   it('snapshot de custos só em worker/all, nunca no http (COST-09)', () => {

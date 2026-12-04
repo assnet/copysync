@@ -62,6 +62,7 @@ import { startFeatureUsageRollupJob } from '../modules/metrics/infrastructure/fe
 import { createOfferHuntSchedulerJob, type OfferHuntSchedulerJob } from '../modules/campaigns/infrastructure/jobs/OfferHuntSchedulerJob';
 import { startOfferHunterSchedulerJob } from '../modules/campaigns/infrastructure/offerHunterSchedulerStart';
 import { startSaverExtractionJob } from '../modules/saver/infrastructure/jobs/startSaverExtractionJob';
+import { createWarmerEngineRuntime, startWarmerEngine } from '../modules/warmer/infrastructure/warmerEngineContainer';
 import { createSaverExtractionJob } from '../modules/saver/infrastructure/jobs/createSaverExtractionJob';
 import type { IMessagingEngine } from '../modules/messaging/domain/contracts/IMessagingEngine';
 import type { ISessionSocketControl } from '../modules/messaging/domain/contracts/ISessionSocketControl';
@@ -335,6 +336,13 @@ async function start(): Promise<void> {
   );
   if (saverExtractionJob) logger.info('Saver extraction job started');
 
+  // ── Aquecedor: planejador, executor, manutenção e listener (chip-warmer T29) ─
+  // Só worker/all e com WARMER_ENGINE_JOB_ENABLED. Antes do boot das sessões: o listener já vê as primeiras conexões.
+  const warmerEngine = startWarmerEngine(jobs.has('warmerEngine') && env.WARMER_ENGINE_JOB_ENABLED, () =>
+    createWarmerEngineRuntime(lease.workerId),
+  );
+  if (warmerEngine) logger.info({ workerId: lease.workerId }, 'Warmer engine started');
+
   // ── Hub outbox worker + retention ─────────────────────────────────────────
   let hubOutboxWorker: HubOutboxWorker | null = null;
   let extensionRetentionJob: ExtensionRetentionJob | null = null;
@@ -573,7 +581,8 @@ async function start(): Promise<void> {
     // COST-09: o snapshot de custos também (cancela a cotação em voo, solta o lease).
     // T11: o caçador também (espera a caçada em curso; as não iniciadas são soltas sem mudar o horário).
     // usage-metrics P2: a consolidação do uso também (espera o tick em curso; o use case solta os leases).
-    if (adoption || opsMetricsSampler || workerAutoscaler || inactiveTenantSweep || infraCostSnapshot || offerHunterScheduler || featureUsageRollup) {
+    // T29: o aquecedor também (turno não enviado volta à fila; espera só o envio já entregue à engine).
+    if (adoption || opsMetricsSampler || workerAutoscaler || inactiveTenantSweep || infraCostSnapshot || offerHunterScheduler || featureUsageRollup || warmerEngine) {
       try {
         await Promise.all([
           adoption?.ticker.stop(),
@@ -584,6 +593,7 @@ async function start(): Promise<void> {
           infraCostSnapshot?.stop(),
           offerHunterScheduler?.stop(),
           featureUsageRollup?.stop(),
+          warmerEngine?.stop(),
         ]);
         if (adoption) logger.info('Session adoption stopped');
       } catch (err) {

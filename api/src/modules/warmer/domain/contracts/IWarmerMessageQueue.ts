@@ -116,6 +116,8 @@ export interface CloseStuckResult {
  * falha. No máximo um turno em `SENDING` por número (índice único parcial).
  */
 export interface IWarmerMessageQueue {
+  /** Há o que fazer? Uma leitura só, sem trava (tick ocioso do executor); envios contados até `limit`. */
+  countDue(workerId: string, now: Date, limit: number): Promise<{ sends: number; hasReads: boolean }>;
   /** Próximo turno vencido de sessão conectada com lease vivo de `workerId`. A janela de horário é de quem chama. */
   claimDueSend(workerId: string, now: Date): Promise<WarmerSendJob | null>;
   /** Rechecar depois do "digitando": ainda é meu, conversa em andamento, os dois lados ativos e o lease ainda meu. */

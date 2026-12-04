@@ -101,6 +101,19 @@ describe('ExecuteDueWarmerSendUseCase', () => {
     expect(sends).toHaveLength(0);
   });
 
+  it('processo parando: turno ainda não enviado volta vencido para o próximo dono e nada novo é pego', async () => {
+    const { world, deps, sends } = setup();
+    const [m] = world.openDialogue('1', '2', 2, { typingMs: 20_000 });
+    let stopping = false;
+    const sleep = vi.fn(async () => void (stopping = true));
+    const send = new ExecuteDueWarmerSendUseCase({ ...deps, sleep, stopping: () => stopping });
+    expect(await send.execute(W1)).toBe('RELEASED');
+    expect(m).toMatchObject({ status: WarmerMessageStatus.DUE, dueAt: NOON });
+    expect(await send.execute(W1)).toBe('IDLE');
+    expect(sleep).toHaveBeenCalledOnce();
+    expect(sends).toHaveLength(0);
+  });
+
   it.each(['1', '2'])('número %s pausado durante o "digitando" não envia nem conta falha', async (paused) => {
     const { world, deps, sends } = setup();
     const [m] = world.openDialogue('1', '2');

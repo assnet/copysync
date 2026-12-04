@@ -63,7 +63,10 @@ export interface ExecuteDueWarmerSendDeps {
   detectRestriction: Pick<DetectWarmerRestrictionUseCase, 'execute'>;
   notifications: IWarmerNotificationTrigger;
   settings: Pick<IWarmerEngineSettingsProvider, 'current'>;
+  /** Com o processo parando, volta na hora. */
   sleep: (ms: number) => Promise<void>;
+  /** Processo parando: nada novo é pego e turno ainda não enviado volta à fila para o próximo dono. */
+  stopping?: () => boolean;
   /** Relógio: o turno dura até ~1 min e precisa da hora depois do "digitando". */
   clock?: () => Date;
   rng?: Rng;
@@ -96,7 +99,7 @@ export class ExecuteDueWarmerSendUseCase {
 
   async execute({ workerId }: { workerId: string }): Promise<WarmerSendOutcome> {
     const now = this.clock();
-    if (!this.engineOpen(now)) return 'IDLE';
+    if (this.stopping() || !this.engineOpen(now)) return 'IDLE';
 
     const job = await this.deps.queue.claimDueSend(workerId, now);
     if (!job) return 'IDLE';
@@ -112,6 +115,10 @@ export class ExecuteDueWarmerSendUseCase {
     }
   }
 
+  private stopping(): boolean {
+    return this.deps.stopping?.() ?? false;
+  }
+
   private engineOpen(at: Date): boolean {
     const settings = this.deps.settings.current();
     return settings.enabled && isWithinActiveWindow(at, settings.activeHours);
@@ -125,7 +132,7 @@ export class ExecuteDueWarmerSendUseCase {
     await this.type(job);
 
     const beforeSend = this.clock();
-    if (!this.engineOpen(beforeSend)) {
+    if (this.stopping() || !this.engineOpen(beforeSend)) {
       const dueAt = intoActiveWindow(beforeSend, this.deps.settings.current(), this.rng);
       return (await queue.releaseSend({ messageId, claimToken, dueAt })) ? 'RELEASED' : 'LOST';
     }
@@ -179,7 +186,7 @@ export class ExecuteDueWarmerSendUseCase {
 
   private async type({ message, sender, recipient }: WarmerSendJob): Promise<void> {
     let left = message.typingMs;
-    while (left > 0) {
+    while (left > 0 && !this.stopping()) {
       await this.presence(sender.sessionId, recipient.phone, 'composing');
       const slice = Math.min(left, TYPING_REFRESH_MS);
       await this.deps.sleep(slice);

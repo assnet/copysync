@@ -43,6 +43,14 @@ export class CachedWarmerPeerSuppression {
     return snapshot !== null && isWarmingConversation(snapshot, input);
   }
 
+  /** Sessão do aquecedor? null = não é (ou o conjunto não pôde ser lido). Filtro barato dos eventos do motor. */
+  async sessionKind(sessionId: string): Promise<'DEDICATED' | 'ENROLLED' | null> {
+    const snapshot = await this.current();
+    if (!snapshot) return null;
+    if (snapshot.dedicatedSessions.has(sessionId)) return 'DEDICATED';
+    return snapshot.enrolledSessions.has(sessionId) ? 'ENROLLED' : null;
+  }
+
   /** Chamar ao habilitar número ou criar sessão dedicada. Vale só neste processo. */
   invalidate(): void {
     // Leitura já em voo pode ter começado antes da gravação: o resultado dela não entra no cache.

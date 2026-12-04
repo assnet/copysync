@@ -292,6 +292,18 @@ describe('RunWarmerMaintenanceUseCase: disjuntor geral, avisos e retenção', ()
     expect(deps.log.error).toHaveBeenCalledTimes(3);
   });
 
+  it('ciclo frequente não consulta por conta nem por número; o de limpeza não repete os prazos', async () => {
+    const { deps } = manyOpen();
+    const readPlan = vi.spyOn(deps.entitlements, 'readAll');
+    const closeStuck = vi.spyOn(deps.queue, 'closeStuck');
+    const maintenance = new RunWarmerMaintenanceUseCase(deps);
+    await maintenance.execute({ now: NOON, scope: 'FREQUENT' });
+    expect(readPlan).not.toHaveBeenCalled();
+    await maintenance.execute({ now: NOON, scope: 'HOUSEKEEPING' });
+    expect(readPlan).toHaveBeenCalled();
+    expect(closeStuck).toHaveBeenCalledOnce();
+  });
+
   it('sessão excluída remove o número e audita', async () => {
     const { world, run } = setup();
     world.sessions.delete('s-1');
