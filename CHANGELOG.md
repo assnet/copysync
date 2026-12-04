@@ -9,6 +9,21 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Added — app 0.135.0 — Saver: área do super admin com abas
+
+#### app ([`docs/navegacao-produtos.md`](docs/navegacao-produtos.md))
+
+- **`pages/admin/AdminSaverPage.tsx`** (novo), **`features/saverAdmin/paths.ts`** (novo), **`routes/AppRoutes.tsx`**, **`features/navigation/model.ts`**, **`features/saver/strings.ts`** — a tela "Base de contatos" virou a área "Saver" da seção Plataforma, com abas por sub-rota no molde do Aquecedor: `/admin/saver/{overview,accounts,contacts,settings}`. `/admin/saver` abre a visão geral; a base de contatos fica na aba de mesmo nome. Item do menu com `matchPrefix`.
+- **`components/OverviewTab.tsx`**, **`ExtractionsChart.tsx`**, **`overviewRules.ts`** (novos) — faixa do estado do motor (tarefas desligadas no ambiente, pausa geral ou funcionando), seis indicadores, extrações de 14 dias em barras empilhadas com alternativa em tabela, contas por plano e por origem, pausas por limite e exportações recentes. Atualiza a cada 30 s.
+- **`components/AccountsTab.tsx`**, **`AccountsTable.tsx`**, **`AccountsFilters.tsx`**, **`UsageBar.tsx`** (novos) — contas com o Saver por cursor assinado, filtros salvos na aba, uso × limite em barras (grupos, contatos, leituras em 24 h), origem da liberação (suporte × cobrança) e cartões no celular.
+- **`components/ReleaseAccountDialog.tsx`** (novo) — "Liberar conta": busca por nome, plano LITE/PRO/MAX do catálogo, suspender com confirmação, aviso de conta suspensa/cancelada e aviso de que a cobrança não corta o que o suporte libera (em vermelho quando a conta paga pela cobrança). Abre por `?release=`.
+- **`features/productRelease/ReleaseDialogShell.tsx`** (novo), **`useServerSearch.ts`** (movido de `warmerAdmin/hooks`) — moldura de "Liberar conta" comum aos produtos. **`warmerAdmin/components/ReleaseTenantDialog.tsx`** passou a usá-la, com a mesma aparência e o mesmo comportamento (testes do Aquecedor intactos).
+- **`warmerAdmin/hooks/useCursorList.ts`**, **`useWarmerResource.ts`** — aceitam o leitor de erros de outro produto; sem ele, tudo igual.
+- **`components/SettingsTab.tsx`**, **`SettingsConfirmDialog.tsx`**, **`hooks/useSaverEngineSettings.ts`**, **`settingsRules.ts`** (novos) — motor de extração: chave "Pausar extrações da plataforma" com aviso, intervalo entre leituras, pausa por limite, tentativas, espera, idade máxima e aviso de contatos, com explicação por campo, faixas vindas da API, rascunho que sobrevive a reload, erro do servidor no campo (`meta.field`), confirmação com antes e depois, restaurar padrão e 409 que recarrega. Cartão que explica onde ficam a audiência e os limites por plano, com link para "Recursos por plano".
+- **`PlatformContactsPage.tsx`** — virou a aba "Base de contatos": sem cabeçalho próprio, exportar como ação da aba; filtros, contato aberto e chaves de `usePersistedState` iguais.
+- **`services/saverAdmin.service.ts`**, **`adminTypes.ts`** (novo) — rotas novas de `/admin/saver` (visão geral, contas, busca, motor) e concessão pela rota de produtos.
+- **`privacyFlags.ts`** — grupo "Saver (super admin)"; nome e endereço de conta das telas novas usam `saverAdmin.tenantNames`.
+
 ### Changed — app 0.134.0 — Saver: vitrine de planos com garantia e destaque de nuvem
 
 #### app ([`docs/saver.md`](docs/saver.md), [`docs/planos.md`](docs/planos.md))

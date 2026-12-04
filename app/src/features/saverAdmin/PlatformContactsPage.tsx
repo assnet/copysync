@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type SetStateAction } from 'react';
 import { Contact, Download, SearchX } from 'lucide-react';
 import { Alert, Box, Button, CircularProgress, Skeleton, Snackbar, Stack, Tooltip, Typography } from '@mui/material';
-import { AppIcon, EmptyState, PageHeader } from '@/components';
+import { AppIcon, EmptyState } from '@/components';
 import { usePersistedState } from '@/hooks/usePersistedState';
-import { saverStrings } from '@/features/saver/strings';
 import { saverAdminService } from '@/services/saverAdmin.service';
 import { platformErrorMessage } from './errors';
 import { downloadBlob } from './format';
@@ -24,7 +23,7 @@ const FILTERS_PERSIST = { version: 1, deserialize: readPlatformFilters };
 export const SEARCH_DEBOUNCE_MS = 400;
 
 /**
- * Super admin: base de contatos da plataforma (SAVER-45). Filtros e contato aberto sobrevivem ao reload
+ * Super admin: base de contatos da plataforma (SAVER-45), aba da área do Saver no admin. Filtros e contato aberto sobrevivem ao reload
  * (`usePersistedState`); a lista e os indicadores são do servidor e nunca são salvos. Os indicadores
  * carregam à parte: se falharem, a lista segue.
  */
@@ -91,9 +90,12 @@ export function PlatformContactsPage() {
 
   return (
     <Box>
-      <PageHeader title={saverStrings.pages.platformContacts.title} subtitle={saverStrings.pages.platformContacts.subtitle} action={exportButton} />
-
       <Stack gap={3}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'center' }} justifyContent="space-between" gap={1.5}>
+          <Typography variant="body2" color="text.secondary">{s.intro}</Typography>
+          <Box sx={{ flexShrink: 0, '& .MuiButton-root': { minHeight: 44, width: { xs: '100%', sm: 'auto' } }, '& > span': { display: 'block' } }}>{exportButton}</Box>
+        </Stack>
+
         <PlatformContactsSummary
           state={summary}
           onPickDdi={(ddi) => updateFilters((prev) => ({ ...prev, ddi }))}
@@ -155,3 +157,5 @@ export function PlatformContactsPage() {
     </Box>
   );
 }
+
+export default PlatformContactsPage;

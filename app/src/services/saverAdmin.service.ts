@@ -6,6 +6,10 @@ import type {
   PlatformContactDetail, PlatformContactFilters, PlatformContactsFile, PlatformContactsPage, PlatformContactsSummary,
   PlatformTenantsPage,
 } from '@/features/saverAdmin/types';
+import type {
+  SaverAccountFilters, SaverAdminAccount, SaverAdminAccountDetail, SaverAdminAccountsPage, SaverAdminOverview, SaverEngineSettings,
+  SaverEngineSettingsResponse, SaverPlanSlug, SaverTenantMatch,
+} from '@/features/saverAdmin/adminTypes';
 
 const BASE = '/admin/saver';
 
@@ -68,5 +72,53 @@ export const saverAdminService = {
   async exportContacts(filters: PlatformContactFilters, fallbackName: string): Promise<PlatformContactsFile> {
     const res = await apiClient.post<Blob>(`${BASE}/exports`, toPlatformFilterParams(filters), { responseType: 'blob' });
     return { blob: res.data, filename: filenameFromDisposition(res.headers?.['content-disposition'], fallbackName) };
+  },
+
+  /** 503 `SAVER_OVERVIEW_UNAVAILABLE` = leitura lenta; tentar de novo. */
+  async getOverview(): Promise<SaverAdminOverview> {
+    const res = await apiClient.get<ApiSuccess<SaverAdminOverview>>(`${BASE}/overview`);
+    return res.data.data;
+  },
+
+  /** Contas com o produto, por cursor (página do servidor; nunca `limit`). 400 `SAVER_CURSOR_INVALID` recomeça. */
+  async listAccounts(filters: SaverAccountFilters, cursor: string | null): Promise<SaverAdminAccountsPage> {
+    const search = filters.search.trim().slice(0, 80);
+    const params = {
+      ...(search ? { search } : {}),
+      ...(filters.plan ? { plan: filters.plan } : {}),
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(cursor ? { cursor } : {}),
+    };
+    const res = await apiClient.get<ApiSuccess<{ items: SaverAdminAccount[]; nextCursor: string | null }>>(`${BASE}/accounts`, { params });
+    const { items, nextCursor } = res.data.data;
+    return { items: items.map((account) => ({ ...account, id: account.tenantId })), nextCursor };
+  },
+
+  /** Qualquer conta, inclusive sem o produto (`product: null`). 404 = conta inexistente. */
+  async getAccount(tenantId: string): Promise<SaverAdminAccountDetail> {
+    const res = await apiClient.get<ApiSuccess<SaverAdminAccountDetail>>(`${BASE}/accounts/${encodeURIComponent(tenantId)}`);
+    return res.data.data;
+  },
+
+  /** Até 20 contas da plataforma por trecho do nome ou do endereço; menos de 2 letras = 400. */
+  async searchTenants(search: string): Promise<SaverTenantMatch[]> {
+    const res = await apiClient.get<ApiSuccess<{ items: SaverTenantMatch[] }>>(`${BASE}/tenants/search`, { params: { search: search.trim().slice(0, 80) } });
+    return res.data.data.items;
+  },
+
+  /** Libera (com `planSlug`) ou suspende o Saver da conta, pela rota de produtos do super admin. */
+  async setTenantPlan(tenantId: string, input: { status: 'ACTIVE'; planSlug: SaverPlanSlug } | { status: 'INACTIVE' }): Promise<void> {
+    await apiClient.put(`/admin/tenants/${encodeURIComponent(tenantId)}/products/SAVER`, input);
+  },
+
+  async getSettings(): Promise<SaverEngineSettingsResponse> {
+    const res = await apiClient.get<ApiSuccess<SaverEngineSettingsResponse>>(`${BASE}/settings`);
+    return res.data.data;
+  },
+
+  /** 400 `SAVER_SETTINGS_INVALID` (`meta.field`) · 409 `SAVER_SETTINGS_CONFLICT` (outro super admin gravou antes). */
+  async updateSettings(input: { settings: SaverEngineSettings; expectedUpdatedAt: string | null }): Promise<SaverEngineSettingsResponse> {
+    const res = await apiClient.put<ApiSuccess<SaverEngineSettingsResponse>>(`${BASE}/settings`, input);
+    return res.data.data;
   },
 };

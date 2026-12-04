@@ -47,7 +47,8 @@ import { WarmerNumbersPage } from '@/features/warmer/pages/WarmerNumbersPage';
 import { WarmerPlansPage } from '@/features/warmer/pages/WarmerPlansPage';
 import { WARMER_ADMIN_PATH, WARMER_ADMIN_TABS } from '@/features/warmerAdmin/paths';
 import { AdminWarmerPage } from '@/pages/admin/AdminWarmerPage';
-import { PlatformContactsPage } from '@/features/saverAdmin/PlatformContactsPage';
+import { SAVER_ADMIN_TABS } from '@/features/saverAdmin/paths';
+import { AdminSaverPage } from '@/pages/admin/AdminSaverPage';
 import { StorefrontPage } from '@/features/storefront/StorefrontPage';
 import { OfferStoryPage } from '@/features/offerStory/OfferStoryPage';
 import { TutorialsPage } from '@/features/tutorials/TutorialsPage';
@@ -183,7 +184,11 @@ export function AppRoutes() {
             <Route path={USAGE_FEATURE_ROUTE} element={<AdminUsagePage />} />
             <Route path="/admin/redirect-links" element={<AdminRedirectLinksPage />} />
             <Route path="/admin/plan-entitlements" element={<AdminPlanEntitlementsPage />} />
-            <Route path={SAVER_ADMIN_PATH} element={<PlatformContactsPage />} />
+            {/* A raiz abre a visão geral; a base de contatos (o que `/admin/saver` era) é a aba `contacts` */}
+            <Route path={SAVER_ADMIN_PATH} element={<Navigate to={SAVER_ADMIN_TABS[0]!.path} replace />} />
+            {SAVER_ADMIN_TABS.map(({ id, path }) => (
+              <Route key={id} path={path} element={<AdminSaverPage />} />
+            ))}
             <Route path={WARMER_ADMIN_PATH} element={<Navigate to={WARMER_ADMIN_TABS[0]!.path} replace />} />
             {WARMER_ADMIN_TABS.map(({ id, path }) => (
               <Route key={id} path={path} element={<AdminWarmerPage />} />

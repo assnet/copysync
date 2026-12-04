@@ -8,7 +8,7 @@ para o cliente já ver o que vem. Catálogo e status dos produtos: seção "Prod
 ## Estrutura
 
 Fora dos produtos: **Dashboard** (`/dashboard`) no topo; seção **Plataforma** só super admin
-(`/admin/ai`, `/admin/link-domains`, `/admin/workers`, `/admin/warmer` com abas por sub-rota, `/admin/redirect-links` — [`redirect-links.md`](redirect-links.md)); bloco inferior **Privacidade**
+(`/admin/ai`, `/admin/link-domains`, `/admin/workers`, `/admin/saver` e `/admin/warmer` com abas por sub-rota, `/admin/redirect-links` — [`redirect-links.md`](redirect-links.md)); bloco inferior **Privacidade**
 (ação: abre o diálogo, não é rota), **Configurações** (`/settings/*`, `matchPrefix`).
 
 Filhos de Configurações ficam no `SettingsLayout` (`features/settings/components/`), não em `model.ts`:
@@ -29,7 +29,7 @@ Conta, IA e Extensão. Assinatura é do tenant (um `planSlug`), por isso fica aq
 | | | Planos | `/affiliates/plans` | |
 | CRM & Automação | `soon` | Chat (só super admin) | `/chat` | |
 | Gestor de Grupos | `soon` | — | — | |
-| Saver | `available` só com audiência (`/saver/access`); sem o produto = cadeado | Grupos, Configurações, Planos; Base de contatos (admin, super admin) | `/saver`, `/saver/settings`, `/saver/plans`, `/admin/saver` | |
+| Saver | `available` só com audiência (`/saver/access`); sem o produto = cadeado | Grupos, Configurações, Planos; Saver (seção Plataforma, super admin) | `/saver`, `/saver/settings`, `/saver/plans`, `/admin/saver/*` | |
 | Aquecedor de Chip | `available` só com audiência (`/warmer/access`); sem o produto = cadeado | Números, Planos; Aquecedor (seção Plataforma, super admin) | `/warmer`, `/warmer/plans`, `/admin/warmer/*` | |
 | Lotar Grupos | `soon` | — | — | |
 
@@ -149,3 +149,27 @@ Registrada em 2026-11-03; plano por produto implementado em 2026-11-17 ([`acesso
 - Esconder tela por plano no menu: o selo informa, a rota e o backend aplicam o gate.
 - Persistir rota ativa ou dado do servidor em `navigation.*`; só preferência de interface.
 - Acordeão/popover próprio em outra tela: o padrão de navegação vive só em `app/src/app/nav/`.
+
+## Área do Saver no admin (`/admin/saver/*`)
+
+Item **Saver** da seção Plataforma (era "Base de contatos"; `matchPrefix` em `/admin/saver`). Mesmo molde do
+Aquecedor: `pages/admin/AdminSaverPage.tsx` desenha cabeçalho e abas, cada aba é uma sub-rota em chunk próprio e lê
+só os próprios dados. Rotas em `features/saverAdmin/paths.ts`.
+
+| Aba | Rota | O que tem |
+|---|---|---|
+| Visão geral | `/admin/saver/overview` | faixa do motor (tarefas desligadas no ambiente > pausa geral > funcionando), indicadores, extrações de 14 dias (gráfico + tabela), contas por plano, pausas por limite, exportações |
+| Contas | `/admin/saver/accounts` | lista por cursor, uso × limite, origem (suporte × cobrança) e "Liberar conta" (`?release=1` = conta ativa do super admin; `?release=<id>` = a conta) |
+| Base de contatos | `/admin/saver/contacts` | a tela que antes era `/admin/saver` inteira, com as mesmas chaves de `usePersistedState` |
+| Configurações | `/admin/saver/settings` | motor de extração (`saver_engine`), pausa geral e o cartão que aponta para "Recursos por plano" |
+
+- `/admin/saver` redireciona para a visão geral. Quem tinha o endereço salvo para ver contatos acha a aba em um
+  clique (e o indicador "Contatos na base" tem o atalho "Abrir a base").
+- "Liberar conta" usa a moldura `features/productRelease/ReleaseDialogShell.tsx`, a mesma do Aquecedor: ela escolhe
+  a conta e trata carregando/erro/inexistente; o formulário é de cada produto. Produto novo com liberação manual
+  reusa a moldura, não copia o diálogo.
+- `useCursorList` e `useWarmerResource` (`features/warmerAdmin/hooks/`) aceitam o leitor de erros do produto; sem
+  ele valem as mensagens do Aquecedor.
+- Não fazer: aba nova sem linha em `SAVER_ADMIN_TABS`; rótulo fora de `features/saverAdmin/strings/`; nome de conta
+  sem `saverAdmin.tenantNames`; decidir audiência ou limite de plano nesta área (isso é de `/admin/plan-entitlements`);
+  usar "Liberar conta" para trocar o plano de quem paga (a cobrança deixa de cortar).

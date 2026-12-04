@@ -140,11 +140,11 @@ export const PRIVACY_SCREENS = [
   },
   {
     id: 'saverAdmin',
-    label: 'Base de contatos (super admin)',
+    label: 'Saver (super admin)',
     flags: [
       { id: 'saverAdmin.contactNames', label: 'Nome dos contatos' },
       { id: 'saverAdmin.contactPhones', label: 'Telefone e LID dos contatos' },
-      { id: 'saverAdmin.tenantNames', label: 'Nome das contas' },
+      { id: 'saverAdmin.tenantNames', label: 'Nome e endereço das contas' },
     ],
   },
   {
