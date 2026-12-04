@@ -106,6 +106,24 @@ describe('trava do super admin', () => {
     await numbers.remove({ ...target, actorUserId: 'u', now });
     expect(await numbers.pause({ ...lock, ...target })).toBeNull();
   });
+
+  it('remover e habilitar de novo não tira a trava, nem por outra sessão; depois de liberado, entra normal', async () => {
+    const n = await fx.enrolled();
+    const { tenantId, phone } = n;
+    await numbers.pause({ tenantId, numberId: n.id, reason: WarmerPauseReason.ADMIN, abort, now });
+    await numbers.remove({ tenantId, numberId: n.id, actorUserId: 'cliente', now });
+    expect(await numbers.enableWithinLimit({ tenantId, sessionId: n.sessionId, now }, 5)).toMatchObject({ status: 'PAUSED', pauseReason: 'ADMIN' });
+
+    await prisma.session.update({ where: { id: n.sessionId }, data: { deletedAt: now } });
+    await numbers.removeForDeletedSessions(now);
+    const other = await numbers.enableWithinLimit({ tenantId, sessionId: await fx.session(tenantId, { phone }), now }, 5);
+    expect(other).toMatchObject({ phone, status: 'PAUSED', pauseReason: 'ADMIN' });
+
+    const later = new Date(now.getTime() + 1_000);
+    await numbers.resume({ tenantId, numberId: other.id, allowedReasons: [WarmerPauseReason.ADMIN], now: later }, 5);
+    await numbers.remove({ tenantId, numberId: other.id, actorUserId: 'cliente', now: later });
+    expect(await numbers.enableWithinLimit({ tenantId, sessionId: other.sessionId, now: later }, 5)).toMatchObject({ status: 'ACTIVE', pauseReason: null });
+  });
 });
 
 describe('elegibilidade e isolamento', () => {
@@ -159,6 +177,15 @@ describe('elegibilidade e isolamento', () => {
     expect(fresh).toMatchObject({ phone: old.phone, status: 'ACTIVE', breakerState: 'HALF_OPEN' });
     expect(await numbers.findByIdForPlatform(old.id)).toMatchObject({ status: 'REMOVED' });
     expect(await prisma.warmerRestrictionEvent.findFirst({ where: { numberId: old.id } })).toMatchObject({ resolution: 'REMOVED', resolvedAt: now });
+  });
+
+  it('sessão excluída já recolhida pela manutenção: o chip restrito ainda volta em meia-abertura', async () => {
+    const old = await fx.enrolled();
+    await prisma.warmerNumber.update({ where: { id: old.id }, data: { status: 'PAUSED', pauseReason: 'RESTRICTION' } });
+    await prisma.session.update({ where: { id: old.sessionId }, data: { deletedAt: now } });
+    await numbers.removeForDeletedSessions(now);
+    const sessionId = await fx.session(old.tenantId, { phone: old.phone });
+    expect(await numbers.enableWithinLimit({ tenantId: old.tenantId, sessionId, now }, 1)).toMatchObject({ status: 'ACTIVE', breakerState: 'HALF_OPEN' });
   });
 
   it('leitor de sessões traz só as do tenant, com a marca de dedicada', async () => {
@@ -234,5 +261,24 @@ describe('motor', () => {
     const idsAt = async (before: Date) => (await numbers.listDisconnectedSince(before)).map((d) => d.number.id);
     expect(await idsAt(now)).toContain(n.id);
     expect(await idsAt(new Date(now.getTime() - 1))).not.toContain(n.id);
+  });
+
+  it('desconectados: reabrindo depois de queda do worker não conta (a data é de queda antiga), e cada queda avisa uma vez', async () => {
+    const n = await fx.enrolled();
+    const at = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+    const listed = async () => (await numbers.listDisconnectedSince(now)).some((d) => d.number.id === n.id);
+    const session = (data: { status: 'CONNECTING' | 'DISCONNECTED'; lastDisconnectedAt: Date; lastConnectedAt: Date }) =>
+      prisma.session.update({ where: { id: n.sessionId }, data });
+
+    await session({ status: 'CONNECTING', lastDisconnectedAt: at(-600), lastConnectedAt: at(-500) });
+    expect(await listed()).toBe(false);
+
+    await session({ status: 'DISCONNECTED', lastDisconnectedAt: at(-60), lastConnectedAt: at(-500) });
+    expect(await listed()).toBe(true);
+    await prisma.warmerNotification.create({ data: { numberId: n.id, kind: 'DISCONNECTED', audience: 'TENANT', sentAt: at(-30) } });
+    expect(await listed()).toBe(false);
+
+    await session({ status: 'DISCONNECTED', lastDisconnectedAt: at(-10), lastConnectedAt: at(-20) });
+    expect(await listed()).toBe(true);
   });
 });

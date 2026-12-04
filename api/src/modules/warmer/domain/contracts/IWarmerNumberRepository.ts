@@ -156,7 +156,7 @@ export interface IWarmerNumberRepository {
   /** Números `ACTIVE` (membros do anel, nota e disjuntor da manutenção). */
   listActive(): Promise<WarmerNumber[]>;
   globalBreakerStats(oneHourAgo: Date): Promise<WarmerGlobalBreakerStats>;
-  /** `ACTIVE` com a sessão caída desde `before` ou antes. */
+  /** `ACTIVE` com a sessão caída desde `before` ou antes, sem aviso desta queda à conta. */
   listDisconnectedSince(before: Date): Promise<WarmerDisconnectedNumber[]>;
   /** Fonte da supressão no chat: números não removidos e sessões dedicadas. */
   listSuppressionEntries(): Promise<WarmerSuppressionEntry[]>;

@@ -104,12 +104,18 @@ export class PrismaWarmerNumberRepository implements IWarmerNumberRepository {
         const taken = await tx.warmerNumber.count({ where: { phone: session.phone, status: { not: REMOVED } } });
         if (taken > 0) throw new WarmerNumberAlreadyEnrolledError();
 
-        const previous = orphan ?? (existing?.phone === session.phone ? existing : undefined);
+        // Pelo chip, não pela sessão: excluir a sessão e criar outra não pode apagar o histórico dele.
+        const previous =
+          orphan ??
+          (await tx.warmerNumber.findFirst({ where: { phone: session.phone, status: REMOVED }, orderBy: { removedAt: 'desc' } })) ??
+          undefined;
+        const lockedByAdmin = previous?.pauseReason === WarmerPauseReason.ADMIN;
         const fresh = {
           phone: session.phone,
           dedicated,
-          status: ACTIVE,
-          pauseReason: null,
+          // Remover e habilitar de novo não tira a trava do super admin.
+          status: lockedByAdmin ? PAUSED : ACTIVE,
+          pauseReason: lockedByAdmin ? WarmerPauseReason.ADMIN : null,
           enrolledAt: now,
           activeDays: 0,
           lastActiveDayKey: null,
@@ -299,16 +305,18 @@ export class PrismaWarmerNumberRepository implements IWarmerNumberRepository {
   }
 
   async listDisconnectedSince(before: Date): Promise<WarmerDisconnectedNumber[]> {
-    const rows = await this.prisma.warmerNumber.findMany({
-      where: { status: ACTIVE, session: { deletedAt: null, status: { not: 'CONNECTED' }, lastDisconnectedAt: { lte: before } } },
-      include: { session: { select: { name: true, lastDisconnectedAt: true } } },
-      orderBy: { id: 'asc' },
-    });
-    return rows.map(({ session, ...row }) => ({
-      number: toNumber(row),
-      sessionName: session.name,
-      disconnectedAt: session.lastDisconnectedAt!,
-    }));
+    // Queda anterior à última conexão é de outro episódio (worker que morreu sem gravar e está reabrindo). Episódio já
+    // avisado sai da lista: número abandonado não recebe um e-mail por dia.
+    const rows = await this.prisma.$queryRaw<(PrismaWarmerNumber & { sessionName: string; disconnectedAt: Date })[]>`
+      SELECT n.*, s."name" AS "sessionName", s."lastDisconnectedAt" AS "disconnectedAt"
+      FROM "warmer_numbers" n JOIN "sessions" s ON s."id" = n."sessionId"
+      WHERE n."status" = 'ACTIVE' AND s."deletedAt" IS NULL AND s."status" <> 'CONNECTED'::"SessionStatus"
+        AND s."lastDisconnectedAt" <= ${ts(before)}
+        AND (s."lastConnectedAt" IS NULL OR s."lastDisconnectedAt" >= s."lastConnectedAt")
+        AND NOT EXISTS (SELECT 1 FROM "warmer_notifications" w WHERE w."numberId" = n."id" AND w."kind" = 'DISCONNECTED'
+          AND w."audience" = 'TENANT' AND w."sentAt" >= s."lastDisconnectedAt")
+      ORDER BY n."id"`;
+    return rows.map(({ sessionName, disconnectedAt, ...row }) => ({ number: toNumber(row), sessionName, disconnectedAt }));
   }
 
   async listSuppressionEntries(): Promise<WarmerSuppressionEntry[]> {
