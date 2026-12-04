@@ -98,7 +98,7 @@ export const warmerPlansStrings = {
       {
         id: 'duration',
         question: 'Quanto tempo leva?',
-        answer: 'O volume sobe por fases durante cerca de duas semanas e depois o número segue em manutenção enquanto o aquecimento estiver ligado. Dia com o número desconectado não conta.',
+        answer: 'O volume sobe por fases durante cerca de 30 dias e depois o número segue em manutenção enquanto o aquecimento estiver ligado. Dia com o número desconectado não conta.',
       },
       {
         id: 'cancel',

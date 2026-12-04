@@ -240,7 +240,7 @@ Variáveis em `hubEmailMapping.ts`, **iguais** às da central: variável fora da
     virar promessa contra bloqueio.
   - O que a vitrine pode dizer: funciona com o **computador** desligado e sem aba nem WhatsApp Web abertos (a sessão fica nos
     servidores); "conectado na nuvem 24 h". **Não** dizer "celular desligado" (o aparelho principal precisa seguir com a
-    conta ativa) nem "aquece 24 h" (as conversas só acontecem dentro da janela do motor). "Cerca de duas semanas" na pergunta
+    conta ativa) nem "aquece 24 h" (as conversas só acontecem dentro da janela do motor). "Cerca de 30 dias" na pergunta
     "Quanto tempo leva?" vem dos padrões das fases: mudou a rampa de forma relevante, revisar o texto.
   - "Antes de assinar" (não impede bloqueios; número visível aos outros assinantes) fica aberto na página, nunca dentro de
     Tooltip ou de pergunta recolhida.
