@@ -248,7 +248,7 @@ export default function SettingsTab() {
           {dirty && <Chip size="small" variant="outlined" label={s.draft} />}
           {errorCount > 0 && <Chip size="small" color="error" variant="outlined" label={s.toFix(errorCount)} />}
         </Stack>
-        <Stack direction={{ xs: 'column', sm: 'row' }} gap={1}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} gap={1} sx={{ flexShrink: 0, '& .MuiButton-root': { whiteSpace: 'nowrap' } }}>
           <Button onClick={() => setRestoring(true)} disabled={saving}>{s.actions.defaults}</Button>
           {dirty && <Button onClick={discard} disabled={saving}>{s.actions.discard}</Button>}
           <Button variant="contained" onClick={() => setReviewing(true)} disabled={saving || errorCount > 0 || changes.length === 0}>

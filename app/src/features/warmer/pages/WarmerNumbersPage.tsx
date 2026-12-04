@@ -59,6 +59,9 @@ function WarmerNumbers({ tenantId }: { tenantId: string | null }) {
   const [term, setTerm] = useState<{ busy: boolean; error: string | null; version: string | null }>({ busy: false, error: null, version: null });
   const [limitHit, setLimitHit] = useState<number | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+  // Fica na tela durante a saída: sem filho, o Snackbar mostraria uma barra vazia.
+  const [shownToast, setShownToast] = useState<Toast | null>(null);
+  if (toast && toast !== shownToast) setShownToast(toast);
 
   const success = (message: string) => setToast({ message, severity: 'success' });
   const openTerm = (next: AfterTerm, version: string | null = null) => {
@@ -287,7 +290,7 @@ function WarmerNumbers({ tenantId }: { tenantId: string | null }) {
         onClose={(_, reason) => { if (reason !== 'clickaway') setToast(null); }}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       >
-        {toast ? <Alert severity={toast.severity} variant="filled" onClose={() => setToast(null)}>{toast.message}</Alert> : undefined}
+        {shownToast ? <Alert severity={shownToast.severity} variant="filled" onClose={() => setToast(null)}>{shownToast.message}</Alert> : undefined}
       </Snackbar>
     </Box>
   );

@@ -74,7 +74,8 @@ export function AdminPlanEntitlementsPage() {
   const pendingPlan = pending ? planName(pending.planSlug) : '';
 
   return (
-    <Box>
+    // Espaço no fim: o botão flutuante de suporte não cobre o controle da última linha.
+    <Box sx={{ pb: 10 }}>
       <PageHeader title={t.pageTitle} subtitle={t.pageSubtitle} />
 
       {pe.loading ? (

@@ -25,7 +25,8 @@ export function AdminWarmerPage() {
   const Content = TAB_CONTENT[activeTab];
 
   return (
-    <Box sx={{ minWidth: 0 }}>
+    // Espaço no fim: o botão flutuante de suporte não cobre as ações da última linha.
+    <Box sx={{ minWidth: 0, pb: 10 }}>
       <PageHeader title={S.pageTitle} subtitle={S.pageSubtitle} sx={{ mb: 2 }} />
       <Tabs
         ref={tabsRef}

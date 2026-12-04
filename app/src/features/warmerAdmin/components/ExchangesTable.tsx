@@ -15,10 +15,10 @@ import { WarmerPhone, WarmerTenantName } from './WarmerPrivateText';
 const s = warmerExchangesStrings.list;
 const NUMERIC = { fontVariantNumeric: 'tabular-nums' } as const;
 
-function Party({ party }: { party: WarmerExchangeParty }) {
+function Party({ party, compact = false }: { party: WarmerExchangeParty; compact?: boolean }) {
   return (
     <Box sx={{ minWidth: 0 }}>
-      <WarmerPhone phone={party.phone} focusable={false} typographyProps={{ variant: 'body2', sx: { fontWeight: 600, ...NUMERIC } }} />
+      <WarmerPhone phone={party.phone} focusable={false} typographyProps={{ variant: 'body2', sx: { fontWeight: 600, ...NUMERIC, ...(compact && { fontSize: 12, letterSpacing: 0 }) } }} />
       <WarmerTenantName name={party.tenantName} focusable={false} typographyProps={{ variant: 'caption', component: 'p', color: 'text.secondary' }} />
     </Box>
   );
@@ -52,9 +52,9 @@ export function ExchangesTable({ items, onOpen }: { items: WarmerExchange[]; onO
         {items.map((e) => (
           <Card component="li" key={e.id} variant="outlined" data-testid="warmer-exchange-row" onClick={() => onOpen(e.id)} sx={{ p: 1.75, cursor: 'pointer' }}>
             <Stack direction="row" alignItems="center" gap={1}>
-              <Box sx={{ flex: 1, minWidth: 0 }}><Party party={e.initiator} /></Box>
+              <Box sx={{ flex: 1, minWidth: 0 }}><Party party={e.initiator} compact /></Box>
               <Box sx={{ color: 'text.secondary', display: 'flex' }}><AppIcon icon={ArrowLeftRight} size="sm" /></Box>
-              <Box sx={{ flex: 1, minWidth: 0 }}><Party party={e.responder} /></Box>
+              <Box sx={{ flex: 1, minWidth: 0 }}><Party party={e.responder} compact /></Box>
             </Stack>
             <Stack direction="row" alignItems="center" gap={1} sx={{ mt: 1 }}>
               <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -73,7 +73,7 @@ export function ExchangesTable({ items, onOpen }: { items: WarmerExchange[]; onO
 
   return (
     <TableContainer component={Card} variant="outlined" sx={{ overflowX: 'auto' }}>
-      <Table size="small" aria-label={s.label} sx={{ minWidth: 820, '& tbody tr:last-of-type td': { borderBottom: 0 } }}>
+      <Table size="small" aria-label={s.label} sx={{ minWidth: 820, '& .MuiTableCell-root': { px: { md: 1.25, xl: 2 } }, '& tbody tr:last-of-type td': { borderBottom: 0 } }}>
         <TableHead>
           <TableRow>
             <TableCell>{s.starts}</TableCell>
