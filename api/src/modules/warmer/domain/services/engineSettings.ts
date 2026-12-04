@@ -255,6 +255,13 @@ function assertConsistency(s: WarmerEngineSettings): void {
   if (s.timeouts.replySeconds <= slowestReply) {
     throw new FieldError('timeouts.replySeconds', `must be greater than the slowest reply (${slowestReply})`);
   }
+  // O prazo só conta com a janela aberta nas duas pontas: sem caber nela, a conversa sem resposta prenderia os dois números.
+  const { startMinute, endMinute } = s.activeHours;
+  const windowSeconds = ((endMinute - startMinute + 1440) % 1440 || 1440) * 60;
+  const ofDay = s.timeouts.replySeconds % 86_400;
+  if (Math.min(ofDay, 86_400 - ofDay) + 300 > windowSeconds) {
+    throw new FieldError('timeouts.replySeconds', `must fit in the active hours (${windowSeconds})`);
+  }
 }
 
 /** Valida a configuração completa (sem campo faltando nem desconhecido, sem coerção de tipo). */

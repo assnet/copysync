@@ -63,6 +63,16 @@ describe('validateEngineSettings', () => {
     expect(errorField(settings((s) => (s.timeouts.replySeconds = 331)))).toBeNull();
   });
 
+  it('recusa janela em que o prazo de resposta não cabe: a conversa sem resposta nunca seria encerrada', () => {
+    const window = (startMinute: number, endMinute: number) => errorField(settings((s) => Object.assign(s.activeHours, { startMinute, endMinute })));
+    expect(window(480, 510)).toBe('timeouts.replySeconds');
+    expect(window(1425, 15)).toBe('timeouts.replySeconds');
+    expect(window(480, 515)).toBeNull();
+    expect(window(1425, 20)).toBeNull();
+    // Prazo de um dia: confere no mesmo horário do dia seguinte.
+    expect(errorField(settings((s) => (s.timeouts.replySeconds = 86_400)))).toBeNull();
+  });
+
   it('recusa valor que não é objeto', () => {
     for (const input of [null, undefined, [], 'x']) expect(errorField(input)).toBe('settings');
   });
