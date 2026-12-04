@@ -29,3 +29,25 @@ export class SaverUnavailableError extends AppError {
     super('SAVER_UNAVAILABLE', 'Saver is not available for this account', 403);
   }
 }
+
+// ── Saver: painel do super admin (configuração do motor, visão geral, contas) ─
+
+export class SaverSettingsInvalidError extends AppError {
+  constructor(field: string, message: string) {
+    super('SAVER_SETTINGS_INVALID', `Invalid Saver setting "${field}": ${message}`, 400, { field });
+  }
+}
+
+/** Outro super admin gravou entre a leitura e esta gravação (`expectedUpdatedAt`). */
+export class SaverSettingsConflictError extends AppError {
+  constructor() {
+    super('SAVER_SETTINGS_CONFLICT', 'Saver settings were changed by someone else', 409);
+  }
+}
+
+/** Leitura do painel do super admin passou do tempo máximo: 503, o painel oferece "tentar de novo". */
+export class SaverAdminReadUnavailableError extends AppError {
+  constructor() {
+    super('SAVER_OVERVIEW_UNAVAILABLE', 'Saver admin data is temporarily unavailable, try again', 503);
+  }
+}

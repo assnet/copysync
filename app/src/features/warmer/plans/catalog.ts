@@ -1,9 +1,11 @@
 /**
  * Vitrine de planos do Aquecedor de Chip (fonte: `.specs/features/chip-warmer/context.md` D1 e
  * `docs/produto-roadmap.md`). Preço é texto de marketing, nunca regra nem banco.
- * `numbers` espelha `WARMER_PLAN_PRESETS` da API; o teste ao lado trava os dois.
+ * `numbers` espelha `WARMER_PLAN_PRESETS` da API; o teste ao lado trava os dois. É o padrão: a vitrine mostra o
+ * limite gravado (`GET /warmer/plans`, editável em `/admin/plan-entitlements`) por cima dele, com `withWarmerPlanLimits`.
  */
 import { REDIRECT_PUBLIC_PATH } from '@/features/redirectLinks/strings';
+import type { WarmerPlanLimits } from '../types';
 
 export type WarmerPlanTier = 'lite' | 'pro' | 'max';
 export type WarmerBillingPeriod = 'monthly' | 'annual';
@@ -62,6 +64,21 @@ export const WARMER_PLAN_CATALOG: readonly WarmerPlanCatalogItem[] = [
     fit: 'quem ativa chips novos com frequência.',
   },
 ];
+
+/**
+ * Catálogo com o limite gravado por cima. Plano sem leitura (ou com leitura fora do contrato) fica com o padrão do
+ * catálogo; nome, preço e textos nunca vêm da API. `live` null = carregando ou leitura falhou.
+ */
+export function withWarmerPlanLimits(
+  live: readonly WarmerPlanLimits[] | null | undefined,
+  catalog: readonly WarmerPlanCatalogItem[] = WARMER_PLAN_CATALOG,
+): readonly WarmerPlanCatalogItem[] {
+  if (!Array.isArray(live)) return catalog;
+  return catalog.map((plan) => {
+    const numbers = live.find((p) => p?.planSlug === plan.planSlug)?.numbers;
+    return typeof numbers === 'number' && Number.isInteger(numbers) && numbers >= 0 ? { ...plan, numbers } : plan;
+  });
+}
 
 /** Número extra em qualquer plano (R$/mês por número); contratado pelo suporte. */
 export const WARMER_EXTRA_NUMBER_PRICE = 24.9;

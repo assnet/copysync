@@ -11,7 +11,7 @@ describe('SearchWarmerTenantsUseCase', () => {
   it('procura o termo limpo, com teto do servidor', async () => {
     const { uc, search } = setup();
     await uc.execute(platformActor(), '  loja ');
-    expect(search).toHaveBeenCalledWith('loja', 20);
+    expect(search).toHaveBeenCalledWith('WARMER', 'loja', 20);
   });
 
   it('menos de 2 letras = 400 e sem super admin = 403, sem consultar', async () => {

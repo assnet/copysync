@@ -103,6 +103,42 @@ describe('audiência e gate de produto', () => {
   });
 });
 
+describe('GET /warmer/plans (vitrine)', () => {
+  const PLANS = [{ planSlug: 'WARMER_LITE', numbers: 2 }, { planSlug: 'WARMER_PRO', numbers: 8 }, { planSlug: 'WARMER_MAX', numbers: 0 }];
+  beforeEach(() => {
+    uc.panel.listPlanLimits!.execute.mockResolvedValue(PLANS.map((p) => ({ ...p, price: 29.9, tenantId: 't1' })));
+  });
+
+  it('aberta e conta sem o produto: lê os limites (fora do gate), só com o que a vitrine mostra', async () => {
+    await app.close();
+    app = Fastify();
+    app.setErrorHandler(errorHandler);
+    const reader = { has: async () => false, list: async () => [], invalidate: () => undefined };
+    await app.register(withProduct('WARMER', warmerRoutes, { reader, mode: 'enforce' }), { prefix: '/warmer' });
+    st.hasProduct = false;
+    expect((await send('GET', '/warmer/overview')).json().error.code).toBe('PRODUCT_UNAVAILABLE');
+    const res = await send('GET', '/warmer/plans');
+    expect([res.statusCode, res.json()]).toEqual([200, { success: true, data: { plans: PLANS } }]);
+  });
+
+  it('audiência fechada: conta com o produto e super admin leem; as demais 404, sem ler os presets', async () => {
+    st.superAdminOnly = true;
+    expect((await send('GET', '/warmer/plans')).json().data.plans).toEqual(PLANS);
+    st.hasProduct = false;
+    const denied = await send('GET', '/warmer/plans');
+    expect([denied.statusCode, denied.json().error.code]).toEqual([404, 'WARMER_UNAVAILABLE']);
+    expect(uc.panel.listPlanLimits!.execute).toHaveBeenCalledTimes(1);
+    st.isSuperAdmin = true;
+    expect((await send('GET', '/warmer/plans')).statusCode).toBe(200);
+  });
+
+  it('quem não é da conta não lê, mesmo com a audiência aberta', async () => {
+    st.memberOf = false;
+    expect((await send('GET', '/warmer/plans')).statusCode).toBe(404);
+    expect(uc.panel.listPlanLimits!.execute).not.toHaveBeenCalled();
+  });
+});
+
 describe('rotas da conta', () => {
   it('a resposta corta qualquer campo fora do contrato (WARM-16)', async () => {
     const leaky = { ...item, partners: ['x'], number: { ...item.number, healthScore: 50, sent: 9 } };

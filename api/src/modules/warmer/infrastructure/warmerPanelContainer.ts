@@ -4,12 +4,14 @@ import { env } from '../../../shared/config/env';
 import { prisma } from '../../../shared/database/prisma.client';
 import { mediaContainer } from '../../media/infrastructure/mediaContainer';
 import { PrismaEntitlementReader } from '../../tenants/infrastructure/repositories/PrismaEntitlementReader';
+import { PrismaPlanPresetReader } from '../../tenants/infrastructure/repositories/PrismaPlanPresetReader';
 import { AcceptWarmerTermUseCase } from '../application/use-cases/AcceptWarmerTermUseCase';
 import { AdminWarmerNumberActionUseCase } from '../application/use-cases/AdminWarmerNumberActionUseCase';
 import { ConnectDedicatedSessionUseCase } from '../application/use-cases/ConnectDedicatedSessionUseCase';
 import { EnrollConnectedDedicatedSessionsUseCase } from '../application/use-cases/EnrollConnectedDedicatedSessionsUseCase';
 import { GetWarmerExchangeMapUseCase } from '../application/use-cases/GetWarmerExchangeMapUseCase';
 import { GetWarmerOverviewUseCase } from '../application/use-cases/GetWarmerOverviewUseCase';
+import { ListWarmerPlanLimitsUseCase } from '../application/use-cases/ListWarmerPlanLimitsUseCase';
 import { ResolveWarmerRestrictionUseCase } from '../application/use-cases/ResolveWarmerRestrictionUseCase';
 import {
   GetWarmerAdminNumberUseCase,
@@ -31,7 +33,7 @@ import {
 } from '../application/use-cases/WarmerNumberUseCases';
 import { WarmerScriptUseCases } from '../application/use-cases/WarmerScriptUseCases';
 import { PrismaWarmerExtraNumbersStore } from './adapters/PrismaWarmerExtraNumbersStore';
-import { PrismaWarmerTenantSearch } from './adapters/PrismaWarmerTenantSearch';
+import { PrismaTenantProductSearch } from '../../tenants/infrastructure/repositories/PrismaTenantProductSearch';
 import { warmerPeerSuppression } from './suppression/warmerSuppressionContainer';
 import { warmerContainer } from './warmerContainer';
 
@@ -68,6 +70,7 @@ const setNumberActive = lazy(() => new SetWarmerNumberActiveUseCase(deps()));
 const removeNumber = lazy(() => new RemoveWarmerNumberUseCase(deps()));
 const getNumberItem = lazy(() => new GetWarmerNumberItemUseCase(deps()));
 const connectDedicated = lazy(() => new ConnectDedicatedSessionUseCase(deps()));
+const listPlanLimits = lazy(() => new ListWarmerPlanLimitsUseCase(new PrismaPlanPresetReader(prisma)));
 
 export const warmerPanelUseCases = {
   get getOverview(): GetWarmerOverviewUseCase { return getOverview(); },
@@ -77,6 +80,7 @@ export const warmerPanelUseCases = {
   get removeNumber(): RemoveWarmerNumberUseCase { return removeNumber(); },
   get getNumberItem(): GetWarmerNumberItemUseCase { return getNumberItem(); },
   get connectDedicated(): ConnectDedicatedSessionUseCase { return connectDedicated(); },
+  get listPlanLimits(): ListWarmerPlanLimitsUseCase { return listPlanLimits(); },
   get resolveRestriction(): ResolveWarmerRestrictionUseCase { return resolveRestriction(); },
   /** Também chamado pela manutenção do motor, sem conta. */
   get enrollDedicated(): EnrollConnectedDedicatedSessionsUseCase { return enrollDedicated(); },
@@ -94,7 +98,7 @@ const getExchange = lazy(() => new GetWarmerExchangeUseCase(deps()));
 const getSettings = lazy(() => new GetWarmerEngineSettingsUseCase(deps().settings));
 const updateSettings = lazy(() => new UpdateWarmerEngineSettingsUseCase(deps().settings, deps().audit, warmerContainer.settingsProvider));
 const extraNumbersDeps = lazy(() => ({ ...deps(), store: new PrismaWarmerExtraNumbersStore(prisma) }));
-const searchTenants = lazy(() => new SearchWarmerTenantsUseCase(new PrismaWarmerTenantSearch(prisma)));
+const searchTenants = lazy(() => new SearchWarmerTenantsUseCase(new PrismaTenantProductSearch(prisma)));
 const getExtraNumbers = lazy(() => new GetWarmerExtraNumbersUseCase(extraNumbersDeps()));
 const setExtraNumbers = lazy(() => new SetWarmerExtraNumbersUseCase(extraNumbersDeps()));
 const scripts = lazy(() => new WarmerScriptUseCases(warmerContainer.scripts, deps().settings, deps().audit));

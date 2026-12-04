@@ -1,5 +1,5 @@
 import { adminWarmerService } from '@/services/adminWarmer.service';
-import { useServerSearch } from './useServerSearch';
+import { useServerSearch } from '@/features/productRelease/useServerSearch';
 
 const search = (query: string) => adminWarmerService.listNumbers({ search: query }).then((page) => page.items);
 

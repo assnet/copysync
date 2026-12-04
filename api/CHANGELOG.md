@@ -31,6 +31,49 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.109.0] — 2026-12-04 — Saver: painel do super admin e audiência por produto
+
+### Added
+
+#### Backend (api/) — `saver`: painel do super admin e audiência por produto (api 0.109.0, [`docs/saver.md`](../docs/saver.md))
+
+- **`modules/saver/presentation/routes/saverAdmin.routes.ts`**, **`presentation/schemas/saver.schema.ts`** — rotas novas em `/api/admin/saver` (só super admin; as de contatos não mudam): `GET /overview`, `GET /accounts` (cursor keyset assinado, filtros `plan`/`status`/`search`), `GET /accounts/:tenantId`, `GET /tenants/search`, `GET`/`PUT /settings`. Nenhuma devolve contato.
+- **`application/use-cases/SaverAdminUseCases.ts`**, **`domain/contracts/ISaverAdminReader.ts`**, **`infrastructure/repositories/PrismaSaverAdminReader.ts`** — visão geral (motor, contas por plano/situação/origem, grupos, contatos, fila, sessões em pausa, extrações e exportações de 14 dias em `America/Sao_Paulo`) e contas com uso × limite, sessões e última extração. Leituras sob `statement_timeout` de 3 s (503 `SAVER_OVERVIEW_UNAVAILABLE`), sem índice novo. O total de contatos vem de `IPlatformSaverContactRepository.countAll()`, o único repositório que lê a base sem tenant.
+- **`domain/services/saverEngineSettings.ts`**, **`application/use-cases/SaverEngineSettingsUseCases.ts`**, **`infrastructure/repositories/PrismaSaverEngineSettingsRepository.ts`**, **`infrastructure/RefreshingSaverEngineSettingsProvider.ts`** — configuração do motor em `platform_settings.saver_engine`: `extractionPaused` (chave geral), `scanGapSeconds`, `pauseMinutes`, `maxAttempts`, `backoffBaseSeconds`, `itemMaxAgeHours`, `contactsAlertThreshold`, com faixas validadas (`SAVER_SETTINGS_INVALID`, `meta.field`), `expectedUpdatedAt` (409 `SAVER_SETTINGS_CONFLICT`), auditoria `SAVER_SETTINGS_UPDATED` com a diferença e provider com refresh de 30 s.
+- **`prisma/schema.prisma`**, migration **`20261204100000_add_audit_action_saver_settings`** — enum `AuditAction` ganha `SAVER_SETTINGS_UPDATED` (só inclusão).
+- **`modules/tenants/application/use-cases/SearchTenantsByProductUseCase.ts`**, **`domain/contracts/ITenantProductSearch.ts`**, **`infrastructure/repositories/PrismaTenantProductSearch.ts`** — busca de contas para liberar um produto, genérica por `ProductKey`; o Saver usa com `SAVER`.
+- **`shared/errors/internal/SaverExportErrors.ts`** — `SaverSettingsInvalidError`, `SaverSettingsConflictError`, `SaverAdminReadUnavailableError`.
+
+#### Backend (api/) — `tenants`: limites do Saver e do Aquecedor editáveis por plano ([`docs/acesso-por-produto.md`](../docs/acesso-por-produto.md))
+
+- **`modules/tenants/domain/adminEditableEntitlements.ts`**, **`domain/entitlementKeys.ts`** — `saver_groups`, `saver_contacts`, `saver_group_scans_per_day` e `saver_auto_refresh_enabled` (planos `SAVER_*`) e `warmer_numbers` (planos `WARMER_*`) entram na allowlist de `/admin/plan-entitlements`, cada chave só nos planos do produto dono. `null` (ilimitado) só é aceito em `saver_groups` e `saver_contacts`; leituras por dia seguem com teto de 500.
+- **`application/use-cases/SetPlanEntitlementUseCase.ts`**, **`infrastructure/repositories/PrismaPlanEntitlementPresetRepository.ts`**, **`presentation/routes/planEntitlementAdmin.routes.ts`** — `PUT` aceita JSON `null` nas chaves com ilimitado e propaga para as contas com o plano ativo, sem apagar nada de quem já usa mais que o novo limite.
+- **`application/use-cases/ListAdminPlanEntitlementsUseCase.ts`**, **`domain/contracts/IPlanEntitlementPresetRepository.ts`** — `GET` devolve `product`, `editablePlans`, `unlimitedPlans` (separa ilimitado de plano sem preset) e `tenantCounts` (contas ativas por plano, para a confirmação do painel).
+
+#### Backend (api/) — `saver`, `warmer` e `tenants`: vitrines leem os limites gravados dos planos ([`docs/saver.md`](../docs/saver.md), [`docs/aquecedor-de-chip.md`](../docs/aquecedor-de-chip.md))
+
+- **`modules/tenants/domain/contracts/IPlanPresetReader.ts`**, **`infrastructure/repositories/PrismaPlanPresetReader.ts`** (novos) — leitura genérica de `plan_entitlement_presets` por planos e chaves, sem dado de conta; a regra de ausente/`null` fica com cada produto.
+- **`modules/saver/application/use-cases/ListSaverPlanLimitsUseCase.ts`** (novo), **`presentation/routes/saver.routes.ts`**, **`presentation/schemas/saver.schema.ts`**, **`infrastructure/saverContainer.ts`** — `GET /saver/plans` → `{ plans: [{ planSlug, groups, contacts, groupScansPerDay, autoRefreshEnabled, whatsappSessions }] }` para LITE/PRO/MAX (`null` = ilimitado; chave sem preset = 0/desligado; `whatsappSessions` `null` = preset sem número). Só `authHook` + a guarda de `/saver/access` (membro da conta e audiência; fora dela 403 `SAVER_UNAVAILABLE`). Sem preço e sem dado de conta (schema fechado).
+- **`modules/warmer/application/use-cases/ListWarmerPlanLimitsUseCase.ts`** (novo), **`domain/services/warmerLimits.ts`** (`readWarmerPlanNumbers`), **`presentation/routes/warmer.routes.ts`**, **`presentation/schemas/warmer.schema.ts`**, **`infrastructure/warmerPanelContainer.ts`** — `GET /warmer/plans` → `{ plans: [{ planSlug, numbers }] }` (ausente, nulo ou inválido = 0; número extra é da conta e não entra). Só `authHook` + a guarda de `/warmer/access` (fora dela 404 `WARMER_UNAVAILABLE`).
+- **`app/productRoutes.ts`** — `GET /saver/plans` e `GET /warmer/plans` entram em `UNGATED_PRODUCT_ROUTE_EXCEPTIONS`: quem não tem o plano precisa ver a vitrine; as demais rotas dos produtos seguem atrás do gate.
+- **`modules/saver/application/use-cases/SaverAdminUseCases.ts`**, **`domain/contracts/ISaverAdminReader.ts`**, **`infrastructure/repositories/PrismaSaverAdminReader.ts`** — `planLimits` do detalhe da conta no admin passa a sair da mesma função da vitrine (`saverPlanLimitsOf`) e `planPresets` delega ao leitor genérico (aceita chaves extras). Resposta de `GET /admin/saver/accounts/:tenantId` inalterada.
+- Testes: `ListSaverPlanLimitsUseCase.test.ts`, `ListWarmerPlanLimitsUseCase.test.ts`, `saver.routes.test.ts`, `warmer.routes.test.ts` e, no Postgres descartável, `saverPlans.routes.int.test.ts` e `warmerPlans.routes.int.test.ts` (o preset editado pela rota real de `/admin/plan-entitlements` aparece na vitrine e é o que a conta recebe).
+
+### Changed
+
+#### Backend (api/) — `saver` e `warmer`
+
+- **`modules/saver/application/use-cases/ProcessNextSaverItemUseCase.ts`**, **`infrastructure/jobs/SaverExtractionJob.ts`**, **`createSaverExtractionJob.ts`** — intervalo entre leituras, pausa por limite de taxa, tentativas, backoff, idade máxima do item e limiar de alerta deixam de ser constantes fixas e são lidos da configuração a cada tick. As constantes ficam como padrão: sem configuração gravada o comportamento é o mesmo (coberto por teste). Com `extractionPaused` o passo não pega item; nada é cancelado. O job liga o provider e só extrai depois da primeira leitura boa.
+- **`modules/saver/presentation/hooks/saverAudienceHook.ts`** — com "Só super admin" ligado, membro de conta com o produto `SAVER` ativo vê (`GET /saver/access`) e usa o módulo, como no Aquecedor; antes só o super admin passava e a conta liberada à mão não enxergava o Saver. Conta sem o produto e o piloto do super admin não mudam.
+- **`modules/saver/application/use-cases/GetSaverOverviewUseCase.ts`**, **`infrastructure/saverContainer.ts`** — `queueRunning` do resumo do tenant passa a ser flag do job **e** chave geral desligada (leitura do banco a cada pedido; falha de leitura vale só a flag).
+- **`modules/warmer/application/use-cases/SearchWarmerTenantsUseCase.ts`**, **`infrastructure/warmerPanelContainer.ts`** — a busca de contas do Aquecedor passa a usar a genérica de `tenants`; `PrismaWarmerTenantSearch.ts` removido. Contrato de `GET /admin/warmer/tenants` inalterado.
+
+### Fixed
+
+#### Backend (api/) — `saver`: revisão do painel do super admin
+
+- **`infrastructure/repositories/PrismaSaverAdminReader.ts`**, **`application/use-cases/SaverAdminUseCases.ts`** — `GET /admin/saver/accounts` não conta contatos por página (`usage.contacts.used` = `null` na lista); o detalhe `GET /admin/saver/accounts/:tenantId` traz a contagem (ou `contactsUnavailable` quando ela não vem a tempo) e `planLimits` com os presets reais de cada plano.
+
 ## [0.108.3] — 2026-12-04 — Aquecedor: padrões do motor iguais à configuração de produção
 
 ### Changed

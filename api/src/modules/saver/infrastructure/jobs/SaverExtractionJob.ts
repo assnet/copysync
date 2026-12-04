@@ -22,6 +22,8 @@ export interface SaverExtractionJobOptions {
   step: () => { execute(input: ProcessNextSaverItemInput): Promise<ProcessNextSaverItemResult> } | null;
   maintenance: { execute(input: { now: Date }): Promise<CloseOrphanSaverExtractionsResult> };
   lease: IJobLease;
+  /** Configuração do motor em memória: ligada e desligada junto com o job. Ausente = padrões fixos. */
+  settings?: { start(): void; stop(): void; readonly loaded: boolean };
   intervalMs?: number;
   maintenanceEveryMs?: number;
   maintenanceCheckMs?: number;
@@ -51,6 +53,7 @@ export class SaverExtractionJob {
 
   start(): void {
     if (this.timer) return;
+    this.options.settings?.start();
     this.timer = setInterval(() => void this.runTick(), this.options.intervalMs ?? SAVER_EXTRACTION_TICK_MS);
     this.timer.unref();
   }
@@ -58,6 +61,7 @@ export class SaverExtractionJob {
   async stop(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.options.settings?.stop();
     if (!this.running) return;
     let timer: NodeJS.Timeout | undefined;
     const timedOut = new Promise<boolean>((resolve) => {
@@ -90,6 +94,8 @@ export class SaverExtractionJob {
 
   private async extract(now: Date): Promise<void> {
     try {
+      // Antes da primeira leitura boa não se sabe se a chave geral está ligada: o tick espera.
+      if (this.options.settings && !this.options.settings.loaded) return;
       const step = this.options.step();
       if (!step) return;
       const localSessionIds = await this.options.sessions.ownedSessionIds();

@@ -1,0 +1,110 @@
+import { n, plural } from './area';
+
+/** Textos da aba Visão geral. */
+export const saverOverviewStrings = {
+  engine: {
+    running: { title: 'As extrações estão funcionando', text: 'Os pedidos das contas entram na fila e são lidos em seguida.' },
+    paused: {
+      title: 'Extrações pausadas para toda a plataforma',
+      text: 'Nenhuma leitura nova começa. Os pedidos ficam guardados na fila e voltam quando alguém desligar a pausa em Configurações.',
+    },
+    jobsDisabled: {
+      title: 'Este ambiente não roda as extrações',
+      text: 'As tarefas do Saver não estão ativas no servidor (SAVER_EXTRACTION_WORKER_ENABLED). Os pedidos ficam na fila sem serem lidos.',
+    },
+    openSettings: 'Abrir configurações',
+  },
+  updatedNow: 'Atualiza sozinho a cada 30 segundos.',
+  staleAlert: 'A última atualização falhou. Os números abaixo podem estar atrasados.',
+  kpis: {
+    aria: 'Indicadores do Saver',
+    helpAria: (label: string) => `O que é ${label}`,
+    accounts: {
+      label: 'Contas com o Saver ativo',
+      help: 'Contas que podem usar o Saver agora, pagando ou liberadas pelo suporte.',
+      context: (inactive: number) => (inactive === 0 ? 'Nenhuma conta inativa' : plural(inactive, 'conta inativa', 'contas inativas')),
+      open: 'Ver contas',
+    },
+    groups: {
+      label: 'Grupos salvos',
+      help: 'Grupos que as contas escolheram para extrair os participantes.',
+      context: (removed: number) => (removed === 0 ? 'Nenhum removido' : plural(removed, 'removido', 'removidos')),
+    },
+    contacts: {
+      label: 'Contatos na base',
+      help: 'Pessoas diferentes guardadas na base da plataforma, somando todas as contas.',
+      context: 'Sem repetir quem aparece em mais de uma conta',
+      open: 'Abrir a base',
+    },
+    queue: {
+      label: 'Fila de extração',
+      help: 'Leituras de grupo esperando a vez. "Adiada" espera uma nova tentativa ou o fim de uma pausa.',
+      context: (running: number, waiting: number) => `${n(running)} em andamento, ${plural(waiting, 'adiada', 'adiadas')}`,
+      value: (ready: number) => plural(ready, 'pronta', 'prontas'),
+    },
+    failed: {
+      label: 'Falhas em 24 horas',
+      help: 'Leituras que esgotaram as tentativas nas últimas 24 horas.',
+      none: 'Nenhuma leitura falhou',
+      context: 'Veja os motivos no gráfico e nas pausas',
+    },
+    paused: {
+      label: 'Sessões em pausa',
+      help: 'Sessões que o WhatsApp limitou ou que ficaram indisponíveis. Voltam sozinhas no fim da pausa.',
+      none: 'Nenhuma sessão em pausa',
+      next: (when: string) => `A próxima volta às ${when}`,
+    },
+  },
+  plans: {
+    title: 'Contas por plano',
+    subtitle: 'Quantas contas têm cada plano e de onde veio a liberação.',
+    aria: 'Contas por plano',
+    plan: 'Plano',
+    active: 'Ativas',
+    inactive: 'Inativas',
+    empty: 'Nenhuma conta tem o Saver ainda. Libere a primeira em Contas.',
+    sourceTitle: 'Origem da liberação',
+    sourceValue: (active: number, inactive: number) =>
+      inactive === 0 ? plural(active, 'ativa', 'ativas') : `${plural(active, 'ativa', 'ativas')}, ${plural(inactive, 'inativa', 'inativas')}`,
+  },
+  trend: {
+    title: 'Extrações em 14 dias',
+    subtitle: 'Pedidos de extração por dia e como terminaram.',
+    done: 'Concluídas',
+    partial: 'Parciais',
+    failed: 'Falhas',
+    other: 'Outras',
+    otherHint: 'Na fila, em andamento ou canceladas',
+    total: 'Total',
+    day: 'Dia',
+    today: 'hoje, em andamento',
+    empty: 'Nenhuma extração nos últimos 14 dias. O gráfico aparece depois do primeiro pedido.',
+    chartAria: 'Gráfico de extrações por dia: concluídas, parciais e com falha',
+    tableAria: 'Extrações por dia',
+    showTable: 'Ver em tabela',
+    showChart: 'Ver em gráfico',
+  },
+  pauses: {
+    title: 'Pausas por limite',
+    subtitle: 'Sessões paradas agora e o motivo.',
+    aria: 'Sessões em pausa por motivo',
+    empty: 'Nenhuma sessão em pausa agora.',
+    reasons: {
+      ENGINE_RATE_LIMITED: 'Limite de leituras do WhatsApp',
+      ENGINE_TEMPORARILY_UNAVAILABLE: 'WhatsApp indisponível no momento',
+    } as Record<string, string>,
+    reasonOther: 'Outro motivo',
+    count: (count: number) => plural(count, 'sessão', 'sessões'),
+    next: (when: string) => `A primeira volta às ${when}.`,
+  },
+  exports: {
+    title: 'Exportações recentes',
+    subtitle: 'Arquivos baixados nos últimos 14 dias, pelo registro da auditoria.',
+    aria: 'Exportações por dia',
+    tenant: 'Pelas contas',
+    platform: 'Da base da plataforma',
+    day: 'Dia',
+    empty: 'Nenhuma exportação nos últimos 14 dias.',
+    total: (count: number) => plural(count, 'exportação', 'exportações'),
+  },
+} as const;

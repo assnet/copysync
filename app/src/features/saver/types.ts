@@ -153,6 +153,17 @@ export interface SaverAccess {
   visible: boolean;
 }
 
+/** `GET /saver/plans`: limites gravados de um plano (os que a conta recebe). `null` = ilimitado. */
+export interface SaverPlanLimits {
+  planSlug: string;
+  groups: number | null;
+  contacts: number | null;
+  groupScansPerDay: number | null;
+  autoRefreshEnabled: boolean;
+  /** `null` = preset sem número válido: a vitrine fica com o padrão dela. */
+  whatsappSessions: number | null;
+}
+
 /** Status de extração ainda ativa (a tela segue consultando). */
 export const ACTIVE_EXTRACTION_STATUSES: readonly SaverExtractionStatus[] = ['QUEUED', 'RUNNING'];
 

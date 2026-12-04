@@ -1,4 +1,4 @@
-import { ADMIN_EDITABLE_ENTITLEMENT_KEYS, adminEntitlementProductOf, adminEntitlementTypeOf, type AdminEntitlementValueType } from '../../domain/adminEditableEntitlements';
+import { ADMIN_EDITABLE_ENTITLEMENT_KEYS, allowsUnlimited, adminEntitlementProductOf, adminEntitlementTypeOf, type AdminEntitlementValueType } from '../../domain/adminEditableEntitlements';
 import type { IPlanEntitlementPresetRepository } from '../../domain/contracts/IPlanEntitlementPresetRepository';
 import { FEATURE_AUDIENCE_KEYS, isFeatureAudienceKey, type FeatureAudienceKey } from '../../domain/featureAudience';
 import type { PlanPresetValue } from '../../domain/planPresets';
@@ -17,6 +17,11 @@ export interface AdminPlanEntitlementRow {
   type?: AdminEntitlementValueType;
   /** Valor do preset por plano; sem preset gravado = `null`. Linha só de audiência = `{}`. */
   plans: Partial<Record<AnyPlanSlug, PlanPresetValue>>;
+  /**
+   * Só em chave `allowUnlimited`: planos com JSON `null` gravado (= ilimitado). É o que separa ilimitado de
+   * "sem preset" (ambos `null` em `plans`; no Saver ausente vale 0).
+   */
+  unlimitedPlans?: AnyPlanSlug[];
   /** Produto dono da chave. */
   product: ProductKey;
   /** Planos em que a chave é editável (só os do produto dono); nos demais a tela não mostra controle. */
@@ -41,17 +46,31 @@ export class ListAdminPlanEntitlementsUseCase {
     const [rows, audience] = await Promise.all([this.presets.listByKeys(ADMIN_EDITABLE_ENTITLEMENT_KEYS), this.audience.all()]);
     const editable: AdminPlanEntitlementRow[] = ADMIN_EDITABLE_ENTITLEMENT_KEYS.map((key) => {
       const plans = Object.fromEntries(ALL_PLAN_SLUGS.map((p) => [p, null])) as Record<AnyPlanSlug, PlanPresetValue>;
-      for (const r of rows) {
-        if (r.key === key && isKnownPlanSlug(r.planSlug)) plans[r.planSlug] = r.value;
-      }
+      const type = adminEntitlementTypeOf(key);
       const product = adminEntitlementProductOf(key);
       const editablePlans = ALL_PLAN_SLUGS.filter((p) => productOfPlanSlug(p) === product);
-      return { key, type: adminEntitlementTypeOf(key), plans, product, editablePlans, superAdminOnly: isFeatureAudienceKey(key) ? audience[key] : null };
+      const unlimited = new Set<AnyPlanSlug>();
+      for (const r of rows) {
+        if (r.key !== key || !isKnownPlanSlug(r.planSlug)) continue;
+        plans[r.planSlug] = r.value;
+        if (r.explicitNull && editablePlans.includes(r.planSlug)) unlimited.add(r.planSlug);
+      }
+      return {
+        key, type, plans,
+        ...(allowsUnlimited(type) ? { unlimitedPlans: ALL_PLAN_SLUGS.filter((p) => unlimited.has(p)) } : {}),
+        product, editablePlans, superAdminOnly: isFeatureAudienceKey(key) ? audience[key] : null,
+      };
     });
     const editableKeys = new Set<string>(ADMIN_EDITABLE_ENTITLEMENT_KEYS);
     const audienceOnly = FEATURE_AUDIENCE_KEYS.filter((k) => !editableKeys.has(k)).map(
       (key): AdminPlanEntitlementRow => ({ key, plans: {}, product: productOfAudienceKey(key), editablePlans: [], superAdminOnly: audience[key] }),
     );
     return [...editable, ...audienceOnly];
+  }
+
+  /** Contas alcançadas pela propagação de cada plano (a confirmação da tela diz quantas mudam); plano sem conta = 0. */
+  async tenantCounts(): Promise<Record<AnyPlanSlug, number>> {
+    const counts = await this.presets.countTenantsByPlan();
+    return Object.fromEntries(ALL_PLAN_SLUGS.map((p) => [p, counts[p] ?? 0])) as Record<AnyPlanSlug, number>;
   }
 }

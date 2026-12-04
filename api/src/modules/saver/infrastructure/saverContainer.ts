@@ -19,8 +19,18 @@ import type { ISaverConfigRepository } from '../domain/contracts/ISaverConfigRep
 import type { ISaverKnownContactReader } from '../domain/contracts/ISaverKnownContactReader';
 import { PrismaSaverKnownContactReader } from './repositories/PrismaSaverKnownContactReader';
 import { env } from '../../../shared/config/env';
+import { PrismaSaverAdminReader } from './repositories/PrismaSaverAdminReader';
+import { GetSaverAdminAccountUseCase, GetSaverAdminOverviewUseCase, ListSaverAdminAccountsUseCase } from '../application/use-cases/SaverAdminUseCases';
+import { ListSaverPlanLimitsUseCase } from '../application/use-cases/ListSaverPlanLimitsUseCase';
+import { GetSaverEngineSettingsUseCase, UpdateSaverEngineSettingsUseCase } from '../application/use-cases/SaverEngineSettingsUseCases';
+import { SearchTenantsByProductUseCase } from '../../tenants/application/use-cases/SearchTenantsByProductUseCase';
+import { PrismaTenantProductSearch } from '../../tenants/infrastructure/repositories/PrismaTenantProductSearch';
+import { PrismaSaverEngineSettingsRepository } from './repositories/PrismaSaverEngineSettingsRepository';
+import { RefreshingSaverEngineSettingsProvider } from './RefreshingSaverEngineSettingsProvider';
+import type { ISaverEngineSettingsProvider, ISaverEngineSettingsRepository } from '../domain/contracts/ISaverEngineSettings';
 import { featureAudienceReader } from '../../tenants/infrastructure/featureAudience';
 import type { IFeatureAudienceReader } from '../../tenants/domain/contracts/IFeatureAudienceRepository';
+import type { IProductAccessReader } from '../../tenants/domain/contracts/IProductAccessReader';
 import { PrismaEntitlementReader } from '../../tenants/infrastructure/repositories/PrismaEntitlementReader';
 import { productAccessReader } from '../../tenants/infrastructure/productAccessContainer';
 import { GetSaverOverviewUseCase } from '../application/use-cases/GetSaverOverviewUseCase';
@@ -69,6 +79,8 @@ const queue            = lazy(() => new PrismaSaverExtractionQueue(prisma, curre
 const sessionStates    = lazy(() => new PrismaSaverSessionStateStore(prisma, currentWorkerId()));
 const configs          = lazy(() => new PrismaSaverConfigRepository(prisma));
 const knownContacts    = lazy(() => new PrismaSaverKnownContactReader(prisma));
+const engineSettings   = lazy(() => new PrismaSaverEngineSettingsRepository(prisma));
+const engineSettingsProvider = lazy(() => new RefreshingSaverEngineSettingsProvider(engineSettings()));
 
 export const saverContainer = {
   get groups(): ISaverGroupRepository { return groups(); },
@@ -80,6 +92,9 @@ export const saverContainer = {
   get sessionStates(): ISaverSessionStateStore { return sessionStates(); },
   get configs(): ISaverConfigRepository { return configs(); },
   get knownContacts(): ISaverKnownContactReader { return knownContacts(); },
+  get engineSettings(): ISaverEngineSettingsRepository { return engineSettings(); },
+  /** Só o `worker` liga o refresh (junto com o job); no `http` a leitura é direta no repositório. */
+  get engineSettingsProvider(): ISaverEngineSettingsProvider { return engineSettingsProvider(); },
 
   get getOverview(): GetSaverOverviewUseCase { return getOverview(); },
   get listSessionGroups(): ListSaverSessionGroupsUseCase { return listSessionGroups(); },
@@ -92,11 +107,19 @@ export const saverContainer = {
 
 /*
  * Use cases do tenant (T10–T12). Ficam no fim do arquivo para não conflitar com outras tasks.
- * `queueRunning` = `SAVER_EXTRACTION_WORKER_ENABLED` (ligar no `http` e no `worker`: o job só sobe no `worker`).
+ * `queueRunning` = `SAVER_EXTRACTION_WORKER_ENABLED` (ligar no `http` e no `worker`: o job só sobe no `worker`) e chave
+ * geral `extractionPaused` desligada (lida do banco a cada pedido: o `http` não mantém o provider em memória).
  */
 const entitlements = lazy(() => new PrismaEntitlementReader(prisma));
-const saverQueueRunning = (): boolean =>
-  env.SAVER_EXTRACTION_WORKER_ENABLED;
+const saverQueueRunning = async (): Promise<boolean> => {
+  if (!env.SAVER_EXTRACTION_WORKER_ENABLED) return false;
+  try {
+    return !((await engineSettings().get())?.settings.extractionPaused ?? false);
+  } catch {
+    // Sem a leitura da chave geral vale só a flag: o resumo do tenant não cai por causa dela.
+    return true;
+  }
+};
 
 const getOverview = lazy(() => new GetSaverOverviewUseCase({
     entitlements: entitlements(),
@@ -157,6 +180,8 @@ const getConfig           = lazy(() => new GetSaverConfigUseCase(configs(), enti
 const updateConfig        = lazy(() => new UpdateSaverConfigUseCase(configs(), entitlements(), productAccessReader()));
 const listExportGrants    = lazy(() => new ListSaverExportGrantsUseCase(team(), exportGrants()));
 const setExportGrant      = lazy(() => new SetSaverExportGrantUseCase(team(), exportGrants(), audit()));
+// Vitrine: os presets gravados, pela mesma leitura do painel do super admin (`adminReader`, mais abaixo).
+const listPlanLimits      = lazy(() => new ListSaverPlanLimitsUseCase(adminReader()));
 
 export const saverTenantUseCases = {
   get exportSavedContacts(): ExportSavedContactsUseCase { return exportSavedContacts(); },
@@ -164,9 +189,35 @@ export const saverTenantUseCases = {
   get updateConfig(): UpdateSaverConfigUseCase { return updateConfig(); },
   get listExportGrants(): ListSaverExportGrantsUseCase { return listExportGrants(); },
   get setExportGrant(): SetSaverExportGrantUseCase { return setExportGrant(); },
+  get listPlanLimits(): ListSaverPlanLimitsUseCase { return listPlanLimits(); },
+};
+
+// ── Painel do super admin: visão geral, contas, busca para liberar e configuração do motor ──
+const adminReader = lazy(() => new PrismaSaverAdminReader(prisma));
+const getAdminOverview = lazy(() => new GetSaverAdminOverviewUseCase({
+  reader: adminReader(),
+  platformContacts: platformContacts(),
+  settings: engineSettings(),
+  workerEnabled: () => env.SAVER_EXTRACTION_WORKER_ENABLED,
+}));
+const listAdminAccounts = lazy(() => new ListSaverAdminAccountsUseCase(adminReader()));
+const getAdminAccount = lazy(() => new GetSaverAdminAccountUseCase(adminReader()));
+const searchTenants = lazy(() => new SearchTenantsByProductUseCase(new PrismaTenantProductSearch(prisma), 'SAVER'));
+const getEngineSettings = lazy(() => new GetSaverEngineSettingsUseCase(engineSettings()));
+const updateEngineSettings = lazy(() => new UpdateSaverEngineSettingsUseCase(engineSettings(), audit(), engineSettingsProvider()));
+
+export const saverAdminUseCases = {
+  get getOverview(): GetSaverAdminOverviewUseCase { return getAdminOverview(); },
+  get listAccounts(): ListSaverAdminAccountsUseCase { return listAdminAccounts(); },
+  get getAccount(): GetSaverAdminAccountUseCase { return getAdminAccount(); },
+  get searchTenants(): SearchTenantsByProductUseCase { return searchTenants(); },
+  get getSettings(): GetSaverEngineSettingsUseCase { return getEngineSettings(); },
+  get updateSettings(): UpdateSaverEngineSettingsUseCase { return updateEngineSettings(); },
 };
 
 // ── Audiência do produto (SAVER-47): flag "Só super admin" de `/admin/plan-entitlements`, lida a cada pedido ──
 export const saverAudience = {
   reader: (): IFeatureAudienceReader => featureAudienceReader(),
+  /** Conta com o produto ativo entra na audiência fechada (liberada pelo super admin ou por compra). */
+  products: (): Pick<IProductAccessReader, 'has'> => productAccessReader(),
 };

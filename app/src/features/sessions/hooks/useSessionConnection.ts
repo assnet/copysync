@@ -15,6 +15,13 @@ const TICK_MS = 500;
 // parar aqui deixava o painel preso em "expirado" com a sessão já conectada.
 const STOPPED: SessionStatus[] = ['CONNECTED', 'LOGGED_OUT'];
 const RECONNECTABLE: SessionStatus[] = ['DISCONNECTED', 'FAILED', 'LOGGED_OUT'];
+/** Nenhum servidor segura a sessão agora (socket reiniciando ou esperando vaga): passa sozinho, não é erro do usuário. */
+const RECONNECTING_CODES = ['ENGINE_NOT_READY', 'ENGINE_TEMPORARILY_UNAVAILABLE'];
+
+function isReconnectingError(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && RECONNECTING_CODES.includes(code);
+}
 
 interface Options {
   sessionId: string | null;
@@ -41,6 +48,8 @@ export function useSessionConnection({
   const [mode, setMode] = useState<ConnectionMode>(initialMode);
   const [session, setSession] = useState<SessionItem | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** O QR na tela é do socket que caiu: não serve mais até a consulta voltar a responder. */
+  const [reconnecting, setReconnecting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [qrIssuedAt, setQrIssuedAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -84,6 +93,7 @@ export function useSessionConnection({
       setSession({ ...full, avatarUrl: resolveMediaUrl(full.avatarUrl) });
     }
     setError(null);
+    setReconnecting(false);
     return st.status;
   }, [applyStatus]);
 
@@ -96,9 +106,11 @@ export function useSessionConnection({
       try {
         const st = await fetchOnce(sessionId);
         if (!alive || STOPPED.includes(st)) return;
-      } catch {
+      } catch (err) {
         if (!alive) return;
-        setError(t.connect.fetchError);
+        const waiting = isReconnectingError(err);
+        setReconnecting(waiting);
+        setError(waiting ? null : t.connect.fetchError);
       }
       timer = setTimeout(run, POLL_MS);
     };
@@ -119,7 +131,7 @@ export function useSessionConnection({
     statusRef.current = null;
     lastQrRef.current = null;
     setStatus(null); setQrCode(null); setPairingCode(null); setSession(null);
-    setError(null); setMode(initialMode); modeRef.current = initialMode; setQrIssuedAt(null); setBusy(false);
+    setError(null); setReconnecting(false); setMode(initialMode); modeRef.current = initialMode; setQrIssuedAt(null); setBusy(false);
   }, [enabled, initialMode]);
 
   /** Garante uma tentativa de conexão viva (a API só aceita conectar a partir de certos estados). */
@@ -137,7 +149,7 @@ export function useSessionConnection({
 
   const regenerate = useCallback(async () => {
     if (!sessionId) return;
-    setBusy(true); setError(null);
+    setBusy(true); setError(null); setReconnecting(false);
     lastQrRef.current = null;
     setQrCode(null); setQrIssuedAt(null); setPairingCode(null);
     try {
@@ -215,6 +227,7 @@ export function useSessionConnection({
     pairingCode,
     session,
     error,
+    reconnecting: reconnecting && !isConnected,
     busy,
     isConnected,
     isFailed,

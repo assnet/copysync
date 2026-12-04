@@ -14,14 +14,21 @@ export interface WarmerResource<T> {
 
 /**
  * Um recurso recarregado pela chave; `null` = nada aberto. Na atualização (`reload` ou `version` nova) o dado anterior
- * fica na tela.
+ * fica na tela. `errorMessage` troca a leitura dos erros para outro produto.
  */
-export function useWarmerResource<T>(key: string | null, load: () => Promise<T>, version = 0): WarmerResource<T> {
+export function useWarmerResource<T>(
+  key: string | null,
+  load: () => Promise<T>,
+  version = 0,
+  errorMessage: (err: unknown) => string = warmerErrorMessage,
+): WarmerResource<T> {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(key !== null);
   const [failure, setFailure] = useState<{ message: string; notFound: boolean; unavailable: boolean } | null>(null);
   const loadRef = useRef(load);
   loadRef.current = load;
+  const messageRef = useRef(errorMessage);
+  messageRef.current = errorMessage;
   const seq = useRef(0);
 
   const reload = useCallback(async () => {
@@ -35,7 +42,7 @@ export function useWarmerResource<T>(key: string | null, load: () => Promise<T>,
       setFailure(null);
     } catch (err) {
       if (mine === seq.current) {
-        setFailure({ message: warmerErrorMessage(err), notFound: isNotFound(err), unavailable: isServiceUnavailable(err) });
+        setFailure({ message: messageRef.current(err), notFound: isNotFound(err), unavailable: isServiceUnavailable(err) });
       }
     } finally {
       if (mine === seq.current) setLoading(false);

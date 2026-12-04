@@ -20,12 +20,12 @@ const setAudience = () => (audienceUc ??= new SetFeatureAudienceUseCase(prismaFe
 
 const presetValue = { type: ['boolean', 'number', 'null'] } as const;
 
-/** Valor gravável: o tipo exato e a faixa de cada chave são validados no use case. */
-const editableValue = { type: ['boolean', 'integer'] } as const;
+/** Valor devolvido após gravar; `null` = ilimitado (só chave `allowUnlimited`). */
+const editableValue = { type: ['boolean', 'integer', 'null'] } as const;
 
 const valueType = {
   type: 'object',
-  properties: { kind: { type: 'string', enum: ['boolean', 'integer'] }, min: { type: 'integer' }, max: { type: 'integer' } },
+  properties: { kind: { type: 'string', enum: ['boolean', 'integer'] }, min: { type: 'integer' }, max: { type: 'integer' }, allowUnlimited: { type: 'boolean' } },
 } as const;
 
 const listResponse = {
@@ -36,6 +36,7 @@ const listResponse = {
       type: 'object',
       properties: {
         plans: { type: 'array', items: { type: 'string' } },
+        tenantCounts: { type: 'object', properties: Object.fromEntries(ALL_PLAN_SLUGS.map((p) => [p, { type: 'integer' }])) },
         entitlements: {
           type: 'array',
           items: {
@@ -44,6 +45,7 @@ const listResponse = {
               key: { type: 'string' },
               type: valueType,
               plans: { type: 'object', properties: Object.fromEntries(ALL_PLAN_SLUGS.map((p) => [p, presetValue])) },
+              unlimitedPlans: { type: 'array', items: { type: 'string' } },
               product: { type: 'string' },
               editablePlans: { type: 'array', items: { type: 'string' } },
               superAdminOnly: { type: ['boolean', 'null'] },
@@ -65,7 +67,9 @@ const setBody = {
   type: 'object',
   required: ['value'],
   additionalProperties: false,
-  properties: { value: editableValue },
+  // Sem `type`: com ele o Ajv do Fastify converteria `""` em `null` (= ilimitado) e `null` em `false`.
+  // O use case valida o tipo exato e a faixa de cada chave, sem coerção.
+  properties: { value: {} },
 } as const;
 
 const setResponse = {
@@ -105,10 +109,10 @@ const audienceResponse = {
 export async function planEntitlementAdminRoutes(app: FastifyInstance): Promise<void> {
   app.get('/', {
     preHandler,
-    schema: { tags, summary: 'Chaves editáveis (tipo e faixa) × planos, com o valor atual do preset', response: { 200: listResponse } },
+    schema: { tags, summary: 'Chaves editáveis (tipo, faixa e se aceita ilimitado) × planos, com o valor atual do preset e as contas por plano', response: { 200: listResponse } },
   }, async (_request, reply) => {
-    const entitlements = await list().execute();
-    return reply.status(200).send({ success: true, data: { plans: [...ALL_PLAN_SLUGS], entitlements } });
+    const [entitlements, tenantCounts] = await Promise.all([list().execute(), list().tenantCounts()]);
+    return reply.status(200).send({ success: true, data: { plans: [...ALL_PLAN_SLUGS], tenantCounts, entitlements } });
   });
 
   // Antes de `/:planSlug/:key`: segmento estático vence o parâmetro ("audience" não é chave de entitlement)
@@ -126,11 +130,11 @@ export async function planEntitlementAdminRoutes(app: FastifyInstance): Promise<
     return reply.status(200).send({ success: true, data: out });
   });
 
-  app.put<{ Params: { planSlug: string; key: string }; Body: { value: boolean | number } }>('/:planSlug/:key', {
+  app.put<{ Params: { planSlug: string; key: string }; Body: { value: unknown } }>('/:planSlug/:key', {
     preHandler,
     schema: {
       tags,
-      summary: 'Altera a chave no plano (boolean ou inteiro na faixa): preset + tenants do plano na mesma transação, auditado',
+      summary: 'Altera a chave no plano (boolean, inteiro na faixa ou null = ilimitado nas chaves que aceitam): preset + tenants do plano na mesma transação, auditado',
       params: setParams,
       body: setBody,
       response: { 200: setResponse },

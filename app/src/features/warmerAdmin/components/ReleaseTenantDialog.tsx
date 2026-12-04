@@ -1,16 +1,12 @@
-import { useMemo, useState } from 'react';
-import {
-  Alert, Autocomplete, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Skeleton, Stack, TextField, ToggleButton,
-  ToggleButtonGroup, Typography, useMediaQuery, useTheme,
-} from '@mui/material';
+import { useState } from 'react';
+import { Alert, Box, Button, DialogActions, DialogContent, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { ConfirmDialog } from '@/components';
-import { useTenant } from '@/contexts/TenantContext';
-import { Blurred, useBlur } from '@/features/privacy';
+import { useBlur } from '@/features/privacy';
+import { ReleaseDialogShell, type ReleaseTenantOption } from '@/features/productRelease/ReleaseDialogShell';
 import { WARMER_PLAN_CATALOG } from '@/features/warmer/plans/catalog';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import { adminWarmerService } from '@/services/adminWarmer.service';
 import { warmerErrorMessage } from '../errors';
-import { useServerSearch } from '../hooks/useServerSearch';
 import { useWarmerResource } from '../hooks/useWarmerResource';
 import { parseExtras, planBySlug, type WarmerPlanSlug } from '../releaseRules';
 import { warmerAdminStrings } from '../strings';
@@ -19,10 +15,7 @@ import { warmerSharedStrings } from '../strings/shared';
 import { formatCount } from '../tabFormat';
 import type { WarmerTenantExtraNumbers, WarmerTenantMatch } from '../types';
 
-/** Só o resultado da busca traz endereço, situação e plano. */
-type TenantOption = Pick<WarmerTenantMatch, 'id' | 'name'> & Partial<WarmerTenantMatch>;
-
-function optionDetail({ status, productActive, planSlug }: TenantOption): string | null {
+function optionDetail({ status, productActive, planSlug }: ReleaseTenantOption<WarmerTenantMatch>): string | null {
   if (status === 'SUSPENDED' || status === 'CANCELLED') return s.accountStatus[status];
   if (productActive === undefined) return null;
   return productActive ? [s.active, planBySlug(planSlug ?? null)?.name].filter(Boolean).join(' · ') : s.inactive;
@@ -197,89 +190,29 @@ interface Props {
   onClose: () => void;
 }
 
+const COPY = { ...s, loading: warmerAdminStrings.common.loading, retry: warmerAdminStrings.common.retry, cancel: warmerSharedStrings.cancel };
+
 /** Libera, troca o plano, dá números extras ou suspende o Aquecedor de uma conta. */
 export function ReleaseTenantDialog({ tenantId, tenantName, onSelect, onDone, onClose }: Props) {
-  const theme = useTheme();
-  const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
   const blurTenant = useBlur('warmerAdmin.tenantName');
-  const { tenants } = useTenant();
-  /** Nome da recém-escolhida, até os dados dela chegarem. */
-  const [picked, setPicked] = useState<string | null>(null);
-  const { data, loading, error, notFound, reload } = useWarmerResource(tenantId, () => adminWarmerService.getExtraNumbers(tenantId!));
-
-  const [text, setText] = useState('');
-  const search = useServerSearch(text, 2, adminWarmerService.searchTenants);
-
-  const own: TenantOption[] = tenants.map(({ id, name }) => ({ id, name }));
-  // Aberta pelo endereço da página, o nome só chega com os dados da conta.
-  const selectedName = (data?.tenantId === tenantId ? data?.tenantName : null) ?? tenantName ?? own.find((t) => t.id === tenantId)?.name ?? picked ?? '';
-  // Mesma referência entre renders: o Autocomplete desfaz o que se digita quando o objeto do valor muda.
-  const selected = useMemo<TenantOption | null>(
-    () => (tenantId === null ? null : { id: tenantId, name: selectedName }),
-    [tenantId, selectedName],
-  );
-  const found = search.active ? search.items : text.trim() ? [] : own;
-  // O Autocomplete exige a escolhida entre as opções; `filterOptions` a esconde quando não está no resultado.
-  const options = selected && !found.some((t) => t.id === selected.id) ? [selected, ...found] : found;
-
+  const resource = useWarmerResource(tenantId, () => adminWarmerService.getExtraNumbers(tenantId!));
   return (
-    <Dialog open onClose={onClose} maxWidth="xs" fullWidth fullScreen={fullScreen} aria-labelledby="warmer-release-title">
-      <DialogTitle id="warmer-release-title" sx={{ fontWeight: 700, pb: 0.5 }}>{s.title}</DialogTitle>
-      <Box sx={{ px: 3, pb: 2 }}>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{s.intro}</Typography>
-        <Autocomplete<TenantOption>
-          options={options}
-          filterOptions={() => found}
-          value={selected}
-          onInputChange={(_, value, reason) => setText(reason === 'input' ? value : '')}
-          onChange={(_, next) => {
-            setPicked(next?.name ?? null);
-            onSelect(next?.id ?? null);
-          }}
-          getOptionLabel={(option) => option.name}
-          loading={search.loading}
-          loadingText={s.searching}
-          noOptionsText={search.failed ? s.searchFailed : search.active ? s.searchNone : s.tenantHelp}
-          isOptionEqualToValue={(a, b) => a.id === b.id}
-          renderOption={({ key: _key, ...props }, option) => (
-            <Box component="li" key={option.id} {...props}>
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" noWrap><Blurred when={blurTenant} inline>{option.name}</Blurred></Typography>
-                {option.slug && (
-                  <Typography variant="caption" component="p" color="text.secondary" noWrap>
-                    <Blurred when={blurTenant} inline>{option.slug}</Blurred>{` · ${optionDetail(option)}`}
-                  </Typography>
-                )}
-              </Box>
-            </Box>
-          )}
-          renderInput={(params) => (
-            <TextField
-              {...params}
-              label={s.tenant}
-              error={notFound}
-              helperText={notFound ? s.notFound : s.tenantHelp}
-              sx={blurTenant ? { '& input': { filter: 'blur(6px)' } } : undefined}
-            />
-          )}
-        />
-      </Box>
-      {data && tenantId ? (
-        <ReleaseForm key={tenantId} tenantId={tenantId} view={data} onDone={onDone} onReload={() => void reload()} onClose={onClose} />
-      ) : (
-        <>
-          <DialogContent sx={{ pt: 0 }}>
-            {!tenantId && <Typography variant="body2" color="text.secondary">{s.tenantMissing}</Typography>}
-            {tenantId && loading && <Skeleton variant="rounded" height={200} role="status" aria-label={warmerAdminStrings.common.loading} />}
-            {tenantId && !loading && error && !notFound && (
-              <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void reload()}>{warmerAdminStrings.common.retry}</Button>}>
-                {error}
-              </Alert>
-            )}
-          </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 2 }}><Button onClick={onClose}>{warmerSharedStrings.cancel}</Button></DialogActions>
-        </>
+    <ReleaseDialogShell
+      idPrefix="warmer-release"
+      copy={COPY}
+      blurred={blurTenant}
+      tenantId={tenantId}
+      tenantName={tenantName}
+      resource={resource}
+      nameOf={(data) => (data.tenantId === tenantId ? data.tenantName : null)}
+      search={adminWarmerService.searchTenants}
+      optionDetail={optionDetail}
+      onSelect={onSelect}
+      onClose={onClose}
+    >
+      {(data) => (
+        <ReleaseForm key={tenantId} tenantId={tenantId!} view={data} onDone={onDone} onReload={() => void resource.reload()} onClose={onClose} />
       )}
-    </Dialog>
+    </ReleaseDialogShell>
   );
 }

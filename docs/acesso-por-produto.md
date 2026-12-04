@@ -63,6 +63,10 @@ ilimitado). `SetTenantProductUseCase` e o provisionamento de produto novo logam 
 - **Super admin passa** (piloto no próprio tenant sem plano; no Aquecedor passa, mas conta sem o produto tem 0 vagas).
   Sem `tenantContext` (rota pública do plugin): passa.
 - No Aquecedor a audiência roda **antes** do `tenantHook` e deste gate: fechada = 404, sem revelar o produto.
+- No Saver a audiência roda **depois** deste gate (`saverAudienceHook`). Fechada ("Só super admin") = super admin e
+  contas com o produto `SAVER` ativo, como no Aquecedor: conta liberada pelo super admin vê e usa. Conta sem o produto
+  recebe o 403 `PRODUCT_UNAVAILABLE` daqui, como sempre. `GET /saver/access` (fora do gate): fechada, só membro de conta
+  com o produto ativo. Detalhe em [`saver.md`](saver.md), "Audiência".
 - **Falha de leitura**: produto legado segue em qualquer modo, com log `error` (pico de banco não derruba Afiliados de
   todo tenant); produto novo → 503 genérico `SERVICE_TEMPORARILY_UNAVAILABLE` (nunca libera às cegas).
 - Leitor: `CachedProductAccessReader` (cache por processo, TTL 45 s, só cache de leitura). Composição em
@@ -106,6 +110,9 @@ leitor com cache envolto em `FailOpenProductAccessReader` (falha = liberado + `w
 `SetTenantProductUseCase`: grava `source=ADMIN`, aplica o preset (sem compartilhadas), refaz o merge, `AuditLog`
 `TENANT_PRODUCT_CHANGED`, invalida o cache. `planSlug` obrigatório ao ligar produto novo e precisa ser do próprio
 produto. `CHAT` não é aceito. Serve para pilotos do Saver e do Aquecedor antes de os planos existirem na central.
+A tela de cada produto acha a conta por `SearchTenantsByProductUseCase` (`tenants`, ≥ 2 letras, até 20, qualquer conta,
+com `productActive`/`planSlug` do produto pedido): `GET /admin/warmer/tenants` e `GET /admin/saver/tenants/search`.
+Produto novo com tela de liberação reusa essa busca; não criar outra por módulo.
 
 ## Chaves compartilhadas
 
@@ -122,6 +129,48 @@ sessão de outro produto. `warmer_extra_numbers` é da conta, fora de preset e d
 `editablePlans`: só é editável nos planos do produto dono (Shein e Caçador = Afiliados). `PUT
 /admin/plan-entitlements/:planSlug/:key` com plano de outro produto → 400; a tela mostra "—" sem controle. A propagação
 de preset de produto novo vai por `tenant_products.planSlug` (linha ativa), pula `SHARED_KEYS` e roda o merge.
+
+A tela mostra **uma tabela por produto** (`row.product`), cada uma só com os planos daquele produto: as 9 colunas de plano
+numa tabela só espremiam a coluna "Recurso". Chave de outro produto nem aparece na tabela.
+
+### Limites do Saver e vagas do Aquecedor
+
+Editáveis desde `adminEditableEntitlements.ts` (tipo por chave; `GET` devolve `type`, `unlimitedPlans` e `tenantCounts`):
+
+| Chave | Planos | Tipo | Faixa | Ilimitado |
+| --- | --- | --- | --- | --- |
+| `saver_groups` | `SAVER_*` | inteiro | 0–10.000 | sim |
+| `saver_contacts` | `SAVER_*` | inteiro | 0–10.000.000 | sim |
+| `saver_group_scans_per_day` | `SAVER_*` | inteiro | 0–500 | não (teto protege o número do cliente) |
+| `saver_auto_refresh_enabled` | `SAVER_*` | booleano | — | — |
+| `warmer_numbers` | `WARMER_*` | inteiro | 1–500 | não |
+
+- **Ilimitado** = `allowUnlimited: true` na definição da chave. Só nessas a rota aceita `{ "value": null }` e grava JSON
+  `null` (no Saver ausente = 0, `null` = ilimitado). `null` em qualquer outra chave → 400. O corpo do `PUT` não tem `type`
+  no schema de propósito: o Ajv do Fastify converteria `""` em `null` e `null` em `false`; o use case valida o tipo exato.
+- `GET`: `plans[plano] = null` vale para "sem preset" **e** para ilimitado; quem separa é `unlimitedPlans` (planos com
+  JSON `null` gravado). Tela: opção "Ilimitado" (Switch) embaixo do campo. Ligar pede confirmação e grava `null`;
+  desligar só libera o campo, e o número vale ao salvar.
+- `tenantCounts[plano]` = contas que a propagação alcança (mesmo critério de `setForPlan`); a confirmação diz quantas mudam.
+- Propagação: a mesma das outras chaves (`setForPlan`: preset + `tenant_entitlements` das contas com o plano **ativo** +
+  `PLAN_ENTITLEMENT_CHANGED`, uma transação). Não existe valor próprio por conta para `saver_*`: toda conta ativa do plano
+  recebe o valor. No Aquecedor o valor próprio é outra chave (`warmer_extra_numbers`), que a propagação não toca.
+- Reduzir abaixo do uso **não apaga nada**: a propagação só escreve preset e entitlement. Saver: grupos e contatos ficam,
+  pedido novo acima do limite = `PLAN_LIMIT_REACHED`. Aquecedor: a manutenção pausa os ativos além do limite
+  (`pauseExcess`, motivo `PLAN_LIMIT`) e retoma quando volta a caber.
+- Chave editável deixa de ser sobrescrita pelo seed (`prisma/seed.ts` só cria): mudar `SAVER_PLAN_PRESETS`/
+  `WARMER_PLAN_PRESETS` no código não altera banco que já tem o preset.
+
+Não fazer: aceitar `null` em chave sem `allowUnlimited`; pôr `type` no `value` do corpo do `PUT`; tratar `plans[p] = null`
+como ilimitado sem olhar `unlimitedPlans`; liberar ilimitado em `saver_group_scans_per_day`; ler o limite do Saver do
+preset do código em recurso novo (o piloto `SAVER_MAX` ainda usa a constante, não o preset do banco).
+
+**Vitrines acompanham o preset gravado**: `/saver/plans` e `/warmer/plans` leem `GET /saver/plans` e `GET /warmer/plans`
+(limites de cada plano direto de `plan_entitlement_presets`, sem preço e sem dado de conta). As duas rotas ficam fora do
+gate de produto (em `UNGATED_PRODUCT_ROUTE_EXCEPTIONS`) e aplicam no handler a guarda do `/access` do produto (membro da
+conta + audiência). Leitura genérica: `IPlanPresetReader`/`PrismaPlanPresetReader` em `tenants`; a regra de
+ausente/`null` é de cada produto. O catálogo do painel é só o padrão enquanto carrega ou em falha. Detalhes em
+[`saver.md`](saver.md) e [`aquecedor-de-chip.md`](aquecedor-de-chip.md).
 
 ## Leitura e painel
 

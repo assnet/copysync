@@ -9,6 +9,56 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Fixed — app 0.135.1 — Conexão de sessão: "Reconectando…" e QR velho escondido
+
+#### app ([`docs/sessoes-conexao.md`](docs/sessoes-conexao.md))
+
+- **`useSessionConnection.ts`**, **`SessionConnectPanel.tsx`**, **`sessions/strings.ts`** — enquanto nenhum servidor segurava a sessão (`ENGINE_NOT_READY`), a tela mostrava um erro vermelho e deixava o QR antigo, que não valia mais. Agora mostra "Reconectando…", esconde o QR e a contagem, e o código novo aparece sozinho. Falha de rede continua com o aviso de antes.
+
+### Added — app 0.135.0 — Saver: área do super admin com abas
+
+#### app ([`docs/navegacao-produtos.md`](docs/navegacao-produtos.md))
+
+- **`pages/admin/AdminSaverPage.tsx`** (novo), **`features/saverAdmin/paths.ts`** (novo), **`routes/AppRoutes.tsx`**, **`features/navigation/model.ts`**, **`features/saver/strings.ts`** — a tela "Base de contatos" virou a área "Saver" da seção Plataforma, com abas por sub-rota no molde do Aquecedor: `/admin/saver/{overview,accounts,contacts,settings}`. `/admin/saver` abre a visão geral; a base de contatos fica na aba de mesmo nome. Item do menu com `matchPrefix`.
+- **`components/OverviewTab.tsx`**, **`ExtractionsChart.tsx`**, **`overviewRules.ts`** (novos) — faixa do estado do motor (tarefas desligadas no ambiente, pausa geral ou funcionando), seis indicadores, extrações de 14 dias em barras empilhadas com alternativa em tabela, contas por plano e por origem, pausas por limite e exportações recentes. Atualiza a cada 30 s.
+- **`components/AccountsTab.tsx`**, **`AccountsTable.tsx`**, **`AccountsFilters.tsx`**, **`UsageBar.tsx`** (novos) — contas com o Saver por cursor assinado, filtros salvos na aba, uso × limite em barras (grupos, contatos, leituras em 24 h), origem da liberação (suporte × cobrança) e cartões no celular.
+- **`components/ReleaseAccountDialog.tsx`** (novo) — "Liberar conta": busca por nome, plano LITE/PRO/MAX do catálogo, suspender com confirmação, aviso de conta suspensa/cancelada e aviso de que a cobrança não corta o que o suporte libera (em vermelho quando a conta paga pela cobrança). Abre por `?release=`.
+- **`features/productRelease/ReleaseDialogShell.tsx`** (novo), **`useServerSearch.ts`** (movido de `warmerAdmin/hooks`) — moldura de "Liberar conta" comum aos produtos. **`warmerAdmin/components/ReleaseTenantDialog.tsx`** passou a usá-la, com a mesma aparência e o mesmo comportamento (testes do Aquecedor intactos).
+- **`warmerAdmin/hooks/useCursorList.ts`**, **`useWarmerResource.ts`** — aceitam o leitor de erros de outro produto; sem ele, tudo igual.
+- **`components/SettingsTab.tsx`**, **`SettingsConfirmDialog.tsx`**, **`hooks/useSaverEngineSettings.ts`**, **`settingsRules.ts`** (novos) — motor de extração: chave "Pausar extrações da plataforma" com aviso, intervalo entre leituras, pausa por limite, tentativas, espera, idade máxima e aviso de contatos, com explicação por campo, faixas vindas da API, rascunho que sobrevive a reload, erro do servidor no campo (`meta.field`), confirmação com antes e depois, restaurar padrão e 409 que recarrega. Cartão que explica onde ficam a audiência e os limites por plano, com link para "Recursos por plano".
+- **`PlatformContactsPage.tsx`** — virou a aba "Base de contatos": sem cabeçalho próprio, exportar como ação da aba; filtros, contato aberto e chaves de `usePersistedState` iguais.
+- **`services/saverAdmin.service.ts`**, **`adminTypes.ts`** (novo) — rotas novas de `/admin/saver` (visão geral, contas, busca, motor) e concessão pela rota de produtos.
+- **`privacyFlags.ts`** — grupo "Saver (super admin)"; nome e endereço de conta das telas novas usam `saverAdmin.tenantNames`.
+
+#### app — "Recursos por plano": limites do Saver e do Aquecedor ([`docs/acesso-por-produto.md`](docs/acesso-por-produto.md))
+
+- **`pages/admin/AdminPlanEntitlementsPage.tsx`**, **`features/planEntitlementsAdmin/types.ts`**, **`usePlanEntitlementsAdmin.ts`**, **`services/adminPlanEntitlements.service.ts`** — uma tabela por produto (Afiliados, Saver, Aquecedor de Chip), cada uma com os planos do produto. Limites de grupos, contatos e leituras do Saver, atualização diária e `warmer_numbers` passam a ser editáveis; a confirmação diz quantas contas mudam e que reduzir abaixo do uso não apaga nada.
+- **`features/planEntitlementsAdmin/PlanLimitCell.tsx`** (novo) — campo de limite com salvar explícito e a opção "Ilimitado" nas chaves que aceitam (`null` no corpo).
+- **`features/planEntitlementsAdmin/strings.ts`** — coluna "Só super admin" do Saver e do Aquecedor: ligada, as contas com o plano ativo continuam vendo; desligada, toda conta vê o produto no menu (vitrine) e só usa quem tem o plano. Dica, confirmação e aviso de sucesso dizem isso nos dois sentidos (antes, ao desligar, falavam em "planos marcados").
+
+#### app — vitrines do Saver e do Aquecedor leem os limites gravados dos planos ([`docs/saver.md`](docs/saver.md), [`docs/aquecedor-de-chip.md`](docs/aquecedor-de-chip.md))
+
+- **`components/planShowcase/useShowcaseLimits.ts`** (novo) — leitura dos limites de uma vitrine por usuário e conta: sem valor enquanto carrega ou se falhar (sem erro na tela), relê a cada visita e abre com a última leitura boa.
+- **`features/saver/plans/useSaverPlanCatalog.ts`** (novo), **`catalog.ts`** (`withSaverPlanLimits`, `fitWhenLimited`), **`SaverPlanCard.tsx`**, **`strings.ts`**, **`pages/SaverPlansPage.tsx`**, **`services/saver.service.ts`** (`getPlans`), **`features/saver/types.ts`** — `/saver/plans` mostra os limites de `GET /saver/plans` (os editados em `/admin/plan-entitlements`) no cartão e no destaque; o catálogo fixo é o padrão enquanto carrega, em falha ou para plano com resposta fora do contrato, sem esqueleto nem salto de layout. Textos por função para qualquer valor (zero, singular, milhar, milhão, ilimitado só de um lado); MAX que deixa de ser ilimitado troca o "Ideal para". Preço, nome e demais textos seguem do catálogo.
+- **`features/warmer/plans/useWarmerPlanCatalog.ts`** (novo), **`catalog.ts`** (`withWarmerPlanLimits`), **`WarmerPlanCard.tsx`**, **`strings.ts`**, **`pages/WarmerPlansPage.tsx`**, **`services/warmer.service.ts`** (`getPlans`), **`features/warmer/types.ts`** — `/warmer/plans` mostra a quantidade de números de `GET /warmer/plans`, com o mesmo padrão em falha; texto para zero, um e vários.
+- Testes: `planShowcase.test.tsx`, `SaverPlansPage.test.tsx`, `WarmerPlansPage.test.tsx` e os `catalog.test.ts` das duas vitrines (claro e escuro).
+
+#### app — `saverAdmin`: ajustes da revisão e do QA
+
+- **`components/AccountsTable.tsx`**, **`ReleaseAccountDialog.tsx`**, **`adminTypes.ts`** — a lista de contas mostra só grupos e leituras em 24 h; contatos ficam no diálogo ("Indisponível agora" quando a contagem não vem). Rótulos dos planos e o aviso de plano menor que o uso vêm de `planLimits` da API (presets reais), não do catálogo da vitrine. Conta que paga pela cobrança: aviso e confirmação de suspender dizem que a cobrança devolve o plano em até 1 hora.
+- **`components/UsageBar.tsx`** — uso maior que o limite (limite reduzido depois) diz "Acima do limite" em vez de "No limite".
+- **`components/OverviewTab.tsx`** — o aviso do motor quebra linha no celular (o nome da variável do servidor fazia o aviso rolar de lado em 375 px).
+
+### Changed — app 0.134.0 — Saver: vitrine de planos com garantia e destaque de nuvem
+
+#### app ([`docs/saver.md`](docs/saver.md), [`docs/planos.md`](docs/planos.md))
+
+- **`SaverPlansHero.tsx`** (novo), **`saverPlansStyle.ts`** (novo) — herói no padrão das vitrines, com identidade própria (verde-azulado de agenda indo ao azul do arquivo, 4,5:1 nos dois temas): selo "Garantia 7 dias", o que o Saver entrega (lê os membros dos grupos e entrega a lista em CSV ou vCard), desenho de 3 etapas (grupos → contatos salvos → arquivo) e o destaque "Roda na nuvem, com o computador desligado". O texto diz que o celular precisa seguir com a conta ativa.
+- **`SaverPlanCard.tsx`** — cartão sobre o kit: grupos e contatos em destaque ("Ilimitado" no MAX), preço grande, "cobrado anualmente", as duas formas de pagar o ano, selo "economize R$ X/mês", "Mais escolhido" no PRO e "Seu plano" no atual. Demais limites (leituras por dia, números, atualização diária, formatos, nuvem) na lista. Sem preço "de" riscado. Checkout e permissões iguais.
+- **`plans/catalog.ts`** — `saverAnnualSavings` e `saverMaxAnnualDiscountPercent`: a economia do anual e o "até −20%" do seletor saem do catálogo, com o percentual arredondado para baixo e nunca negativo.
+- **`SaverPlanGuide.tsx`** (novo), **`SaverPlansPage.tsx`**, **`plans/strings.ts`** — cartão da garantia ao lado de "Antes de assinar" (número oculto, o cliente recebe arquivo e contagens, uso da lista é responsabilidade dele e segue a LGPD), diferenciais, "Como funciona" em 3 passos, 5 perguntas frequentes (aberta sobrevive a reload) e faixa de confiança. Rodapé deixou de dizer que o plano é ativado pelo suporte.
+- **`components/planShowcase/`** — peças que estavam só no Aquecedor foram para o kit: `GuaranteeCard`, `ShowcaseNotice`, `ShowcaseFeature`, `ShowcaseHighlights`, `ShowcaseSteps`, `ShowcaseFaq` (cor por propriedade). **`WarmerPlanAssurance.tsx`**, **`WarmerPlanGuide.tsx`**, **`WarmerPlanCard.tsx`** passaram a usá-las: prints antes/depois do Aquecedor e de Afiliados idênticos pixel a pixel (claro/escuro, 1280 e 375, mensal/anual).
+
 ### Changed — app 0.133.0 — Aquecedor: vitrine de planos com garantia e destaque de nuvem
 
 #### app ([`docs/aquecedor-de-chip.md`](docs/aquecedor-de-chip.md), [`docs/planos.md`](docs/planos.md))

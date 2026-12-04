@@ -15,7 +15,7 @@ import type {
 } from '../../domain/contracts/IPlatformSaverContactRepository';
 import type { ContactMerge, ContactUpdate, MergeGroupReadResult } from '../../domain/services/mergeGroupRead';
 import { ConcurrentWriteConflictError, NotFoundError } from '../../../../shared/errors/internal/ResourceErrors';
-import { SaverSummaryUnavailableError } from '../../../../shared/errors/internal/SaverExportErrors';
+import { SaverAdminReadUnavailableError, SaverSummaryUnavailableError } from '../../../../shared/errors/internal/SaverExportErrors';
 import type { SaverItemClaim } from '../../domain/contracts/ISaverExtractionQueue';
 import { lockSaverTenant } from './saverTenantLock';
 import { PrismaSaverMapper } from '../mappers/PrismaSaverMapper';
@@ -91,6 +91,19 @@ export class PrismaPlatformSaverContactRepository implements IPlatformSaverConta
       firstExtractedAt: r.first_ext,
       lastExtractedAt: r.last_ext,
     }));
+  }
+
+  async countAll(): Promise<number> {
+    try {
+      const [, rows] = await this.prisma.$transaction([
+        this.prisma.$executeRawUnsafe(`SET LOCAL statement_timeout = '${SAVER_SUMMARY_STATEMENT_TIMEOUT}'`),
+        this.prisma.$queryRaw<{ total: bigint }[]>`SELECT COUNT(*) AS total FROM "saver_contacts"`,
+      ]);
+      return Number(rows[0]?.total ?? 0);
+    } catch (err) {
+      if (isStatementTimeout(err)) throw new SaverAdminReadUnavailableError();
+      throw err;
+    }
   }
 
   async countByPhonePrefix(filter: PlatformSaverContactFilter, prefixLength: number): Promise<PlatformSaverContactCounts> {

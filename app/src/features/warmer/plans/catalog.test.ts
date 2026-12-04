@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { WARMER_PLAN_PRESETS } from '../../../../../api/src/modules/tenants/domain/planPresets';
 import { planShowcaseStrings as shared } from '@/components/planShowcase/strings';
 import { plansStrings } from '@/features/plans/strings';
+import { withWarmerPlanLimits } from './catalog';
 import { WARMER_EXTRA_NUMBER_PRICE, WARMER_PLAN_CATALOG, warmerAnnualSavings, warmerCheckoutPath, warmerMaxAnnualDiscountPercent, warmerPriceFor } from './catalog';
 import { warmerPlansStrings as t } from './strings';
 
@@ -23,6 +24,26 @@ describe('catálogo do Aquecedor (vitrine)', () => {
     expect(WARMER_PLAN_CATALOG.map((p) => p.numbers)).toEqual([1, 5, 15]);
     for (const p of WARMER_PLAN_CATALOG) expect(WARMER_PLAN_PRESETS[p.planSlug].warmer_numbers, p.planSlug).toBe(p.numbers);
     expect(WARMER_PLAN_CATALOG.map((p) => p.planSlug)).toEqual(Object.keys(WARMER_PLAN_PRESETS));
+  });
+
+  it('limite gravado entra por cima do catálogo; sem leitura ou fora do contrato, vale o catálogo', () => {
+    expect(withWarmerPlanLimits(null)).toBe(WARMER_PLAN_CATALOG);
+    expect(withWarmerPlanLimits({} as never)).toBe(WARMER_PLAN_CATALOG);
+    const out = withWarmerPlanLimits([{ planSlug: 'WARMER_PRO', numbers: 8 }, { planSlug: 'WARMER_MAX', numbers: 0 }, { planSlug: 'OUTRO', numbers: 99 }]);
+    expect(out.map((p) => p.numbers)).toEqual([1, 8, 0]);
+    expect(out[0]).toBe(WARMER_PLAN_CATALOG[0]);
+    expect({ ...out[1], numbers: 5 }).toEqual(WARMER_PLAN_CATALOG[1]);
+    for (const bad of [-1, 2.5, '8', null, undefined]) {
+      expect(withWarmerPlanLimits([{ planSlug: 'WARMER_PRO', numbers: bad }] as never)[1], String(bad)).toBe(WARMER_PLAN_CATALOG[1]);
+    }
+  });
+
+  it('texto da quantidade de números para qualquer valor: zero, um, vários e milhar', () => {
+    expect([0, 1, 8, 1500].map(t.card.numbersAria)).toEqual([
+      'Nenhum número aquecendo', '1 número aquecendo', 'Até 8 números aquecendo ao mesmo tempo', 'Até 1.500 números aquecendo ao mesmo tempo',
+    ]);
+    expect([0, 1, 8].map(t.card.numbers)).toEqual(['números aquecendo ao mesmo tempo', 'número aquecendo', 'números aquecendo ao mesmo tempo']);
+    expect([0, 8, 1500].map(t.card.numbersValue)).toEqual(['0', '8', '1.500']);
   });
 
   it('link de compra por plano e período', () => {

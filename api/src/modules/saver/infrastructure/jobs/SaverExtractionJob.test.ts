@@ -109,6 +109,23 @@ describe('SaverExtractionJob', () => {
     expect(a.calls.maintenance).toBe(2);
   });
 
+  it('configuração em memória: liga e desliga com o job; o passo espera a primeira leitura', async () => {
+    vi.useFakeTimers();
+    const settings = { start: vi.fn(), stop: vi.fn(), loaded: false };
+    const { job, calls } = build({ settings });
+    job.start();
+    expect(settings.start).toHaveBeenCalledOnce();
+    await job.runTick();
+    expect(calls.step).toEqual([]);
+    // A manutenção não depende da configuração
+    expect(calls.maintenance).toBe(1);
+    settings.loaded = true;
+    await job.runTick();
+    expect(calls.step).toHaveLength(1);
+    await job.stop();
+    expect(settings.stop).toHaveBeenCalledOnce();
+  });
+
   it('falha no passo ou na manutenção não lança', async () => {
     const { job } = build({
       sessions: { ownedSessionIds: async () => { throw new Error('db'); } },

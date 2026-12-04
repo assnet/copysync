@@ -25,6 +25,14 @@ export interface CursorList<T> {
   replace: (item: T) => void;
 }
 
+/** Como ler os erros da API do produto; o padrão é o do Aquecedor. */
+export interface CursorListErrors {
+  message: (err: unknown) => string;
+  isCursorInvalid: (err: unknown) => boolean;
+}
+
+const WARMER_ERRORS: CursorListErrors = { message: warmerErrorMessage, isCursorInvalid };
+
 /**
  * Lista por cursor assinado. `key` = filtros: trocar descarta a lista e busca a 1ª página; "carregar mais" manda só
  * o cursor devolvido. Dado do servidor: nunca persistido.
@@ -32,6 +40,7 @@ export interface CursorList<T> {
 export function useCursorList<T extends { id: string }>(
   key: string,
   load: (cursor: string | null) => Promise<CursorPage<T>>,
+  errors: CursorListErrors = WARMER_ERRORS,
 ): CursorList<T> {
   const [items, setItems] = useState<T[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -43,6 +52,8 @@ export function useCursorList<T extends { id: string }>(
   const [restarted, setRestarted] = useState(false);
   const loadRef = useRef(load);
   loadRef.current = load;
+  const errorsRef = useRef(errors);
+  errorsRef.current = errors;
   /** Resposta de uma busca antiga é descartada. */
   const seq = useRef(0);
 
@@ -62,7 +73,7 @@ export function useCursorList<T extends { id: string }>(
       setRestarted(afterRestart);
     } catch (err) {
       if (mine !== seq.current) return;
-      setError(warmerErrorMessage(err));
+      setError(errorsRef.current.message(err));
       setUnavailable(isServiceUnavailable(err));
     } finally {
       if (mine === seq.current) setLoading(false);
@@ -94,7 +105,7 @@ export function useCursorList<T extends { id: string }>(
       setLoadingMore(false);
     } catch (err) {
       if (mine !== seq.current) return;
-      if (isCursorInvalid(err)) {
+      if (errorsRef.current.isCursorInvalid(err)) {
         void loadFirst(true);
         return;
       }

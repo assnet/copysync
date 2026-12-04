@@ -1,14 +1,14 @@
 import type { IAuditLogRepository } from '../../../../shared/audit/IAuditLogRepository';
 import { ValidationError } from '../../../../shared/errors/internal/ResourceErrors';
-import { adminEntitlementProductOf, adminEntitlementTypeOf, isAdminEditableEntitlementKey, isValidAdminEntitlementValue } from '../../domain/adminEditableEntitlements';
+import { type AdminEntitlementValue, adminEntitlementProductOf, adminEntitlementTypeOf, isAdminEditableEntitlementKey, isValidAdminEntitlementValue } from '../../domain/adminEditableEntitlements';
 import type { IPlanEntitlementPresetRepository } from '../../domain/contracts/IPlanEntitlementPresetRepository';
 import { isKnownPlanSlug, productOfPlanSlug, type AnyPlanSlug } from '../../domain/planCatalog';
 
 export interface SetPlanEntitlementCommand {
   planSlug: string;
   key: string;
-  /** Validado pelo tipo da chave (`adminEditableEntitlements.ts`): boolean ou inteiro na faixa. */
-  value: boolean | number;
+  /** Validado pelo tipo da chave (`adminEditableEntitlements.ts`): boolean, inteiro na faixa ou `null` (ilimitado) em chave `allowUnlimited`. */
+  value: unknown;
   /** Super admin que alterou (AuditLog). */
   actorUserId: string;
 }
@@ -16,7 +16,7 @@ export interface SetPlanEntitlementCommand {
 export interface SetPlanEntitlementResult {
   planSlug: AnyPlanSlug;
   key: string;
-  value: boolean | number;
+  value: AdminEntitlementValue;
   tenantsUpdated: number;
 }
 
@@ -26,7 +26,7 @@ export type PlanEntitlementTransaction = <T>(
 ) => Promise<T>;
 
 /**
- * Super admin altera uma chave da allowlist num plano do produto dono da chave (SHEIN-15/16; inteiro na faixa para chave numérica): grava o preset, propaga
+ * Super admin altera uma chave da allowlist num plano do produto dono da chave (SHEIN-15/16; inteiro na faixa para chave numérica; `null` = ilimitado só em chave `allowUnlimited`): grava o preset, propaga
  * para todos os tenants do plano e audita (`PLAN_ENTITLEMENT_CHANGED`), tudo na mesma transação.
  * Não chama a central: eventos de billing seguintes leem o preset novo.
  */
@@ -38,7 +38,7 @@ export class SetPlanEntitlementUseCase {
     if (!isKnownPlanSlug(cmd.planSlug)) {
       throw new ValidationError('Unknown plan', { planSlug: cmd.planSlug });
     }
-    // Chave só nos planos do produto dono (Shein/Caçador = Afiliados): plano de outro produto = 400
+    // Chave só nos planos do produto dono (Shein/Caçador = Afiliados, `saver_*` = Saver): plano de outro produto = 400
     const product = adminEntitlementProductOf(cmd.key);
     if (productOfPlanSlug(cmd.planSlug) !== product) {
       throw new ValidationError('Entitlement key does not belong to the plan product', { key: cmd.key, planSlug: cmd.planSlug, product });
@@ -48,7 +48,8 @@ export class SetPlanEntitlementUseCase {
       throw new ValidationError('Invalid entitlement value', { key: cmd.key, type });
     }
     const planSlug: AnyPlanSlug = cmd.planSlug;
-    const { key, value } = cmd;
+    const key = cmd.key;
+    const value = cmd.value;
     return this.transaction(async ({ presets, audit }) => {
       const { tenantsUpdated } = await presets.setForPlan({ planSlug, key, value });
       await audit.create({

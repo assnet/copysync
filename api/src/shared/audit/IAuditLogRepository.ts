@@ -53,7 +53,8 @@ export type AuditAction =
   | 'WARMER_CONTENT_CHANGED'
   | 'WARMER_GLOBAL_BREAKER_TRIPPED'
   | 'WARMER_RESTRICTION_DETECTED'
-  | 'WARMER_RESTRICTION_RESOLVED';
+  | 'WARMER_RESTRICTION_RESOLVED'
+  | 'SAVER_SETTINGS_UPDATED';
 
 export interface CreateAuditLogInput {
   tenantId?: string;

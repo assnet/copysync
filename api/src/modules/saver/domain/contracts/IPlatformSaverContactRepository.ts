@@ -64,6 +64,8 @@ export interface PlatformSaverContactKey {
 }
 
 export interface IPlatformSaverContactRepository {
+  /** Total de contatos da base (visão geral do super admin). Passou do tempo máximo: `SaverAdminReadUnavailableError`. */
+  countAll(): Promise<number>;
   /** Só os contatos cujo `phone`/`lid` está na leitura; nunca a tabela inteira. */
   findByKeys(phones: readonly string[], lids: readonly string[]): Promise<PlatformSaverContact[]>;
   list(

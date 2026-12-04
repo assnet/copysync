@@ -17,6 +17,8 @@ const st = vi.hoisted(() => ({
   memberOf: true,
   superAdminOnly: true,
   products: new Set<string>(),
+  /** O que o hook de audiência enxerga; igual a `products`, salvo no teste que simula o produto caindo depois do gate. */
+  audienceProducts: new Set<string>(),
 }));
 
 vi.mock('../../../../shared/database/prisma.client', () => ({ prisma: {} }));
@@ -82,6 +84,10 @@ const fake = vi.hoisted(() => {
       })),
       listExportGrants: uc(() => [{ userId: 'op1', name: 'Op', email: 'op@x.com', canExport: false }]),
       setExportGrant: uc(() => ({ userId: 'op1', canExport: true })),
+      listPlanLimits: uc(() => [
+        { planSlug: 'SAVER_LITE', groups: 12, contacts: 9_000, groupScansPerDay: 20, autoRefreshEnabled: false, whatsappSessions: 1, price: 29.9, tenantId: 'tenant-a' },
+        { planSlug: 'SAVER_MAX', groups: null, contacts: null, groupScansPerDay: 500, autoRefreshEnabled: true, whatsappSessions: null },
+      ]),
     },
     platform: {
       listContacts: uc(() => ({
@@ -103,7 +109,10 @@ vi.mock('../../infrastructure/saverContainer', () => ({
   saverContainer: fake.container,
   saverTenantUseCases: fake.tenant,
   saverPlatformUseCases: fake.platform,
-  saverAudience: { reader: () => ({ superAdminOnly: async () => st.superAdminOnly }) },
+  saverAudience: {
+    reader: () => ({ superAdminOnly: async () => st.superAdminOnly }),
+    products: () => ({ has: async (_t: string, p: string) => st.audienceProducts.has(p) }),
+  },
 }));
 
 /** Toda rota `/saver/*` com gate (método, path, corpo). */
@@ -149,7 +158,7 @@ beforeEach(async () => {
   st.role = 'ADMIN';
   st.memberOf = true;
   st.superAdminOnly = false;
-  st.products = new Set(['SAVER']);
+  st.products = st.audienceProducts = new Set(['SAVER']);
   await build();
 });
 afterEach(async () => { await app.close(); });
@@ -172,22 +181,79 @@ describe('gate de produto em /saver/*', () => {
   });
 });
 
+describe('GET /saver/plans (vitrine)', () => {
+  const PLANS = [
+    { planSlug: 'SAVER_LITE', groups: 12, contacts: 9_000, groupScansPerDay: 20, autoRefreshEnabled: false, whatsappSessions: 1 },
+    { planSlug: 'SAVER_MAX', groups: null, contacts: null, groupScansPerDay: 500, autoRefreshEnabled: true, whatsappSessions: null },
+  ];
+
+  it.each(['off', 'log', 'enforce'] as const)('conta sem o produto lê os limites: a vitrine fica fora do gate (modo %s)', async (mode) => {
+    await app.close();
+    await build(mode);
+    st.products = st.audienceProducts = new Set(['AFFILIATES']);
+    const res = await call('GET', '/api/saver/plans');
+    // O schema fechado corta o que não é limite (preço, conta).
+    expect([res.statusCode, res.json()]).toEqual([200, { success: true, data: { plans: PLANS } }]);
+    expect(reader.has).not.toHaveBeenCalled();
+  });
+
+  it('audiência fechada: só conta com o produto e super admin; as demais 403 SAVER_UNAVAILABLE, sem ler os presets', async () => {
+    st.superAdminOnly = true;
+    expect((await call('GET', '/api/saver/plans')).statusCode).toBe(200);
+    st.audienceProducts = new Set();
+    const denied = await call('GET', '/api/saver/plans');
+    expect([denied.statusCode, denied.json().error.code]).toEqual([403, 'SAVER_UNAVAILABLE']);
+    expect(fake.tenant.listPlanLimits.execute).toHaveBeenCalledTimes(1);
+    st.isSuperAdmin = true;
+    expect((await call('GET', '/api/saver/plans')).json().data.plans).toEqual(PLANS);
+  });
+
+  it('quem não é da conta, ou sem conta no pedido, não lê', async () => {
+    st.memberOf = false;
+    expect((await call('GET', '/api/saver/plans')).json().error.code).toBe('SAVER_UNAVAILABLE');
+    st.memberOf = true;
+    expect((await call('GET', '/api/saver/plans', undefined, {})).statusCode).toBe(403);
+    expect(fake.tenant.listPlanLimits.execute).not.toHaveBeenCalled();
+  });
+});
+
 describe('audiência "Só super admin"', () => {
   beforeEach(() => { st.superAdminOnly = true; });
 
-  it('tenant com plano Saver → 403 SAVER_UNAVAILABLE; /access falso', async () => {
+  it('conta com o produto Saver ativo vê e usa: 2xx em toda rota e /access verdadeiro', async () => {
+    for (const [m, p, body] of GATED) expect((await call(m, `/api/saver${p}`, body)).statusCode, `${m} ${p}`).toBeLessThan(300);
+    expect((await call('GET', '/api/saver/access')).json().data).toEqual({ visible: true });
+  });
+
+  it('conta sem o produto segue como antes: 403 PRODUCT_UNAVAILABLE do gate e /access falso', async () => {
+    st.products = st.audienceProducts = new Set(['AFFILIATES']);
     for (const [m, p, body] of GATED) {
       const res = await call(m, `/api/saver${p}`, body);
       expect(res.statusCode, `${m} ${p}`).toBe(403);
-      expect(JSON.stringify(res.json())).toContain('SAVER_UNAVAILABLE');
+      expect(JSON.stringify(res.json()), `${m} ${p}`).toContain('PRODUCT_UNAVAILABLE');
     }
     expect((await call('GET', '/api/saver/access')).json().data).toEqual({ visible: false });
   });
 
+  it('o hook confere o produto por conta própria: passou do gate mas sem produto → 403 SAVER_UNAVAILABLE', async () => {
+    st.audienceProducts = new Set();
+    for (const [m, p, body] of GATED) {
+      const res = await call(m, `/api/saver${p}`, body);
+      expect(res.statusCode, `${m} ${p}`).toBe(403);
+      expect(JSON.stringify(res.json()), `${m} ${p}`).toContain('SAVER_UNAVAILABLE');
+    }
+  });
+
+  it('/access: produto ativo de OUTRA conta não abre o item a quem não é membro dela', async () => {
+    st.memberOf = false;
+    expect((await call('GET', '/api/saver/access')).json().data).toEqual({ visible: false });
+    expect((await call('GET', '/api/saver/access', undefined, {})).json().data).toEqual({ visible: false });
+  });
+
   it('super admin (mesmo sem produto) → 200; /access verdadeiro', async () => {
     st.isSuperAdmin = true;
-    st.products = new Set();
-    expect((await call('GET', '/api/saver/overview')).statusCode).toBe(200);
+    st.products = st.audienceProducts = new Set();
+    for (const [m, p, body] of GATED) expect((await call(m, `/api/saver${p}`, body)).statusCode, `${m} ${p}`).toBeLessThan(300);
     expect((await call('GET', '/api/saver/access')).json().data).toEqual({ visible: true });
   });
 });
@@ -207,7 +273,7 @@ describe('audiência aberta', () => {
   });
 
   it('/access não depende do produto (o cadeado vem do acesso por produto)', async () => {
-    st.products = new Set();
+    st.products = st.audienceProducts = new Set();
     expect((await call('GET', '/api/saver/access')).json().data).toEqual({ visible: true });
     expect(reader.has).not.toHaveBeenCalledWith(expect.anything(), 'SAVER', expect.anything());
   });

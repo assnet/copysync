@@ -248,6 +248,7 @@ export class FakeSaverStore {
   readonly platformContacts: IPlatformSaverContactRepository = {
     findByKeys: async (phones, lids) =>
       this.contacts.filter((c) => (c.phone && phones.includes(c.phone)) || (c.lid && lids.includes(c.lid))),
+    countAll: async () => this.contacts.length,
     list: async () => [],
     countByPhonePrefix: async () => ({ total: 0, prefixes: [] }),
     findLinks: async () => [],

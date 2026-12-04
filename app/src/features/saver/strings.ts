@@ -7,8 +7,8 @@ export const saverStrings = {
     groups: 'Grupos',
     settings: 'Configurações',
     plans: 'Planos',
-    /** Super admin: base de contatos da plataforma. */
-    platformContacts: 'Base de contatos',
+    /** Super admin: área do Saver na seção Plataforma. */
+    platform: 'Saver',
   },
 
   /** Carregando a visibilidade do Saver (guard das rotas). */
@@ -22,10 +22,6 @@ export const saverStrings = {
     settings: {
       title: 'Configurações',
       subtitle: 'Padrões da exportação e quem da equipe pode baixar os contatos.',
-    },
-    platformContacts: {
-      title: 'Base de contatos',
-      subtitle: 'Contatos extraídos por todas as contas. Acesso só do super admin, com registro na auditoria.',
     },
     /** Esqueleto até a tela ser preenchida. */
     comingSoon: 'Esta tela está sendo preparada.',

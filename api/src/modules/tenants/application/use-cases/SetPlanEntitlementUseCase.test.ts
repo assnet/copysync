@@ -104,6 +104,56 @@ describe('SetPlanEntitlementUseCase', () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
+  it('ilimitado: null em chave allowUnlimited grava, propaga e audita o null', async () => {
+    const { uc, presets, audit } = setup();
+    for (const key of ['saver_groups', 'saver_contacts']) {
+      const out = await uc.execute({ planSlug: 'SAVER_PRO', key, value: null, actorUserId: 'admin-1' });
+      expect(out).toEqual({ planSlug: 'SAVER_PRO', key, value: null, tenantsUpdated: 3 });
+      expect(presets.setForPlan).toHaveBeenCalledWith({ planSlug: 'SAVER_PRO', key, value: null });
+      expect(audit.create).toHaveBeenCalledWith({
+        userId: 'admin-1', action: 'PLAN_ENTITLEMENT_CHANGED', meta: { planSlug: 'SAVER_PRO', key, value: null, tenantsUpdated: 3 },
+      });
+    }
+  });
+
+  it('limites do Saver e vagas do Aquecedor: faixa de cada chave aceita nas bordas', async () => {
+    const { uc, presets } = setup();
+    const cases: [string, string, boolean | number][] = [
+      ['SAVER_LITE', 'saver_groups', 0], ['SAVER_LITE', 'saver_groups', 10_000],
+      ['SAVER_PRO', 'saver_contacts', 10_000_000],
+      ['SAVER_MAX', 'saver_group_scans_per_day', 500], ['SAVER_MAX', 'saver_group_scans_per_day', 0],
+      ['SAVER_LITE', 'saver_auto_refresh_enabled', true],
+      ['WARMER_LITE', 'warmer_numbers', 1], ['WARMER_MAX', 'warmer_numbers', 500],
+    ];
+    for (const [planSlug, key, value] of cases) await uc.execute({ planSlug, key, value, actorUserId: 'admin-1' });
+    expect(presets.setForPlan).toHaveBeenCalledTimes(cases.length);
+  });
+
+  it.each([
+    ['null em chave inteira sem ilimitado (caçador)', 'COPYSYNC_PRO', 'offer_hunter_finds_per_day', null],
+    ['null em leituras por dia (teto de proteção)', 'SAVER_MAX', 'saver_group_scans_per_day', null],
+    ['null em vagas do Aquecedor', 'WARMER_PRO', 'warmer_numbers', null],
+    ['null em chave booleana', 'COPYSYNC_PRO', 'marketplace_shein_enabled', null],
+    ['null em booleano do Saver', 'SAVER_PRO', 'saver_auto_refresh_enabled', null],
+    ['leituras por dia acima do teto', 'SAVER_MAX', 'saver_group_scans_per_day', 501],
+    ['grupos acima da faixa', 'SAVER_MAX', 'saver_groups', 10_001],
+    ['contatos negativos', 'SAVER_MAX', 'saver_contacts', -1],
+    ['vagas do Aquecedor em 0', 'WARMER_LITE', 'warmer_numbers', 0],
+    ['vagas do Aquecedor acima da faixa', 'WARMER_MAX', 'warmer_numbers', 501],
+    ['texto vazio (não vira ilimitado)', 'SAVER_MAX', 'saver_groups', ''],
+    ['texto numérico', 'SAVER_MAX', 'saver_groups', '10'],
+    ['undefined', 'SAVER_MAX', 'saver_groups', undefined],
+    ['chave do Saver em plano de Afiliados', 'COPYSYNC_MAX', 'saver_groups', 5],
+    ['chave do Saver em plano do Aquecedor', 'WARMER_MAX', 'saver_groups', null],
+    ['vagas do Aquecedor em plano Saver', 'SAVER_MAX', 'warmer_numbers', 5],
+  ] as const)('%s → ValidationError 400, sem abrir transação', async (_label, planSlug, key, value) => {
+    const { uc, transaction } = setup();
+    const err = await uc.execute({ planSlug, key, value, actorUserId: 'admin-1' }).catch((e) => e);
+    expect(err).toBeInstanceOf(ValidationError);
+    expect(err.statusCode).toBe(400);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
   it('chave booleana nova do caçador grava como as demais', async () => {
     const { uc, presets } = setup();
     await uc.execute({ ...ok, key: 'offer_hunter_enabled', value: true });

@@ -211,12 +211,13 @@ describe('SAVER_PLAN_PRESETS', () => {
       .toEqual([['SAVER_LITE', 1], ['SAVER_PRO', 1], ['SAVER_MAX', 2]]);
   });
 
-  it('slugs Saver em ALL_PLAN_SLUGS e fora de PLAN_SLUGS; nenhuma chave saver_* editável pelo admin', () => {
+  it('slugs Saver em ALL_PLAN_SLUGS e fora de PLAN_SLUGS; só os 4 limites saver_* editáveis pelo admin', () => {
     for (const slug of SAVER_PLAN_SLUGS) {
       expect(ALL_PLAN_SLUGS).toContain(slug);
       expect(PLAN_SLUGS as readonly string[]).not.toContain(slug);
     }
-    expect(ADMIN_EDITABLE_ENTITLEMENT_KEYS.filter((k) => k.startsWith('saver_'))).toEqual([]);
+    expect(ADMIN_EDITABLE_ENTITLEMENT_KEYS.filter((k) => k.startsWith('saver_')))
+      .toEqual(['saver_groups', 'saver_contacts', 'saver_group_scans_per_day', 'saver_auto_refresh_enabled']);
   });
 
   it('copysync-saver-{tier}-{mensal|anual} resolve produto SAVER; só permissão SAVER_PRO também', () => {

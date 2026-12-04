@@ -112,6 +112,8 @@ export function listUngatedProductRoutes(): readonly UngatedProductRoute[] {
  * - `GET /saver/access`: idem para o item Saver (audiência do produto, design §2.3 do Saver).
  * - `GET /warmer/access`: idem para o item Aquecedor (audiência do produto).
  * - `GET /offer-watermark/access`: idem para o item Marca d'água (audiência + plano, nunca 403).
+ * - `GET /saver/plans` e `GET /warmer/plans`: limites dos planos para a vitrine, que quem não tem o plano precisa ver.
+ *   Mesma guarda do `/access` do produto (membro da conta + audiência) dentro do handler; sem dado de conta.
  * `HEAD` automático do Fastify não entra (o teste ignora).
  */
 export const UNGATED_PRODUCT_ROUTE_EXCEPTIONS: ReadonlySet<string> = new Set<string>([
@@ -128,7 +130,9 @@ export const UNGATED_PRODUCT_ROUTE_EXCEPTIONS: ReadonlySet<string> = new Set<str
   'GET /offer-hunts/access',
   'GET /offer-watermark/access',
   'GET /saver/access',
+  'GET /saver/plans',
   'GET /warmer/access',
+  'GET /warmer/plans',
 ]);
 
 export interface ProductRouteDeps {

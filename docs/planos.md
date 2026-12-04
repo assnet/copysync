@@ -19,10 +19,16 @@ Referência visual: `pulsosocial_api/lp-pulsosocial/src/components/Pricing.tsx` 
 (hero com coroa, selo de garantia, card recomendado com moldura em gradiente, faixa de confiança); cores só do tema
 (`primary` → `secondary` no gradiente, `alpha()`), sem hex fixo fora do selo dourado.
 
-## Kit das vitrines (app 0.133.0)
+## Kit das vitrines (app 0.133.0; guia e garantia no kit desde 0.134.0)
 
-A vitrine de Afiliados e a do Aquecedor (`/warmer/plans`, [`aquecedor-de-chip.md`](aquecedor-de-chip.md)) usam as mesmas
-peças de `app/src/components/planShowcase/`. Vitrine de produto novo começa por elas, não por cópia.
+A vitrine de Afiliados, a do Aquecedor (`/warmer/plans`, [`aquecedor-de-chip.md`](aquecedor-de-chip.md)) e a do Saver
+(`/saver/plans`, [`saver.md`](saver.md#vitrine-de-planos-app-01340)) usam as mesmas peças de
+`app/src/components/planShowcase/`. Vitrine de produto novo começa por elas, não por cópia.
+
+- Abaixo dos cartões (Aquecedor e Saver): `GuaranteeCard` (selo + promessa), `ShowcaseNotice` ("Antes de assinar", sempre
+  aberto), `ShowcaseHighlights`, `ShowcaseSteps`, `ShowcaseFaq` (estado da pergunta aberta é da página, via
+  `usePersistedState`) e `ShowcaseFeature` (linha da lista do cartão, com Tooltip). Todas pedem `id` único na página.
+- O desenho do herói é de cada produto (não está no kit): calor no Aquecedor, "grupos → contatos → arquivo" no Saver.
 
 - O kit só recebe cor por propriedade (`tint`, `gradient`, `accent`, `onGradient`): Afiliados passa `primary` → `secondary`;
   o Aquecedor passa a escala de calor de `features/warmer/warmerStyle.ts`. Sem cor de produto dentro do kit.
@@ -32,7 +38,8 @@ peças de `app/src/components/planShowcase/`. Vitrine de produto novo começa po
 - `GuaranteeSeal` gera os ids do SVG por instância (`useId`): dois selos na mesma página, um oculto no celular, não quebram
   o gradiente do outro.
 - Mexeu no kit → conferir as duas vitrines em claro/escuro, 1280 e 375. Os testes de `features/plans/components/` e
-  `components/planShowcase/planShowcase.test.tsx` travam o comportamento.
+  `components/planShowcase/planShowcase.test.tsx` travam o comportamento. Agora são três vitrines a conferir.
+- O kit só recebe acréscimos compatíveis: não mudar padrão de propriedade existente por causa de um produto.
 
 ## Margem de infraestrutura (app 0.108.0)
 

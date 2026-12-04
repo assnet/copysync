@@ -6,7 +6,7 @@ import type {
 
 const BASE = '/admin/plan-entitlements';
 
-/** Recursos editáveis por plano — rotas só de super admin. Alterar propaga para os tenants do plano. */
+/** Recursos editáveis por plano — rotas só de super admin. Alterar propaga para os tenants do plano. `value: null` = ilimitado (só chave que aceita). */
 export const adminPlanEntitlementsService = {
   async list(): Promise<AdminPlanEntitlementList> {
     const res = await apiClient.get<ApiSuccess<AdminPlanEntitlementList>>(BASE);

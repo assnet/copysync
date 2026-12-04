@@ -1,5 +1,6 @@
 /** Textos da base de contatos da plataforma (super admin). pt-BR, sem nome de marca. */
 export const saverAdminStrings = {
+  intro: 'Contatos extraídos por todas as contas. Cada consulta e cada exportação ficam registradas na auditoria.',
   filters: {
     label: 'Filtros da base',
     search: 'Buscar',

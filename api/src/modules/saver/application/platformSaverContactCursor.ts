@@ -67,3 +67,27 @@ export function readPlatformSaverTenantCursor(cursor: string): PlatformSaverTena
     return null;
   }
 }
+
+/** Cursor das contas do painel do super admin (`name`, `id`), preso aos filtros da lista. */
+export function saverAdminAccountScope(filter: { planSlug: string | null; status: string | null; search: string | null }): string {
+  return `saver-admin-accounts|${digest(JSON.stringify([filter.planSlug, filter.status, filter.search]))}`;
+}
+
+export function createSaverAdminAccountCursor(scope: string, key: PlatformSaverTenantKey): string {
+  const raw = JSON.stringify({ n: key.name, i: key.id });
+  return `${Buffer.from(raw).toString('base64url')}${SEPARATOR}${createCursor(`${scope}|${digest(raw)}`, 0)}`;
+}
+
+export function readSaverAdminAccountCursor(cursor: string, scope: string): PlatformSaverTenantKey | null {
+  const at = cursor.indexOf(SEPARATOR);
+  if (at <= 0) return null;
+  const raw = Buffer.from(cursor.slice(0, at), 'base64url').toString();
+  if (readCursor(cursor.slice(at + 1), `${scope}|${digest(raw)}`) !== 0) return null;
+  try {
+    const parsed = JSON.parse(raw) as { n?: unknown; i?: unknown };
+    if (typeof parsed.n !== 'string' || typeof parsed.i !== 'string' || !parsed.i) return null;
+    return { name: parsed.n, id: parsed.i };
+  } catch {
+    return null;
+  }
+}

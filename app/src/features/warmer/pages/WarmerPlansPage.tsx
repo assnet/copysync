@@ -6,27 +6,30 @@ import { useTenant } from '@/contexts/TenantContext';
 import { SUPPORT_CHAT_PATH } from '@/features/platformLinks/links';
 import { useProductPlanSlug } from '@/features/subscription/useProductPlanSlug';
 import { usePersistedState } from '@/hooks/usePersistedState';
-import { WARMER_EXTRA_NUMBER_PRICE, WARMER_PLAN_CATALOG, type WarmerBillingPeriod } from '../plans/catalog';
+import { WARMER_EXTRA_NUMBER_PRICE, type WarmerBillingPeriod } from '../plans/catalog';
 import { WarmerGuaranteeCard, WarmerHonestNotice, WarmerTrustStrip } from '../plans/WarmerPlanAssurance';
 import { WarmerPlanCard } from '../plans/WarmerPlanCard';
 import { WarmerFaq, WarmerHighlights, WarmerHowItWorks } from '../plans/WarmerPlanGuide';
 import { WarmerPlansHero } from '../plans/WarmerPlansHero';
 import { warmerPlansStrings as t } from '../plans/strings';
+import { useWarmerPlanCatalog } from '../plans/useWarmerPlanCatalog';
 
 /**
  * Vitrine de planos do Aquecedor (fora do guard de produto: é o destino do cadeado). Preço vem do catálogo do
- * painel, nunca da API; o plano atual vem de `GET /subscription` só para destaque.
+ * painel, nunca da API; a quantidade de números é a gravada (`GET /warmer/plans`), com o catálogo como padrão; o
+ * plano atual vem de `GET /subscription` só para destaque.
  */
 export function WarmerPlansPage() {
   const [period, setPeriod] = usePersistedState<WarmerBillingPeriod>('warmerPlans.period', 'annual');
   const [faqOpen, setFaqOpen] = usePersistedState<string | null>('warmerPlans.faq', null);
   const currentSlug = useProductPlanSlug('WARMER');
+  const plans = useWarmerPlanCatalog();
   const { tenants, activeTenantId } = useTenant();
   const isSuperAdmin = useAuth().user?.isSuperAdmin === true;
   // ADMIN da conta ou super admin (que ativa planos pelo suporte); operador vê a orientação.
   const canSubscribe = isSuperAdmin || tenants.find((x) => x.id === activeTenantId)?.role === 'ADMIN';
-  const initialKey = WARMER_PLAN_CATALOG.find((p) => p.planSlug === currentSlug)?.tier
-    ?? WARMER_PLAN_CATALOG.find((p) => p.recommended)?.tier;
+  const initialKey = plans.find((p) => p.planSlug === currentSlug)?.tier
+    ?? plans.find((p) => p.recommended)?.tier;
 
   return (
     <Box>
@@ -37,7 +40,7 @@ export function WarmerPlansPage() {
         <SwipeCards
           ariaLabel={t.page.carouselLabel}
           initialKey={initialKey}
-          items={WARMER_PLAN_CATALOG.map((plan, index) => ({
+          items={plans.map((plan, index) => ({
             key: plan.tier,
             label: plan.name,
             content: <WarmerPlanCard plan={plan} period={period} current={plan.planSlug === currentSlug} canSubscribe={canSubscribe} index={index} />,

@@ -18,6 +18,7 @@ import { redirectLinksStrings } from '@/features/redirectLinks/strings';
 import { proxyAdminStrings } from '@/features/proxyAdmin/strings';
 import { tutorialsStrings } from '@/features/tutorials/strings';
 import { saverStrings } from '@/features/saver/strings';
+import { SAVER_ADMIN_PATH } from '@/features/saverAdmin/paths';
 import { WARMER_ADMIN_PATH } from '@/features/warmerAdmin/paths';
 import { warmerStrings } from '@/features/warmer/strings';
 import { navigationStrings as s } from './strings';
@@ -118,8 +119,8 @@ export { AFFILIATE_PLANS_PATH };
  */
 const NAV_PRODUCT_ACCESS: Readonly<Record<string, ProductKey>> = { affiliates: 'AFFILIATES', saver: 'SAVER', 'chip-warmer': 'WARMER' };
 
-/** Base de contatos da plataforma (Saver, só super admin). */
-export const SAVER_ADMIN_PATH = '/admin/saver';
+/** Área do Saver no admin (só super admin), com abas por sub-rota. */
+export { SAVER_ADMIN_PATH };
 
 /** Produto sem acesso: mantém só o item da vitrine de planos (único destino do cadeado). */
 function lockIfMissing(product: NavProduct, products: readonly ProductKey[], plansKey: string): NavProduct {
@@ -223,7 +224,7 @@ export function buildNavigation({
           { key: 'admin-costs', label: infraCostsStrings.navLabel, path: '/admin/costs', icon: Receipt, matchPrefix: '/admin/costs' },
           { key: 'admin-usage', label: featureUsageStrings.navLabel, path: USAGE_PATH, icon: ChartColumn, matchPrefix: USAGE_PATH },
           { key: 'admin-redirect-links', label: redirectLinksStrings.navLabel, path: '/admin/redirect-links', icon: Signpost },
-          { key: 'admin-saver', label: saverStrings.menu.platformContacts, path: SAVER_ADMIN_PATH, icon: Contact },
+          { key: 'admin-saver', label: saverStrings.menu.platform, path: SAVER_ADMIN_PATH, icon: Contact, matchPrefix: SAVER_ADMIN_PATH },
           { key: 'admin-warmer', label: warmerStrings.menu.platform, path: WARMER_ADMIN_PATH, icon: Flame, matchPrefix: WARMER_ADMIN_PATH },
           { key: 'admin-plan-entitlements', label: s.links.planEntitlements, path: '/admin/plan-entitlements', icon: SlidersHorizontal },
         ]
