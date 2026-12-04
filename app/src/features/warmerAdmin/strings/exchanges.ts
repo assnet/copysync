@@ -62,7 +62,7 @@ export const warmerExchangesStrings = {
     status: 'Situação',
     progress: 'Mensagens',
     progressValue: (sent: number, turns: number) => `${n(sent)} de ${n(turns)}`,
-    progressHelp: 'Enviadas de um total planejado. Entre parênteses, quantas chegaram ao outro aparelho.',
+    progressHelp: 'Enviadas do total planejado e quantas chegaram ao outro número.',
     arrived: (received: number) => (received === 1 ? '1 chegou' : `${n(received)} chegaram`),
     startedAt: 'Começo',
     duration: 'Duração',
@@ -87,9 +87,7 @@ export const warmerExchangesStrings = {
     meta: (strategy: string, source: string) => `${strategy} · ${source}`,
     interrupted: 'Conversa interrompida',
     timeline: 'Linha do tempo da conversa',
-    turn: (turn: number) => `Mensagem ${turn}`,
     times: { planned: 'Planejada', sent: 'Enviada', delivered: 'Entregue', arrived: 'Chegou', read: 'Lida' },
-    sender: 'De',
   },
 } as const;
 
