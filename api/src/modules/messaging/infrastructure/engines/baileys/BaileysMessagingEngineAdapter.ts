@@ -74,6 +74,7 @@ import {
   translateSendError,
   translateTextSendError,
   translateMediaSendError,
+  translateSendRejection,
 } from './BaileysErrorTranslator';
 import { normalizeGroupMembers } from './group/normalizeGroupMembers';
 import { resolveLocalLidPhones } from './group/resolveLocalLidPhones';
@@ -1338,9 +1339,20 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
         baileysLogger.error({ err, sessionId }, 'Unhandled connection.update error');
       }
     });
+    const emitRejection = (
+      key: proto.IMessageKey | null | undefined, status: number | null | undefined, stubParameters?: string[] | null,
+    ): void => {
+      if (status !== 0 || !key?.fromMe || !key.id) return;
+      internalEventBus.emit('MESSAGE_FAILED', {
+        type: 'MESSAGE_FAILED', sessionId, tenantId, messageId: key.id, ...translateSendRejection(stubParameters),
+      });
+    };
+
     // ── Incoming messages ──────────────────────────────────────────────────
     listen('messages.upsert', async ({ messages, type }) => {
       if (isStale()) return;
+      // Recusa que chega enquanto a lib ainda segura o eco do envio vem fundida nele, sem `messages.update`.
+      for (const { key, status, messageStubParameters } of messages) emitRejection(key, status, messageStubParameters);
       try {
         // 'notify' = mensagem em tempo real.
         // 'append' = entrega offline: mensagens que chegaram enquanto a sessão estava
@@ -1475,9 +1487,11 @@ export class BaileysMessagingEngineAdapter implements IMessagingEngine, ISession
     //   status 3 (DELIVERY_ACK) → recipient device received it → DELIVERED
     //   status 4 (READ)         → recipient read it            → READ
     //   status 5 (PLAYED)       → recipient played audio/video → READ
+    //   status 0 (ERROR)        → server rejected it           → FAILED (ver translateSendRejection)
     listen('messages.update', (updates) => {
       if (isStale()) return;
       for (const { key, update } of updates) {
+        emitRejection(key, update.status, update.messageStubParameters);
         if (!key.fromMe || !key.id || !update.status) continue;
 
         const status = update.status as number;

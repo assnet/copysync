@@ -54,9 +54,53 @@ const received = (messageId: string, over: { receivedAt?: Date; nextDueAt?: Date
     restUntil: { sender: at(600), recipient: at(900) }, ...over,
   });
 
+const rejectInput = (a: WarmerNumber, externalMessageId: string) => ({
+  senderSessionId: a.sessionId, externalMessageId, errorCode: 'ACCOUNT_RESTRICTED',
+  abortReason: WarmerAbortReason.SEND_FAILED, nextPlanAt: at(600), now: at(8), dayKey: DAY,
+});
+
 const failInput = (job: WarmerSendJob) => ({
   messageId: job.message.id, claimToken: job.message.claimToken, outcome: 'FAILED' as const, errorCode: 'MESSAGE_SEND_FAILED', rateLimited: false,
   abortReason: WarmerAbortReason.SEND_FAILED, nextPlanAt: at(600), now: at(5), dayKey: DAY, breaker: keep,
+});
+
+describe('recusa do canal depois do envio', () => {
+  it('turno enviado vira falha, a conversa termina e o envio sai do diário; repetida não conta de novo', async () => {
+    const { a, b, dialogue } = await pairOf();
+    const job = (await queue.claimDueSend(fx.worker1, now))!;
+    await sent(job, 'wa-rej-1');
+    expect(await queue.rejectSent({ ...rejectInput(a, 'wa-rej-1'), senderSessionId: b.sessionId })).toBeNull();
+    expect(await queue.rejectSent(rejectInput(a, 'wa-rej-1'))).toEqual({ senderId: a.id });
+    expect(await queue.rejectSent(rejectInput(a, 'wa-rej-1'))).toBeNull();
+
+    expect(await messageOf(dialogue.id, 0)).toMatchObject({ status: 'FAILED', errorCode: 'ACCOUNT_RESTRICTED', sentAt: null });
+    expect(await messageOf(dialogue.id, 1)).toMatchObject({ status: 'SKIPPED' });
+    expect(await prisma.warmerDialogue.findUniqueOrThrow({ where: { id: dialogue.id } })).toMatchObject({ status: 'ABORTED', abortReason: 'SEND_FAILED' });
+    expect(await daily.find(a.id, DAY)).toMatchObject({ sent: 0, failed: 1 });
+    expect((await fx.numbers.findByIdForPlatform(b.id))!.nextPlanAt).toEqual(at(600));
+    await releaseAll();
+  });
+
+  it('mídia recusada antes da confirmação: falha sem mexer em sent, e a confirmação tardia não a ressuscita', async () => {
+    const { a, dialogue } = await pairOf();
+    const job = (await queue.claimDueSend(fx.worker1, now))!;
+    await queue.attachExternalId(job.message.id, job.message.claimToken, 'wa-rej-2');
+    expect(await queue.rejectSent(rejectInput(a, 'wa-rej-2'))).toEqual({ senderId: a.id });
+    expect(await sent(job, 'wa-rej-2')).toBeNull();
+    expect(await messageOf(dialogue.id, 0)).toMatchObject({ status: 'FAILED' });
+    expect(await daily.find(a.id, DAY)).toMatchObject({ sent: 0, failed: 1 });
+    await releaseAll();
+  });
+
+  it('mensagem que chegou não vira recusada', async () => {
+    const { a, dialogue } = await pairOf();
+    const job = (await queue.claimDueSend(fx.worker1, now))!;
+    await sent(job, 'wa-rej-3');
+    await received(job.message.id);
+    expect(await queue.rejectSent(rejectInput(a, 'wa-rej-3'))).toBeNull();
+    expect(await messageOf(dialogue.id, 0)).toMatchObject({ status: 'SENT' });
+    await releaseAll();
+  });
 });
 
 /** Cada teste drena só os próprios workers: os anteriores ficam sem lease. */

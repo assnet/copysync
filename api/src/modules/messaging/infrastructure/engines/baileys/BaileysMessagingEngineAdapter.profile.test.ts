@@ -75,7 +75,7 @@ async function open(profileOf?: ISessionProfileReader['profileOf']) {
 }
 const warmer = async () => SessionIngestionMode.WARMER;
 
-function events(type: 'MESSAGE_RECEIVED' | 'MESSAGE_DELIVERED' | 'MESSAGE_READ') {
+function events(type: 'MESSAGE_RECEIVED' | 'MESSAGE_DELIVERED' | 'MESSAGE_READ' | 'MESSAGE_FAILED') {
   const out: Array<Record<string, unknown>> = [];
   internalEventBus.on(type, (e) => { out.push(e as unknown as Record<string, unknown>); });
   return out;
@@ -89,7 +89,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
-  for (const t of ['MESSAGE_RECEIVED', 'MESSAGE_DELIVERED', 'MESSAGE_READ']) internalEventBus.removeAllListeners(t);
+  for (const t of ['MESSAGE_RECEIVED', 'MESSAGE_DELIVERED', 'MESSAGE_READ', 'MESSAGE_FAILED']) internalEventBus.removeAllListeners(t);
 });
 
 describe('abertura do socket — sessão completa', () => {
@@ -165,6 +165,38 @@ describe('abertura do socket — sessão só de aquecimento', () => {
     await sock.handlers['messages.update']([{ key, update: { status: 3 } }, { key, update: { status: 4 } }]);
     expect(delivered).toEqual([{ type: 'MESSAGE_DELIVERED', sessionId: S, tenantId: T, messageId: 'OUT1' }]);
     expect(read).toEqual([{ type: 'MESSAGE_READ', sessionId: S, tenantId: T, messageId: 'OUT1' }]);
+  });
+
+  it('recusa do servidor vira MESSAGE_FAILED com o código; só 463 aponta para a conta', async () => {
+    const { sock } = await open(warmer);
+    const failed = events('MESSAGE_FAILED');
+    const key = (id: string, fromMe = true) => ({ remoteJid: '777@lid', id, fromMe });
+    const rejected = (...messageStubParameters: string[]) => ({ status: 0, messageStubParameters });
+    await sock.handlers['messages.update']([
+      { key: key('R1'), update: rejected('463', 'Your account has been restricted') },
+      { key: key('R2'), update: rejected('479') },
+      { key: key('R3'), update: rejected('403') },
+      { key: key('R4'), update: { status: 0 } },
+      { key: key('OK'), update: { status: 2 } },
+      { key: key('IN', false), update: rejected('463') },
+    ]);
+    const base = { type: 'MESSAGE_FAILED', sessionId: S, tenantId: T };
+    expect(failed).toEqual([
+      { ...base, messageId: 'R1', reason: 'ACCOUNT_RESTRICTED', errorCode: '463' },
+      { ...base, messageId: 'R2', reason: 'REJECTED', errorCode: '479' },
+      { ...base, messageId: 'R3', reason: 'REJECTED', errorCode: '403' },
+      { ...base, messageId: 'R4', reason: 'REJECTED' },
+    ]);
+  });
+
+  it('recusa fundida no eco do próprio envio também vira MESSAGE_FAILED', async () => {
+    const { sock } = await open(warmer);
+    const failed = events('MESSAGE_FAILED');
+    const echo = { key: { remoteJid: '777@lid', id: 'E1', fromMe: true }, message: { conversation: 'oi' } };
+    await sock.handlers['messages.upsert']({ type: 'append', messages: [{ ...echo, status: 1 }] });
+    expect(failed).toEqual([]);
+    await sock.handlers['messages.upsert']({ type: 'append', messages: [{ ...echo, status: 0, messageStubParameters: ['463'] }] });
+    expect(failed).toMatchObject([{ messageId: 'E1', reason: 'ACCOUNT_RESTRICTED' }]);
   });
 
   it('ao conectar busca o nome do perfil só quando falta; falha não derruba a sessão', async () => {

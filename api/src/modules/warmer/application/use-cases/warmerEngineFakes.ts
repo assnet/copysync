@@ -9,6 +9,7 @@ import type {
   ConfirmWarmerSentInput,
   FailWarmerSendInput,
   FindWarmerInboundInput,
+  RejectWarmerSentInput,
   WarmerReceiptInput,
   WarmerReceivedOutcome,
   WarmerSendJob,
@@ -396,6 +397,20 @@ export function queueFake(world: WarmerWorld) {
       if (dialogue.status === WarmerDialogueStatus.RUNNING) world.abort([dialogue], input.abortReason, input.now, input.nextPlanAt);
       if (input.outcome === 'FAILED') world.bump(m.senderId, input.dayKey, { failed: 1, rateLimited: input.rateLimited ? 1 : 0 });
       return world.applyBreaker(m.senderId, input.now, input.breaker);
+    },
+    rejectSent: async (input: RejectWarmerSentInput) => {
+      const m = world.messages.find(
+        (x) =>
+          x.senderSessionId === input.senderSessionId && x.externalMessageId === input.externalMessageId && !arrived(x) &&
+          (isSent(x) || x.status === WarmerMessageStatus.SENDING),
+      );
+      if (!m) return null;
+      if (isSent(m)) world.bump(m.senderId, input.dayKey, { sent: -1 });
+      world.bump(m.senderId, input.dayKey, { failed: 1 });
+      Object.assign(m, { status: WarmerMessageStatus.FAILED, errorCode: input.errorCode, sentAt: null });
+      const dialogue = dialogueOf(m);
+      if (dialogue.status === WarmerDialogueStatus.RUNNING) world.abort([dialogue], input.abortReason, input.now, input.nextPlanAt);
+      return { senderId: m.senderId };
     },
     claimDueRead: async (workerId: string, now: Date, limit: number) =>
       world.messages

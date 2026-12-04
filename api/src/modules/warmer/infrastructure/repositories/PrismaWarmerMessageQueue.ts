@@ -8,6 +8,7 @@ import type {
   FailWarmerSendInput,
   FindWarmerInboundInput,
   IWarmerMessageQueue,
+  RejectWarmerSentInput,
   WarmerInboundMatch,
   WarmerReadJob,
   WarmerReceiptInput,
@@ -15,6 +16,7 @@ import type {
   WarmerSendJob,
 } from '../../domain/contracts/IWarmerMessageQueue';
 import type { WarmerBreakerOutcome } from '../../domain/contracts/IWarmerNumberRepository';
+import { warmerDayKey } from '../../domain/services/activeWindow';
 import { PrismaWarmerMapper } from '../mappers/PrismaWarmerMapper';
 import { abortDialogues, applyBreaker, bumpDaily, liveSessionSql, lockNumbers, restUntil, ts, type Tx } from './warmerTx';
 
@@ -134,6 +136,28 @@ export class PrismaWarmerMessageQueue implements IWarmerMessageQueue {
       if (delta.failed || delta.rateLimited) await bumpDaily(tx, claim.senderId, dayKey, delta);
       const sender = await tx.warmerNumber.findUniqueOrThrow({ where: { id: claim.senderId } });
       return applyBreaker(tx, sender, now, input.breaker);
+    });
+  }
+
+  async rejectSent(input: RejectWarmerSentInput): Promise<{ senderId: string } | null> {
+    const { senderSessionId, externalMessageId, errorCode, abortReason, nextPlanAt, now, dayKey } = input;
+    const where = { senderSessionId, externalMessageId, status: { in: [SENDING, SENT] }, deliveredAt: null };
+    return this.prisma.$transaction(async (tx) => {
+      const found = await tx.warmerMessage.findFirst({ where, select: { senderId: true, recipientId: true } });
+      if (!found) return null;
+      await lockNumbers(tx, [found.senderId, found.recipientId]);
+      // Relido com a trava: a confirmação do envio pode ter vencido no meio e já contado em `sent`.
+      const message = await tx.warmerMessage.findFirst({ where });
+      if (!message) return null;
+      const { count } = await tx.warmerMessage.updateMany({
+        where: { ...where, id: message.id },
+        data: { status: FAILED, errorCode, sentAt: null },
+      });
+      if (count === 0) return null;
+      await this.abortIfRunning(tx, message.dialogueId, { reason: abortReason, now, nextPlanAt });
+      if (message.sentAt) await bumpDaily(tx, message.senderId, warmerDayKey(message.sentAt), { sent: -1 });
+      await bumpDaily(tx, message.senderId, dayKey, { failed: 1 });
+      return { senderId: message.senderId };
     });
   }
 

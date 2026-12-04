@@ -1,4 +1,5 @@
 import type { IAuditLogRepository } from '../../../../shared/audit/IAuditLogRepository';
+import { MESSAGE_REJECTION_REASONS } from '../../../../shared/events/InternalMessagingEvent';
 import { logger } from '../../../../shared/logger/logger';
 import type { IWarmerDailyRepository } from '../../domain/contracts/IWarmerDailyRepository';
 import type { IWarmerEngineSettingsProvider } from '../../domain/contracts/IWarmerEngineSettingsProvider';
@@ -15,7 +16,11 @@ import { drawRestUntil } from './warmerSchedule';
  * Recusas que apontam para o número. Tempo esgotado, queda de conexão, engine ocupada e falha de mídia (arquivo ou
  * upload) são do ambiente: contam no disjuntor, nunca como recusa.
  */
-const REJECTION_CODES: ReadonlySet<string> = new Set(['MESSAGE_SEND_FAILED', 'FORBIDDEN']);
+const REJECTION_CODES: ReadonlySet<string> = new Set([
+  'MESSAGE_SEND_FAILED',
+  'FORBIDDEN',
+  MESSAGE_REJECTION_REASONS.ACCOUNT_RESTRICTED,
+]);
 const REJECTION_LOOKBACK_MS = 24 * 60 * 60_000;
 /** Falhas passageiras no meio da sequência não escondem as recusas. */
 const REJECTION_SCAN_LIMIT = 50;

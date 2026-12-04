@@ -9,7 +9,6 @@ import {
   WarmerAbortReason,
   WarmerBreakerState,
   WarmerMessageKind,
-  WarmerNotificationKind,
   WarmerNumberStatus,
 } from '../../domain/enums/WarmerEnums';
 import { isWithinActiveWindow, warmerDayKey } from '../../domain/services/activeWindow';
@@ -19,6 +18,7 @@ import { drawBetween, type Rng } from '../../domain/services/humanTiming';
 import type { IWarmerNotificationTrigger } from '../ports/IWarmerNotificationTrigger';
 import type { IWarmerOutboundMediaResolver, ResolvedWarmerMedia } from '../ports/IWarmerOutboundMediaResolver';
 import type { DetectWarmerRestrictionUseCase } from './DetectWarmerRestrictionUseCase';
+import { protectFailedSender } from './protectFailedSender';
 import { drawRestUntil, intoActiveWindow } from './warmerSchedule';
 
 /** O WhatsApp apaga o "digitando" em ~10 s. */
@@ -265,32 +265,10 @@ export class ExecuteDueWarmerSendUseCase {
         outcome === 'SKIPPED' ? b : nextBreaker(b, { type: rateLimited ? 'RATE_LIMITED' : 'SEND_FAILED' }, now, settings.breaker),
     });
     if (!closed) return 'LOST';
-    if (outcome === 'FAILED') await this.protect(job.sender, closed.opened, { errorCode, rateLimited }, now);
+    if (outcome === 'FAILED') {
+      await protectFailedSender({ ...this.deps, log: this.log }, job.sender, closed.opened, { errorCode, rateLimited }, now);
+    }
     return outcome;
-  }
-
-  /** Restrição tem aviso próprio: o de disjuntor só sai se ela não foi detectada. */
-  private async protect(
-    sender: WarmerNumber,
-    breakerOpened: boolean,
-    failure: { errorCode: string; rateLimited: boolean },
-    now: Date,
-  ): Promise<void> {
-    let restricted = false;
-    try {
-      restricted = await this.deps.detectRestriction.execute({ numberId: sender.id, cause: { type: 'SEND_FAILED', ...failure }, now });
-    } catch (err) {
-      this.log.error({ err, numberId: sender.id }, 'warmer: falha ao avaliar restrição');
-    }
-    if (breakerOpened && !restricted) {
-      this.deps.notifications.notify({
-        kind: WarmerNotificationKind.PAUSED,
-        numberId: sender.id,
-        tenantId: sender.tenantId,
-        sessionId: sender.sessionId,
-        at: now,
-      });
-    }
   }
 }
 

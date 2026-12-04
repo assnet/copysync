@@ -5,6 +5,7 @@
  * Nothing outside infrastructure/engines/baileys should ever deal with raw Baileys errors.
  */
 import { DisconnectReason } from '@whiskeysockets/baileys';
+import { MESSAGE_REJECTION_REASONS, type MessageRejectionReason } from '../../../../../shared/events/InternalMessagingEvent';
 import { AppError } from '../../../../../shared/errors/AppError';
 import {
   EngineNotReadyError,
@@ -229,6 +230,30 @@ export function translateSendError(err: unknown, reason: string): AppError {
     return translated;
   }
   return new MessageSendFailedError(reason);
+}
+
+/**
+ * Recusa de mensagem pelo servidor. O `sendMessage` resolve quando o quadro sai do socket, sem esperar resposta; a
+ * recusa vem depois, no `<ack class="message" error="…">`, e a lib a entrega em `messages.update` com `status` ERROR (0)
+ * e o código em `messageStubParameters[0]` (`handleBadAck`, Socket/messages-recv.js).
+ *
+ * Confirmados no fonte da 7.0.0-rc14 (Utils/decode-wa-message.js, `SERVER_ERROR_CODES`):
+ * - 463: conta restringida para iniciar conversa, ou falta do token de privacidade do contato ("usually means the
+ *   account is restricted"). É o único que aponta para a conta; por admitir outra causa, um só não basta como prova.
+ * - 479: mensagem malformada ou sessão de aparelho desatualizada. Não é a conta.
+ *
+ * Só conhecimento comum, sem tratamento na lib: 400, 401, 403, 421, 429, 475. Valem como recusa comum, nunca como
+ * restrição, até haver caso real registrado. (487 a 552 são os que o cliente manda ao servidor.)
+ */
+export function translateSendRejection(stubParameters: readonly (string | null)[] | null | undefined): {
+  reason: MessageRejectionReason;
+  errorCode?: string;
+} {
+  const code = stubParameters?.[0];
+  return {
+    reason: code === '463' ? MESSAGE_REJECTION_REASONS.ACCOUNT_RESTRICTED : MESSAGE_REJECTION_REASONS.REJECTED,
+    ...(code && /^\d{3}$/.test(code) ? { errorCode: code } : {}),
+  };
 }
 
 /**

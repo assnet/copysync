@@ -46,6 +46,17 @@ export interface FailWarmerSendInput {
   breaker: WarmerBreakerTransition;
 }
 
+export interface RejectWarmerSentInput {
+  senderSessionId: string;
+  externalMessageId: string;
+  errorCode: string;
+  abortReason: WarmerAbortReason;
+  /** Descanso mínimo dos dois lados. */
+  nextPlanAt: Date;
+  now: Date;
+  dayKey: string;
+}
+
 export interface FindWarmerInboundInput {
   recipientSessionId: string;
   senderPhone: string;
@@ -120,6 +131,11 @@ export interface IWarmerMessageQueue {
   confirmSent(input: ConfirmWarmerSentInput): Promise<WarmerBreakerOutcome | null>;
   /** `FAILED`/`SKIPPED` + conversa encerrada + diário + disjuntor. null = o claim não é mais meu. */
   failSend(input: FailWarmerSendInput): Promise<WarmerBreakerOutcome | null>;
+  /**
+   * O canal recusou depois de aceitar: `FAILED` + conversa encerrada + diário (sai de `sent`, entra em `failed`).
+   * Devolve quem enviou. null = id desconhecido, turno já encerrado ou mensagem que chegou.
+   */
+  rejectSent(input: RejectWarmerSentInput): Promise<{ senderId: string } | null>;
 
   /** Lidos vencidos de sessões com lease vivo de `workerId`. */
   claimDueRead(workerId: string, now: Date, limit: number): Promise<WarmerReadJob[]>;
