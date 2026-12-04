@@ -87,8 +87,8 @@ export default function NumbersTab() {
   };
 
   const filtered = Object.values(query).some(Boolean);
-  /** O próprio estado vazio traz o botão de liberar. */
-  const isEmpty = list.items.length === 0 && !filtered && !list.loading && !list.error;
+  /** Sem número nenhum quem traz o botão é o estado vazio; até a lista responder ele não aparece, para não mudar de lugar. */
+  const releaseOnTop = list.items.length > 0 || filtered || list.error !== null;
   const onAction = (number: WarmerAdminNumber, action: WarmerNumberAction) => setPending({ number, action });
   const copy = pending && {
     ...s.actions[pending.action],
@@ -98,7 +98,7 @@ export default function NumbersTab() {
   return (
     <Stack gap={3} sx={{ minWidth: 0 }}>
       <Stack gap={2} sx={{ minWidth: 0 }}>
-        {!isEmpty && <Box sx={{ display: 'flex', justifyContent: { sm: 'flex-end' }, '& > *': { flex: { xs: 1, sm: 'none' } } }}>{releaseButton}</Box>}
+        {releaseOnTop && <Box sx={{ display: 'flex', justifyContent: { sm: 'flex-end' }, '& > *': { flex: { xs: 1, sm: 'none' } } }}>{releaseButton}</Box>}
         <NumbersFilters value={filters} onChange={changeFilters} />
         <CursorListFrame
           list={list}
