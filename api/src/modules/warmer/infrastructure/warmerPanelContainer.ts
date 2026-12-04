@@ -21,6 +21,7 @@ import {
 } from '../application/use-cases/WarmerAdminReadUseCases';
 import { GetWarmerEngineSettingsUseCase, UpdateWarmerEngineSettingsUseCase } from '../application/use-cases/WarmerEngineSettingsUseCases';
 import { GetWarmerExtraNumbersUseCase, SetWarmerExtraNumbersUseCase } from '../application/use-cases/WarmerExtraNumbersUseCases';
+import { SearchWarmerTenantsUseCase } from '../application/use-cases/SearchWarmerTenantsUseCase';
 import { WarmerMediaAssetUseCases } from '../application/use-cases/WarmerMediaAssetUseCases';
 import {
   EnableWarmerNumberUseCase,
@@ -30,6 +31,7 @@ import {
 } from '../application/use-cases/WarmerNumberUseCases';
 import { WarmerScriptUseCases } from '../application/use-cases/WarmerScriptUseCases';
 import { PrismaWarmerExtraNumbersStore } from './adapters/PrismaWarmerExtraNumbersStore';
+import { PrismaWarmerTenantSearch } from './adapters/PrismaWarmerTenantSearch';
 import { warmerPeerSuppression } from './suppression/warmerSuppressionContainer';
 import { warmerContainer } from './warmerContainer';
 
@@ -92,6 +94,7 @@ const getExchange = lazy(() => new GetWarmerExchangeUseCase(deps()));
 const getSettings = lazy(() => new GetWarmerEngineSettingsUseCase(deps().settings));
 const updateSettings = lazy(() => new UpdateWarmerEngineSettingsUseCase(deps().settings, deps().audit, warmerContainer.settingsProvider));
 const extraNumbersDeps = lazy(() => ({ ...deps(), store: new PrismaWarmerExtraNumbersStore(prisma) }));
+const searchTenants = lazy(() => new SearchWarmerTenantsUseCase(new PrismaWarmerTenantSearch(prisma)));
 const getExtraNumbers = lazy(() => new GetWarmerExtraNumbersUseCase(extraNumbersDeps()));
 const setExtraNumbers = lazy(() => new SetWarmerExtraNumbersUseCase(extraNumbersDeps()));
 const scripts = lazy(() => new WarmerScriptUseCases(warmerContainer.scripts, deps().settings, deps().audit));
@@ -116,6 +119,7 @@ export const warmerPlatformUseCases = {
   get getExchange(): GetWarmerExchangeUseCase { return getExchange(); },
   get getSettings(): GetWarmerEngineSettingsUseCase { return getSettings(); },
   get updateSettings(): UpdateWarmerEngineSettingsUseCase { return updateSettings(); },
+  get searchTenants(): SearchWarmerTenantsUseCase { return searchTenants(); },
   get getExtraNumbers(): GetWarmerExtraNumbersUseCase { return getExtraNumbers(); },
   get setExtraNumbers(): SetWarmerExtraNumbersUseCase { return setExtraNumbers(); },
   get scripts(): WarmerScriptUseCases { return scripts(); },

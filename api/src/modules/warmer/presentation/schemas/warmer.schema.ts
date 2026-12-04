@@ -57,6 +57,7 @@ export const dedicatedSessionResponse = envelope(object({ sessionId: string, nam
 // ── Super admin ──────────────────────────────────────────────────────────────
 
 export const tenantParams = object({ tenantId: id }, ['tenantId']);
+export const tenantsQuery = object({ search: { type: 'string', maxLength: 100 } }, ['search']);
 export const numbersQuery = object({
   tenantId: id,
   status: { type: 'string', enum: Object.values(WarmerNumberStatus) },

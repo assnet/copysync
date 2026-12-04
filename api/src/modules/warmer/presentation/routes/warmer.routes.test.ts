@@ -133,7 +133,7 @@ describe('rotas do super admin', () => {
       ['GET', '/admin/warmer/numbers/n1'], ['POST', '/admin/warmer/numbers/n1/actions', { action: 'PAUSE' }],
       ['GET', '/admin/warmer/restrictions'], ['GET', '/admin/warmer/exchanges'], ['GET', '/admin/warmer/exchanges/d1'],
       ['GET', '/admin/warmer/settings'], ['PUT', '/admin/warmer/settings', { settings: {}, expectedUpdatedAt: null }],
-      ['GET', '/admin/warmer/tenants/t1/extra-numbers'], ['PUT', '/admin/warmer/tenants/t1/extra-numbers', { extraNumbers: 1 }],
+      ['GET', '/admin/warmer/tenants?search=loja'], ['GET', '/admin/warmer/tenants/t1/extra-numbers'], ['PUT', '/admin/warmer/tenants/t1/extra-numbers', { extraNumbers: 1 }],
       ['GET', '/admin/warmer/scripts'], ['POST', '/admin/warmer/scripts', { title: 'x', turns: [] }],
       ['PATCH', '/admin/warmer/scripts/s1', { enabled: false }], ['GET', '/admin/warmer/media'],
       ['POST', '/admin/warmer/media', { uploadId: 'u', kind: 'IMAGE' }], ['PATCH', '/admin/warmer/media/m1', { enabled: false }],

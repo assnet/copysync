@@ -5,6 +5,7 @@ import type {
   WarmerAdminNumberPage, WarmerAdminOverview, WarmerExchangeDetail, WarmerExchangeFilters, WarmerExchangeMap,
   WarmerExchangePage, WarmerMapWindow, WarmerMediaAsset, WarmerMediaKind, WarmerNumberAction, WarmerNumberFilters,
   WarmerRestrictionFilters, WarmerRestrictionPage, WarmerScript, WarmerSettingsResponse, WarmerTenantExtraNumbers,
+  WarmerTenantMatch,
 } from '@/features/warmerAdmin/types';
 
 const BASE = '/admin/warmer';
@@ -74,6 +75,11 @@ export const adminWarmerService = {
   async updateSettings(input: UpdateWarmerSettingsInput): Promise<WarmerSettingsResponse> {
     const res = await apiClient.put<ApiSuccess<WarmerSettingsResponse>>(`${BASE}/settings`, input);
     return res.data.data;
+  },
+
+  /** Até 20 contas por trecho do nome ou do endereço; menos de 2 letras = 400. */
+  async searchTenants(search: string): Promise<WarmerTenantMatch[]> {
+    return (await get<{ items: WarmerTenantMatch[] }>('/tenants', { search: search.trim().slice(0, 100) })).items;
   },
 
   getExtraNumbers(tenantId: string): Promise<WarmerTenantExtraNumbers> {

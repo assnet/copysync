@@ -7,7 +7,7 @@ import { PrivacyProvider } from '@/features/privacy';
 
 const svc = vi.hoisted(() => ({
   listNumbers: vi.fn(), getNumber: vi.fn(), runNumberAction: vi.fn(), listRestrictions: vi.fn(), listExchanges: vi.fn(),
-  getExtraNumbers: vi.fn(), setExtraNumbers: vi.fn(), setTenantPlan: vi.fn(),
+  getExtraNumbers: vi.fn(), setExtraNumbers: vi.fn(), setTenantPlan: vi.fn(), searchTenants: vi.fn(),
 }));
 const tenant = vi.hoisted(() => ({ activeTenantId: 't1', tenants: [{ id: 't1', name: 'Loja Azul' }, { id: 't2', name: 'Loja Verde' }], loadTenants: vi.fn() }));
 vi.mock('@/contexts/TenantContext', () => ({ useTenant: () => tenant }));
@@ -25,7 +25,7 @@ const tab = (path = '/admin/warmer/numbers') =>
   renderWithTheme(<PrivacyProvider><MemoryRouter initialEntries={[path]}><NumbersTab /></MemoryRouter></PrivacyProvider>);
 const rows = () => screen.queryAllByTestId('warmer-number-row');
 const page = (items: unknown[], nextCursor: string | null = null) => ({ items, nextCursor });
-const access = (over = {}) => ({ tenantId: 't1', productActive: true, planNumbers: 5, extraNumbers: 0, slots: { used: 2, limit: 5 }, ...over });
+const access = (over = {}) => ({ tenantId: 't1', tenantName: 'Loja Azul', productActive: true, planSlug: 'WARMER_PRO', planNumbers: 5, extraNumbers: 0, slots: { used: 2, limit: 5 }, ...over });
 const NO_FILTER = { tenantId: '', status: '', pauseReason: '', breakerState: '', search: '' };
 
 beforeEach(() => {
@@ -124,7 +124,7 @@ describe('NumbersTab', () => {
 
   it('estado vazio leva a liberar a conta ativa', async () => {
     svc.listNumbers.mockResolvedValue(page([]));
-    svc.getExtraNumbers.mockResolvedValue(access({ productActive: false, planNumbers: 0, extraNumbers: 0, slots: { used: 0, limit: 0 } }));
+    svc.getExtraNumbers.mockResolvedValue(access({ productActive: false, planSlug: null, planNumbers: 0, extraNumbers: 0, slots: { used: 0, limit: 0 } }));
     const user = userEvent.setup();
     tab();
     await user.click(await screen.findByRole('button', { name: r.open }));
@@ -141,7 +141,7 @@ describe('NumbersTab', () => {
   });
 
   it('conta já liberada: só os extras mudam, com aviso de vaga faltando', async () => {
-    svc.getExtraNumbers.mockResolvedValue(access({ planNumbers: 1, extraNumbers: 3, slots: { used: 3, limit: 4 } }));
+    svc.getExtraNumbers.mockResolvedValue(access({ planSlug: 'WARMER_LITE', planNumbers: 1, extraNumbers: 3, slots: { used: 3, limit: 4 } }));
     const user = userEvent.setup();
     tab();
     await user.click(await screen.findByRole('button', { name: s.table.menu }));
@@ -172,16 +172,37 @@ describe('NumbersTab', () => {
     expect(await screen.findByText(r.done.suspended)).toBeInTheDocument();
   });
 
-  it('aceita o id de uma conta fora da lista e explica quando não existe', async () => {
-    svc.getExtraNumbers.mockResolvedValueOnce(access()).mockRejectedValueOnce({ status: 404, code: 'NOT_FOUND' });
+  it('acha qualquer conta pelo nome e usa o plano gravado, não as vagas', async () => {
+    const match = { id: 't9', name: 'Loja Rosa', slug: 'loja-rosa', status: 'ACTIVE', productActive: true, planSlug: 'WARMER_MAX' };
+    svc.searchTenants.mockResolvedValue([match]);
+    svc.getExtraNumbers.mockImplementation(async (id: string) =>
+      (id === 't9' ? access({ tenantId: 't9', tenantName: 'Loja Rosa', planSlug: 'WARMER_MAX', planNumbers: 5 }) : access()));
     const user = userEvent.setup();
     tab(WARMER_RELEASE_PATH);
     const field = await screen.findByRole('combobox', { name: r.tenant });
     await screen.findByRole('button', { name: r.suspend });
     await user.clear(field);
-    await user.type(field, 'cm-outra{Enter}');
-    expect(await screen.findByText(r.notFound)).toBeInTheDocument();
-    expect(svc.getExtraNumbers).toHaveBeenLastCalledWith('cm-outra');
-    expect(screen.queryByRole('button', { name: r.suspend })).not.toBeInTheDocument();
+    await user.type(field, 'rosa');
+    const option = await screen.findByRole('option', { name: /Loja Rosa/ });
+    expect(option).toHaveTextContent('loja-rosa · Liberado · MAX');
+    expect(svc.searchTenants.mock.calls).toEqual([['rosa']]);
+    await user.click(option);
+    expect(await screen.findByRole('button', { name: r.planOption('MAX', 15), pressed: true })).toBeInTheDocument();
+    expect(svc.getExtraNumbers).toHaveBeenLastCalledWith('t9');
+    expect(field).toHaveValue('Loja Rosa');
+  });
+
+  it('busca sem resultado e busca com falha dizem o que houve', async () => {
+    svc.getExtraNumbers.mockResolvedValue(access());
+    svc.searchTenants.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('rede'));
+    const user = userEvent.setup();
+    tab(WARMER_RELEASE_PATH);
+    const field = await screen.findByRole('combobox', { name: r.tenant });
+    await screen.findByRole('button', { name: r.suspend });
+    await user.clear(field);
+    await user.type(field, 'zz');
+    expect(await screen.findByText(r.searchNone)).toBeInTheDocument();
+    await user.type(field, 'z');
+    expect(await screen.findByText(r.searchFailed)).toBeInTheDocument();
   });
 });

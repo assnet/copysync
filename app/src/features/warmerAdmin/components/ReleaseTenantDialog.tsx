@@ -9,21 +9,23 @@ import { Blurred, useBlur } from '@/features/privacy';
 import { WARMER_PLAN_CATALOG } from '@/features/warmer/plans/catalog';
 import { adminWarmerService } from '@/services/adminWarmer.service';
 import { warmerErrorMessage } from '../errors';
+import { useServerSearch } from '../hooks/useServerSearch';
 import { useWarmerResource } from '../hooks/useWarmerResource';
-import { parseExtras, planByNumbers, type WarmerPlanSlug } from '../releaseRules';
+import { parseExtras, planBySlug, type WarmerPlanSlug } from '../releaseRules';
 import { warmerAdminStrings } from '../strings';
 import { warmerReleaseStrings as s } from '../strings/release';
 import { warmerSharedStrings } from '../strings/shared';
 import { formatCount } from '../tabFormat';
-import type { WarmerTenantExtraNumbers } from '../types';
+import type { WarmerTenantExtraNumbers, WarmerTenantMatch } from '../types';
 
-interface TenantOption {
-  id: string;
-  /** `null` = escolhida pelo id, sem nome conhecido. */
-  name: string | null;
+/** Só o resultado da busca traz endereço, situação e plano. */
+type TenantOption = Pick<WarmerTenantMatch, 'id' | 'name'> & Partial<WarmerTenantMatch>;
+
+function optionDetail({ status, productActive, planSlug }: TenantOption): string | null {
+  if (status === 'SUSPENDED' || status === 'CANCELLED') return s.accountStatus[status];
+  if (productActive === undefined) return null;
+  return productActive ? [s.active, planBySlug(planSlug ?? null)?.name].filter(Boolean).join(' · ') : s.inactive;
 }
-
-const optionLabel = ({ id, name }: TenantOption) => name ?? s.byId(id);
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
@@ -44,7 +46,7 @@ interface FormProps {
 
 /** Monte com `key` da conta: escolhas de uma nunca valem para outra. */
 function ReleaseForm({ tenantId, view, onDone, onReload, onClose }: FormProps) {
-  const current = planByNumbers(view.planNumbers);
+  const current = planBySlug(view.planSlug);
   const [plan, setPlan] = useState<WarmerPlanSlug | null>(current?.planSlug ?? null);
   const [extrasText, setExtrasText] = useState(String(view.extraNumbers));
   const [saving, setSaving] = useState(false);
@@ -52,9 +54,10 @@ function ReleaseForm({ tenantId, view, onDone, onReload, onClose }: FormProps) {
   const [error, setError] = useState<string | null>(null);
 
   const extras = parseExtras(extrasText);
-  const planNumbers = WARMER_PLAN_CATALOG.find((p) => p.planSlug === plan)?.numbers ?? view.planNumbers;
-  const total = extras === null ? null : planNumbers + extras;
   const planChanged = plan !== null && (!view.productActive || plan !== current?.planSlug);
+  // Sem trocar o plano valem as vagas gravadas: o super admin pode ter editado o limite dele.
+  const planNumbers = planChanged ? planBySlug(plan)?.numbers ?? view.planNumbers : view.planNumbers;
+  const total = extras === null ? null : planNumbers + extras;
   const changed = planChanged || extras !== view.extraNumbers;
   const canSave = !saving && extras !== null && changed && (view.productActive || plan !== null);
 
@@ -192,27 +195,52 @@ export function ReleaseTenantDialog({ tenantId, tenantName, onSelect, onDone, on
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
   const blurTenant = useBlur('warmerAdmin.tenantName');
   const { tenants } = useTenant();
+  /** Nome da recém-escolhida, até os dados dela chegarem. */
+  const [picked, setPicked] = useState<string | null>(null);
   const { data, loading, error, notFound, reload } = useWarmerResource(tenantId, () => adminWarmerService.getExtraNumbers(tenantId!));
 
-  const options: TenantOption[] = tenants.map(({ id, name }) => ({ id, name }));
-  const selected = tenantId === null
+  const [text, setText] = useState('');
+  const search = useServerSearch(text, 2, adminWarmerService.searchTenants);
+
+  const own: TenantOption[] = tenants.map(({ id, name }) => ({ id, name }));
+  // Aberta pelo endereço da página, o nome só chega com os dados da conta.
+  const selected: TenantOption | null = tenantId === null
     ? null
-    : options.find((t) => t.id === tenantId) ?? { id: tenantId, name: tenantName ?? null };
+    : { id: tenantId, name: (data?.tenantId === tenantId ? data?.tenantName : null) ?? tenantName ?? own.find((t) => t.id === tenantId)?.name ?? picked ?? '' };
+  const found = search.active ? search.items : text.trim() ? [] : own;
+  // O Autocomplete exige a escolhida entre as opções; `filterOptions` a esconde quando não está no resultado.
+  const options = selected && !found.some((t) => t.id === selected.id) ? [selected, ...found] : found;
 
   return (
     <Dialog open onClose={onClose} maxWidth="xs" fullWidth fullScreen={fullScreen} aria-labelledby="warmer-release-title">
       <DialogTitle id="warmer-release-title" sx={{ fontWeight: 700, pb: 0.5 }}>{s.title}</DialogTitle>
       <Box sx={{ px: 3, pb: 2 }}>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{s.intro}</Typography>
-        <Autocomplete<TenantOption, false, false, true>
-          freeSolo
+        <Autocomplete<TenantOption>
           options={options}
+          filterOptions={() => found}
           value={selected}
-          onChange={(_, next) => onSelect(typeof next === 'string' ? next.trim() || null : next?.id ?? null)}
-          getOptionLabel={(option) => (typeof option === 'string' ? option : optionLabel(option))}
+          onInputChange={(_, value, reason) => setText(reason === 'input' ? value : '')}
+          onChange={(_, next) => {
+            setPicked(next?.name ?? null);
+            onSelect(next?.id ?? null);
+          }}
+          getOptionLabel={(option) => option.name}
+          loading={search.loading}
+          loadingText={s.searching}
+          noOptionsText={search.failed ? s.searchFailed : search.active ? s.searchNone : s.tenantHelp}
           isOptionEqualToValue={(a, b) => a.id === b.id}
           renderOption={({ key: _key, ...props }, option) => (
-            <li key={option.id} {...props}><Blurred when={blurTenant} inline>{optionLabel(option)}</Blurred></li>
+            <Box component="li" key={option.id} {...props}>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="body2" noWrap><Blurred when={blurTenant} inline>{option.name}</Blurred></Typography>
+                {option.slug && (
+                  <Typography variant="caption" component="p" color="text.secondary" noWrap>
+                    <Blurred when={blurTenant} inline>{option.slug}</Blurred>{` · ${optionDetail(option)}`}
+                  </Typography>
+                )}
+              </Box>
+            </Box>
           )}
           renderInput={(params) => (
             <TextField

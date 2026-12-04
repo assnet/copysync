@@ -20,8 +20,16 @@ describe('PrismaWarmerExtraNumbersStore', () => {
     expect(await entitlements(other)).toEqual([]);
   });
 
-  it('diz se a conta existe', async () => {
-    expect(await store.tenantExists(await fx.tenant())).toBe(true);
-    expect(await store.tenantExists('nao-existe')).toBe(false);
+  it('conta: nome e plano do Aquecedor, mesmo suspenso, sem confundir com outro produto', async () => {
+    const [tenantId, bare] = [await fx.tenant(), await fx.tenant()];
+    await prisma.tenantProduct.createMany({
+      data: [
+        { tenantId, product: 'SAVER', status: 'ACTIVE', planSlug: 'SAVER_PRO', source: 'ADMIN' },
+        { tenantId, product: 'WARMER', status: 'INACTIVE', planSlug: 'WARMER_MAX', source: 'ADMIN' },
+      ],
+    });
+    expect(await store.findTenant(tenantId)).toEqual({ name: fx.run, planSlug: 'WARMER_MAX' });
+    expect(await store.findTenant(bare)).toEqual({ name: fx.run, planSlug: null });
+    expect(await store.findTenant('nao-existe')).toBeNull();
   });
 });

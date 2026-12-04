@@ -343,9 +343,23 @@ export interface UpdateWarmerSettingsInput {
 
 // ── Números extras, roteiros e mídia ──────────────────────────────────────────
 
+/** Conta achada pela busca do super admin. */
+export interface WarmerTenantMatch {
+  id: string;
+  name: string;
+  slug: string;
+  /** Situação da conta, não do Aquecedor. */
+  status: 'ACTIVE' | 'SUSPENDED' | 'CANCELLED';
+  productActive: boolean;
+  planSlug: string | null;
+}
+
 export interface WarmerTenantExtraNumbers {
   tenantId: string;
+  tenantName: string;
   productActive: boolean;
+  /** Último plano do Aquecedor, mesmo suspenso; null = nunca liberado. */
+  planSlug: string | null;
   planNumbers: number;
   extraNumbers: number;
   slots: { used: number; limit: number };

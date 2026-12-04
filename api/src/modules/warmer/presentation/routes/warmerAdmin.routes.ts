@@ -22,6 +22,7 @@ import {
   setMediaEnabledBody,
   settingsBody,
   tenantParams,
+  tenantsQuery,
   updateScriptBody,
 } from '../schemas/warmer.schema';
 import { ok, platformActorOf } from './warmerHttp';
@@ -110,6 +111,11 @@ export async function warmerAdminRoutes(app: FastifyInstance): Promise<void> {
     });
     return reply.status(200).send(ok(present.settings(out)));
   });
+
+  app.get<{ Querystring: { search: string } }>('/tenants', {
+    preHandler, schema: { tags, summary: 'Busca contas por nome ou slug para liberar o produto (até 20)', querystring: tenantsQuery },
+  }, async (request, reply) =>
+    reply.status(200).send(ok({ items: await useCases.searchTenants.execute(platformActorOf(request), request.query.search) })));
 
   app.get<TenantParams>('/tenants/:tenantId/extra-numbers', {
     preHandler, schema: { tags, summary: 'Vagas da conta: plano, extras e uso', params: tenantParams },

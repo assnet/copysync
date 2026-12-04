@@ -9,13 +9,17 @@ import type { WarmerSlotSources } from './warmerSlotLimit';
 export const WARMER_MAX_EXTRA_NUMBERS = 500;
 
 export interface IWarmerExtraNumbersStore {
-  tenantExists(tenantId: string): Promise<boolean>;
+  /** `planSlug` do produto `WARMER`, mesmo suspenso. null = conta inexistente. */
+  findTenant(tenantId: string): Promise<{ name: string; planSlug: string | null } | null>;
   set(tenantId: string, extraNumbers: number): Promise<void>;
 }
 
 export interface WarmerExtraNumbersDTO {
   tenantId: string;
+  tenantName: string;
   productActive: boolean;
+  /** Último plano do produto; null = nunca liberado ou liberado sem plano. */
+  planSlug: string | null;
   planNumbers: number;
   extraNumbers: number;
   slots: { used: number; limit: number };
@@ -33,7 +37,8 @@ export class GetWarmerExtraNumbersUseCase {
   async execute(actor: WarmerPlatformActor, tenantId: string): Promise<WarmerExtraNumbersDTO> {
     assertWarmerPlatform(actor);
     const { store, entitlements, products, numbers } = this.deps;
-    if (!(await store.tenantExists(tenantId))) throw new NotFoundError('Tenant', tenantId);
+    const tenant = await store.findTenant(tenantId);
+    if (!tenant) throw new NotFoundError('Tenant', tenantId);
     const [productActive, snapshot, usage] = await Promise.all([
       products.has(tenantId, 'WARMER'), entitlements.readAll(tenantId), numbers.slotUsage(tenantId),
     ]);
@@ -41,7 +46,9 @@ export class GetWarmerExtraNumbersUseCase {
     const planNumbers = readWarmerSlotLimit({ [WARMER_LIMIT_KEYS.NUMBERS]: snapshot[WARMER_LIMIT_KEYS.NUMBERS] });
     return {
       tenantId,
+      tenantName: tenant.name,
       productActive,
+      planSlug: tenant.planSlug,
       planNumbers,
       extraNumbers: total - planNumbers,
       slots: { used: usage.used, limit: productActive ? total : 0 },

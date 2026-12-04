@@ -166,7 +166,7 @@ describe('do termo à remoção', () => {
 
   it('número extra abre vaga para a sessão dedicada, que entra sozinha ao conectar', async () => {
     as('root');
-    expect((await call('PUT', `/admin/warmer/tenants/${t1}/extra-numbers`, { extraNumbers: 1 })).data).toMatchObject({ planNumbers: 1, extraNumbers: 1, slots: { used: 1, limit: 2 } });
+    expect((await call('PUT', `/admin/warmer/tenants/${t1}/extra-numbers`, { extraNumbers: 1 })).data).toMatchObject({ planSlug: 'WARMER_LITE', planNumbers: 1, extraNumbers: 1, slots: { used: 1, limit: 2 } });
     as('admin');
     const created = await call('POST', '/warmer/dedicated-sessions', { name: 'Chip novo' });
     expect(created).toMatchObject({ status: 201, data: { status: 'PENDING' } });
@@ -186,6 +186,23 @@ describe('super admin', () => {
     expect(data.numbers.active).toBeGreaterThanOrEqual(2);
     expect(data.trend).toHaveLength(14);
     expect(data.today.messages).toMatchObject({ sent: expect.any(Number) });
+  });
+
+  it('contas: acha por nome ou slug, com produto e plano, até 20, e curinga é texto comum', async () => {
+    const search = async (term: string) => call('GET', `/admin/warmer/tenants?search=${encodeURIComponent(term)}`);
+    await prisma.tenant.update({ where: { id: t1 }, data: { name: `Loja 100%_${fx.run}` } });
+    await prisma.tenant.update({ where: { id: bare }, data: { name: `Loja 100 a ${fx.run}` } });
+    expect((await search(`LOJA 100%_${fx.run}`)).data.items).toEqual([
+      { id: t1, name: `Loja 100%_${fx.run}`, slug: expect.any(String), status: 'ACTIVE', productActive: true, planSlug: 'WARMER_LITE' },
+    ]);
+    const { slug } = await prisma.tenant.findUniqueOrThrow({ where: { id: bare } });
+    expect((await search(slug)).data.items).toMatchObject([{ id: bare, productActive: false, planSlug: null }]);
+
+    await prisma.tenant.createMany({ data: Array.from({ length: 25 }, (_, i) => ({ name: 'Muitas', slug: `${fx.run}-muitas-${i}` })) });
+    expect((await search(`${fx.run}-muitas`)).data.items).toHaveLength(20);
+    expect(await search(' a ')).toMatchObject({ status: 400, error: { meta: { field: 'search' } } });
+    as('admin');
+    expect((await search('loja')).status).toBe(403);
   });
 
   it('números: o cursor percorre todos sem repetir e só vale para o mesmo filtro', async () => {
