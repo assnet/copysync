@@ -17,6 +17,8 @@ import { WarmerStateChip } from './WarmerStateChip';
 
 const s = warmerNumbersStrings;
 const NUMERIC = { fontVariantNumeric: 'tabular-nums' } as const;
+/** Só cabe inteira em tela larga; o worker também está no detalhe. */
+const WIDE_ONLY = { display: { xs: 'none', xl: 'table-cell' } } as const;
 /** Com a tabela rolando para o lado, as ações continuam à vista. */
 const STICKY_END = { position: 'sticky', right: 0, bgcolor: 'background.paper' } as const;
 
@@ -140,7 +142,7 @@ export function NumbersTable({ items, ...on }: Props) {
 
   return (
     <TableContainer component={Card} variant="outlined" sx={{ overflowX: 'auto' }}>
-      <Table size="small" aria-label={s.table.label} sx={{ minWidth: 960, '& tbody tr:last-of-type td': { borderBottom: 0 } }}>
+      <Table size="small" aria-label={s.table.label} sx={{ minWidth: 860, '& tbody tr:last-of-type td': { borderBottom: 0 } }}>
         <TableHead>
           <TableRow>
             <TableCell>{s.table.number}</TableCell>
@@ -149,7 +151,7 @@ export function NumbersTable({ items, ...on }: Props) {
             <TableCell><HeadHint label={s.table.stage} hint={warmerAdminStrings.phaseHelp} /></TableCell>
             <TableCell align="right"><HeadHint label={s.table.health} hint={s.table.healthHelp} /></TableCell>
             <TableCell align="right"><HeadHint label={s.table.today} hint={s.table.todayHelp} /></TableCell>
-            <TableCell><HeadHint label={s.table.worker} hint={s.table.workerHelp} /></TableCell>
+            <TableCell sx={WIDE_ONLY}><HeadHint label={s.table.worker} hint={s.table.workerHelp} /></TableCell>
             <TableCell align="right" sx={STICKY_END}>{s.table.actions}</TableCell>
           </TableRow>
         </TableHead>
@@ -168,7 +170,7 @@ export function NumbersTable({ items, ...on }: Props) {
                 <Typography variant="body2" color="text.secondary">{s.table.received(n.today.received)}</Typography>
                 {n.today.failed > 0 && <Typography variant="caption" color="error">{s.table.failedToday(n.today.failed)}</Typography>}
               </TableCell>
-              <TableCell sx={{ maxWidth: 130 }}>
+              <TableCell sx={{ maxWidth: 130, ...WIDE_ONLY }}>
                 <Tooltip title={n.ownerWorkerId ?? ''} arrow>
                   <Typography variant="caption" color="text.secondary" noWrap component="p" sx={{ fontFamily: n.ownerWorkerId ? 'monospace' : undefined }}>
                     {n.ownerWorkerId ?? s.table.noWorker}

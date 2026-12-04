@@ -44,6 +44,10 @@ export function MapToolbar({
     const known = new Set(nodes.map((n) => n.id));
     return [...nodes, ...search.items.filter((n) => !known.has(n.id))];
   }, [nodes, search.items]);
+  // Mesma referência a cada releitura do mapa: o Autocomplete desfaz o que se digita quando o objeto do valor muda.
+  const selectedId = selected?.id;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const value = useMemo(() => selected, [selectedId]);
 
   return (
     <Box
@@ -87,7 +91,7 @@ export function MapToolbar({
       </ToggleButtonGroup>
       <Autocomplete<NumberOption>
         options={options}
-        value={selected}
+        value={value}
         inputValue={text}
         onInputChange={(_, value) => setText(value)}
         onChange={(_, option) => onSelect(option?.id ?? null)}

@@ -122,6 +122,13 @@ describe('NumbersTab', () => {
     expect(svc.getNumber).toHaveBeenCalledWith('n1');
   });
 
+  it('só número aquecendo mostra a hora da próxima conversa', async () => {
+    const nextPlanAt = '2026-12-03T12:00:00.000Z';
+    svc.getNumber.mockResolvedValue({ number: adminNumber({ status: 'PAUSED', state: 'PAUSED', pauseReason: 'USER', nextPlanAt }), last7Days: counters() });
+    tab('/admin/warmer/numbers?numberId=n1');
+    expect(await screen.findByText(s.detail.nextPlanNone)).toBeInTheDocument();
+  });
+
   it('estado vazio leva a liberar a conta ativa', async () => {
     svc.listNumbers.mockResolvedValue(page([]));
     svc.getExtraNumbers.mockResolvedValue(access({ productActive: false, planSlug: null, planNumbers: 0, extraNumbers: 0, slots: { used: 0, limit: 0 } }));
@@ -190,6 +197,18 @@ describe('NumbersTab', () => {
     expect(await screen.findByRole('button', { name: r.planOption('MAX', 15), pressed: true })).toBeInTheDocument();
     expect(svc.getExtraNumbers).toHaveBeenLastCalledWith('t9');
     expect(field).toHaveValue('Loja Rosa');
+  });
+
+  it('com uma conta já escolhida, digitar por cima procura outra', async () => {
+    svc.getExtraNumbers.mockResolvedValue(access());
+    svc.searchTenants.mockResolvedValue([]);
+    const user = userEvent.setup();
+    tab(WARMER_RELEASE_PATH);
+    const field = await screen.findByRole('combobox', { name: r.tenant });
+    await screen.findByRole('button', { name: r.suspend });
+    await user.type(field, 'rosa', { initialSelectionStart: 0, initialSelectionEnd: 'Loja Azul'.length });
+    expect(field).toHaveValue('rosa');
+    await waitFor(() => expect(svc.searchTenants).toHaveBeenCalledWith('rosa'));
   });
 
   it('busca sem resultado e busca com falha dizem o que houve', async () => {

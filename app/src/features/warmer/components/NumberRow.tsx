@@ -133,7 +133,7 @@ export function NumberRow({ item, canManage, busy, onAction }: Props) {
         <NumberStatusChip status={status} />
         {dedicated && (
           <Tooltip title={t.dedicatedTooltip} describeChild enterTouchDelay={0}>
-            <Chip size="small" variant="outlined" tabIndex={0} icon={<AppIcon icon={Flame} size="sm" />} label={t.dedicated} />
+            <Chip size="small" variant="outlined" tabIndex={0} icon={<AppIcon icon={Flame} size="sm" />} label={t.dedicated} sx={{ '& .MuiChip-icon': { ml: 0.75 } }} />
           </Tooltip>
         )}
         {number && (

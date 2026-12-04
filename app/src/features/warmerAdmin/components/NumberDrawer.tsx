@@ -147,7 +147,7 @@ export function NumberDrawer({ numberId, version, onClose, onAction, onRelease }
             </Fact>
             <Fact label={d.sessionStatus}>{number.sessionStatus === 'CONNECTED' ? d.connected : d.notConnected}</Fact>
             <Fact label={d.worker}>{number.ownerWorkerId ?? s.table.noWorker}</Fact>
-            <Fact label={d.nextPlan}>{formatDateTime(number.nextPlanAt) ?? d.nextPlanNone}</Fact>
+            <Fact label={d.nextPlan}>{(number.state === 'WARMING' && formatDateTime(number.nextPlanAt)) || d.nextPlanNone}</Fact>
             <Typography component="div" variant="caption" color="text.secondary">{d.since(formatDay(number.enrolledAt) ?? '')}</Typography>
           </Stack>
 

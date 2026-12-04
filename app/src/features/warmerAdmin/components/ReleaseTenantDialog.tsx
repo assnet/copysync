@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert, Autocomplete, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Skeleton, Stack, TextField, ToggleButton,
   ToggleButtonGroup, Typography, useMediaQuery, useTheme,
@@ -204,9 +204,12 @@ export function ReleaseTenantDialog({ tenantId, tenantName, onSelect, onDone, on
 
   const own: TenantOption[] = tenants.map(({ id, name }) => ({ id, name }));
   // Aberta pelo endereço da página, o nome só chega com os dados da conta.
-  const selected: TenantOption | null = tenantId === null
-    ? null
-    : { id: tenantId, name: (data?.tenantId === tenantId ? data?.tenantName : null) ?? tenantName ?? own.find((t) => t.id === tenantId)?.name ?? picked ?? '' };
+  const selectedName = (data?.tenantId === tenantId ? data?.tenantName : null) ?? tenantName ?? own.find((t) => t.id === tenantId)?.name ?? picked ?? '';
+  // Mesma referência entre renders: o Autocomplete desfaz o que se digita quando o objeto do valor muda.
+  const selected = useMemo<TenantOption | null>(
+    () => (tenantId === null ? null : { id: tenantId, name: selectedName }),
+    [tenantId, selectedName],
+  );
   const found = search.active ? search.items : text.trim() ? [] : own;
   // O Autocomplete exige a escolhida entre as opções; `filterOptions` a esconde quando não está no resultado.
   const options = selected && !found.some((t) => t.id === selected.id) ? [selected, ...found] : found;

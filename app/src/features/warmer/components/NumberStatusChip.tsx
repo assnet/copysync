@@ -35,7 +35,7 @@ export function NumberStatusChip({ status }: { status: WarmerStatusKey }) {
         icon={<AppIcon icon={icon} size="sm" />}
         label={label}
         data-status={status}
-        sx={{ borderColor: tone, fontWeight: 600, '& .MuiChip-icon': { color: tone } }}
+        sx={{ borderColor: tone, fontWeight: 600, '& .MuiChip-icon': { color: tone, ml: 0.75 } }}
       />
     </Tooltip>
   );
