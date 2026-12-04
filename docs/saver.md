@@ -178,8 +178,8 @@ de consulta é da base de contatos, que segue igual).
 | Rota | O que faz |
 | --- | --- |
 | `GET /overview` | Motor (`workerEnabled` = flag deste ambiente, `extractionPaused`, `queueRunning`), contas por plano/situação/origem, grupos salvos e removidos, contatos na base, fila (`ready`/`waiting`/`running`/`failedLast24h`), sessões em pausa agora por motivo, extrações de 14 dias por dia e estado, exportações de 14 dias por dia (auditoria `SAVER_EXPORTED` × `SAVER_PLATFORM_EXPORTED`) |
-| `GET /accounts` | Contas com linha `SAVER`: plano, situação, origem (`ADMIN` × `BILLING`), uso × limite (grupos, contatos, leituras em 24 h), sessões, última extração. Filtros `plan`, `status`, `search`; página fixa de 25 por cursor keyset assinado |
-| `GET /accounts/:tenantId` | Qualquer conta (com ou sem o produto, mesmo suspensa): o mesmo + `affiliatePlanSlug`, fila da conta, sessões em pausa, 10 últimas extrações. Sem linha `SAVER` → `product: null` |
+| `GET /accounts` | Contas com linha `SAVER`: plano, situação, origem (`ADMIN` × `BILLING`), uso × limite de grupos e leituras em 24 h (`usage.contacts.used` vem sempre `null`: a lista não conta contatos), sessões, última extração. Filtros `plan`, `status`, `search`; página fixa de 25 por cursor keyset assinado |
+| `GET /accounts/:tenantId` | Qualquer conta (com ou sem o produto, mesmo suspensa): o mesmo + contatos distintos da conta (`usage.contacts.used`; `null` com `contactsUnavailable: true` se a contagem passar de 3 s, sem 503), `planLimits` (limites de LITE, PRO e MAX pelo preset gravado), `affiliatePlanSlug`, fila da conta, sessões em pausa, 10 últimas extrações. Sem linha `SAVER` → `product: null` |
 | `GET /tenants/search?search=` | Busca para liberar: qualquer conta por nome ou slug, ≥ 2 letras, até 20, com `productActive` e `planSlug` do Saver |
 | `GET` · `PUT /settings` | Configuração do motor (abaixo) |
 
@@ -200,17 +200,21 @@ de consulta é da base de contatos, que segue igual).
 - **Custo conhecido, sem índice novo** (não medido em produção; a base tinha cerca de 2 mil contatos em 2026-11-17,
   então pedidos e itens são poucos): a visão geral faz contagem na tabela inteira de `saver_groups`, de `saver_contacts` (o mesmo
   `COUNT` já aceito nos indicadores) e dos itens pendentes ou falhos em 24 h; as séries leem `saver_extractions` (uma
-  linha por pedido) pela data e `audit_logs` pelo índice de `action`. A lista faz 6 subconsultas por conta, nos
-  índices por `tenantId`, em 25 contas; `COUNT(DISTINCT contactId)` de conta MAX grande é o ponto que pode estourar os
-  3 s primeiro. Rever junto com o resumo da base (~500 mil contatos): índice em `saver_extractions("createdAt")` e
-  contador agregado por conta.
+  linha por pedido) pela data e `audit_logs` pelo índice de `action`. A lista faz 5 subconsultas por conta, nos
+  índices por `tenantId`, em 25 contas, todas de custo pequeno (não crescem com os contatos da conta). Rever junto
+  com o resumo da base (~500 mil contatos): índice em `saver_extractions("createdAt")`.
 - `PrismaSaverAdminReader` nunca lê `saver_contacts`: o total vem de `IPlatformSaverContactRepository.countAll()`
   (trava estática `saverTenantIsolation.test.ts`).
-- **Medido em banco descartável (2026-12-04)**: 25 contas com 100 mil vínculos cada (2,5 milhões de linhas) levam
-  2,4 a 2,9 s na página de contas, só no `COUNT(DISTINCT contactId)` (≈ 100 ms por 100 mil vínculos, ordenação em
-  disco). Na Render isso passa dos 3 s e a página responde 503 **sempre**, não só de vez em quando: "tentar de novo"
-  não resolve. Antes de ter dezenas de contas grandes, trocar por contador agregado por conta. O tempo máximo e o
-  `SET LOCAL` têm teste próprio (`PrismaSaverAdminReader.int.test.ts`: leitura presa vira 503 e o pool segue sem limite).
+- **Contatos por conta só no detalhe** (2026-12-04). O `COUNT(DISTINCT contactId)` estava na lista e crescia com a
+  conta: medido em banco descartável, 25 contas com 100 mil vínculos cada levavam 2,4 a 2,9 s (≈ 100 ms por 100 mil
+  vínculos), ou seja, 503 **permanente** da página na Render. Agora a lista não lê `saver_group_memberships` (teste:
+  responde com a tabela travada) e o detalhe conta uma conta só, em transação própria com os mesmos 3 s; estourou =
+  `usage.contacts.used: null` + `contactsUnavailable: true`, e o resto da conta responde. Uma conta sozinha só passa
+  dos 3 s com milhões de vínculos; aí o caminho é contador agregado por conta. Testes:
+  `PrismaSaverAdminReader.int.test.ts` (tempo máximo vira 503, `SET LOCAL` não fica no pool, conta de 120 mil vínculos).
+- **Limites dos planos no diálogo** (`planLimits` do detalhe): lidos de `plan_entitlement_presets`, o mesmo que a
+  concessão aplica e que `/admin/plan-entitlements` edita. Chave ausente no preset = 0. O painel não usa o catálogo
+  da vitrine (`features/saver/plans/catalog.ts`) para limite, só para o nome do plano.
 
 ### Painel (`/admin/saver/*`, app 0.135.0)
 
@@ -221,7 +225,7 @@ Item **Saver** da seção Plataforma (era "Base de contatos"). Quatro abas por s
 | Aba | Rota | Conteúdo |
 | --- | --- | --- |
 | Visão geral | `/admin/saver/overview` | faixa do motor, indicadores, contas por plano e origem, pausas, extrações e exportações de 14 dias |
-| Contas | `/admin/saver/accounts` | lista por cursor, uso × limite, "Liberar conta" (`?release=1` = conta ativa do super admin; senão o id) |
+| Contas | `/admin/saver/accounts` | lista por cursor, uso × limite de grupos e leituras (contatos só em "Gerenciar"), "Liberar conta" (`?release=1` = conta ativa do super admin; senão o id) |
 | Base de contatos | `/admin/saver/contacts` | a tela antiga de `/admin/saver`, sem mudança de regra: mesmas rotas `/contacts*`, mesma auditoria `SAVER_PLATFORM_*`, mesmas chaves de `usePersistedState` |
 | Configurações | `/admin/saver/settings` | chave geral, motor e atalho para a audiência em `/admin/plan-entitlements` |
 
@@ -375,6 +379,7 @@ exclusão a pedido do titular e regra de retenção.
 - Ligar `SAVER_EXTRACTION_WORKER_ENABLED` fora da Render; ler `SAVER_AUDIENCE` em código novo.
 - Enviar mensagem a membros extraídos; criar RBAC geral; guardar preço no banco.
 - Devolver contato em rota nova de `/admin/saver` fora de `/contacts*`; ler `saver_contacts` em `PrismaSaverAdminReader`.
+- Contar contatos por conta na lista de contas (`listAccounts`) ou tirar limite de plano do catálogo da vitrine no admin.
 - Aceitar `limit`/`offset` na lista de contas; criar outra busca de contas por produto (usar a de `tenants`).
 - Importar `warmer` em `modules/saver` (ou o contrário): o que é comum mora em `tenants` ou `shared`.
 - Esconder o Saver de conta com o produto ativo por causa da audiência; estender o piloto além do super admin.
