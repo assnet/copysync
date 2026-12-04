@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithTheme } from '@/test/renderWithTheme';
+import { PrivacyProvider } from '@/features/privacy';
 import { readPersisted, writePersisted } from '@/hooks/usePersistedState';
 
 const svc = vi.hoisted(() => ({ getSettings: vi.fn(), updateSettings: vi.fn() }));
@@ -22,6 +23,7 @@ const type = async (user: ReturnType<typeof userEvent.setup>, path: keyof typeof
   await user.clear(input);
   await user.type(input, text);
 };
+const tab = () => renderWithTheme(<PrivacyProvider><SettingsTab /></PrivacyProvider>);
 const review = () => screen.getByRole('button', { name: s.actions.review });
 
 beforeEach(() => {
@@ -35,7 +37,7 @@ describe('SettingsTab', () => {
     const on = engineSettings({ enabled: true });
     svc.updateSettings.mockResolvedValue(view({ settings: on }));
     const user = userEvent.setup();
-    renderWithTheme(<SettingsTab />);
+    tab();
     await user.click(await screen.findByRole('checkbox', { name: s.fields.enabled.label }));
     expect(screen.getByText(s.engine.willTurnOn)).toBeInTheDocument();
     await user.click(review());
@@ -50,19 +52,19 @@ describe('SettingsTab', () => {
   it('valor fora da faixa marca o campo e trava a revisão; o rascunho sobrevive ao reload', async () => {
     open('protection');
     const user = userEvent.setup();
-    const first = renderWithTheme(<SettingsTab />);
+    const first = tab();
     await type(user, 'breaker.consecutiveFailures', '99');
     expect(screen.getByText(s.errors.integer(1, 50))).toBeInTheDocument();
     expect(review()).toBeDisabled();
     first.unmount();
-    renderWithTheme(<SettingsTab />);
+    tab();
     expect(await field('breaker.consecutiveFailures')).toHaveValue('99');
   });
 
   it('a revisão mostra o antes e o depois em linguagem de gente', async () => {
     open('protection');
     const user = userEvent.setup();
-    renderWithTheme(<SettingsTab />);
+    tab();
     await type(user, 'breaker.openMinutes', '90');
     await user.click(review());
     const list = within(screen.getByRole('list', { name: s.confirm.title }));
@@ -75,7 +77,7 @@ describe('SettingsTab', () => {
     open('limits');
     svc.updateSettings.mockRejectedValue({ status: 400, code: 'WARMER_SETTINGS_INVALID', field: 'phases.1.untilDay' });
     const user = userEvent.setup();
-    renderWithTheme(<SettingsTab />);
+    tab();
     await type(user, 'retentionDays', '60');
     await user.click(review());
     await user.click(screen.getByRole('button', { name: s.confirm.save }));
@@ -88,7 +90,7 @@ describe('SettingsTab', () => {
     open('limits');
     svc.updateSettings.mockRejectedValue({ status: 409, code: 'WARMER_SETTINGS_CONFLICT' });
     const user = userEvent.setup();
-    renderWithTheme(<SettingsTab />);
+    tab();
     await type(user, 'retentionDays', '60');
     svc.getSettings.mockResolvedValue(view({ settings: engineSettings({ retentionDays: 45 }) }));
     await user.click(review());
@@ -101,12 +103,24 @@ describe('SettingsTab', () => {
     svc.getSettings.mockResolvedValue(view({ settings: engineSettings({ enabled: true, retentionDays: 60 }) }));
     open('limits');
     const user = userEvent.setup();
-    renderWithTheme(<SettingsTab />);
+    tab();
     expect(await field('retentionDays')).toHaveValue('60');
     await user.click(screen.getByRole('button', { name: s.actions.defaults }));
     await user.click(screen.getByRole('button', { name: s.defaultsDialog.confirm }));
     expect(await field('retentionDays')).toHaveValue('30');
     expect(screen.getByRole('checkbox', { name: s.fields.enabled.label })).toBeChecked();
     expect(svc.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it('e-mails borram pela flag própria, no campo e na revisão', async () => {
+    window.localStorage.setItem('privacy.blur', JSON.stringify(['warmerAdmin.platformEmails']));
+    open('notifications');
+    const user = userEvent.setup();
+    tab();
+    await user.type(await screen.findByRole('combobox', { name: s.fields['notifications.platformEmails'].label }), 'Dono@Loja.com{Enter}');
+    expect((await screen.findByText('dono@loja.com')).closest('[data-blurred]')).not.toBeNull();
+    await user.click(review());
+    const dialog = within(screen.getByRole('dialog', { name: s.confirm.title }));
+    expect(dialog.getByText('dono@loja.com')).toHaveAttribute('data-blurred');
   });
 });

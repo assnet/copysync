@@ -3,6 +3,7 @@ import {
   Alert, Autocomplete, Box, Button, Card, Chip, FormControlLabel, FormHelperText, MenuItem, Skeleton, Stack, Switch, TextField, Typography,
 } from '@mui/material';
 import { ConfirmDialog, PostingWindowField, SectionCard, ServiceUpdatingState } from '@/components';
+import { useBlur } from '@/features/privacy';
 import { windowFromSettings, windowToSettings } from '@/features/monitoring/utils/operatingWindow';
 import { writePersisted } from '@/hooks/usePersistedState';
 import { useEngineSettings } from '../hooks/useEngineSettings';
@@ -56,6 +57,7 @@ function ActiveHoursSetting({ form, errors, set }: SettingsForm) {
 function EmailsSetting({ form, errors, set }: SettingsForm) {
   const path = 'notifications.platformEmails';
   const { label, help } = s.fields[path];
+  const blurred = useBlur('warmerAdmin.platformEmails');
   return (
     <Autocomplete
       multiple
@@ -63,6 +65,9 @@ function EmailsSetting({ form, errors, set }: SettingsForm) {
       // Sair do campo com um e-mail digitado também adiciona.
       autoSelect
       options={[] as string[]}
+      data-blurred={blurred || undefined}
+      // O erro cita o e-mail inválido, então borra junto.
+      sx={blurred ? { '& .MuiChip-label, & input, & .MuiFormHelperText-root.Mui-error': { filter: 'blur(6px)' } } : undefined}
       value={form.values.notifications.platformEmails}
       onChange={(_, next) => set(path, [...new Set(next.map((email) => email.trim().toLowerCase()).filter(Boolean))])}
       renderInput={(params) => (

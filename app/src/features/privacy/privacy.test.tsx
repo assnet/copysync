@@ -62,10 +62,10 @@ describe('PrivacyProvider', () => {
     ]);
   });
 
-  it('Aquecedor: sessão no tenant; conta, número e texto das mensagens no super admin', () => {
+  it('Aquecedor: sessão no tenant; conta, número, texto das mensagens e e-mails no super admin', () => {
     expect(PRIVACY_SCREENS.find((s) => s.id === 'warmer')!.flags.map((f) => f.id)).toEqual(['warmer.sessionName', 'warmer.phone']);
     expect(PRIVACY_SCREENS.find((s) => s.id === 'warmerAdmin')!.flags.map((f) => f.id)).toEqual([
-      'warmerAdmin.tenantName', 'warmerAdmin.phone', 'warmerAdmin.messageText',
+      'warmerAdmin.tenantName', 'warmerAdmin.phone', 'warmerAdmin.messageText', 'warmerAdmin.platformEmails',
     ]);
   });
 

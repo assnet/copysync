@@ -162,6 +162,7 @@ export const PRIVACY_SCREENS = [
       { id: 'warmerAdmin.tenantName', label: 'Nome da conta' },
       { id: 'warmerAdmin.phone', label: 'Número das sessões' },
       { id: 'warmerAdmin.messageText', label: 'Texto das mensagens trocadas' },
+      { id: 'warmerAdmin.platformEmails', label: 'E-mails que recebem os avisos' },
     ],
   },
   {

@@ -1,6 +1,7 @@
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography, useMediaQuery, useTheme,
 } from '@mui/material';
+import { Blurred, useBlur } from '@/features/privacy';
 import type { SettingsChange } from '../settingsRules';
 import { warmerSettingsStrings } from '../strings/settings';
 import { warmerSharedStrings } from '../strings/shared';
@@ -21,6 +22,8 @@ export function SettingsConfirmDialog({ changes, turning, saving, onConfirm, onC
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
   const { engine } = warmerSettingsStrings;
+  const blurEmails = useBlur('warmerAdmin.platformEmails');
+  const hidden = (change: SettingsChange) => blurEmails && change.path === 'notifications.platformEmails';
   return (
     <Dialog open onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth fullScreen={fullScreen} aria-labelledby="warmer-settings-confirm">
       <DialogTitle id="warmer-settings-confirm" sx={{ fontWeight: 700 }}>{s.title}</DialogTitle>
@@ -34,9 +37,9 @@ export function SettingsConfirmDialog({ changes, turning, saving, onConfirm, onC
                 <Typography variant="subtitle2" component="p">{c.label}</Typography>
                 <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', columnGap: 1.5, m: 0, overflowWrap: 'anywhere' }}>
                   <Typography component="dt" variant="body2" color="text.secondary">{s.before}</Typography>
-                  <Typography component="dd" variant="body2" color="text.secondary" sx={{ m: 0 }}>{c.from}</Typography>
+                  <Typography component="dd" variant="body2" color="text.secondary" sx={{ m: 0 }}><Blurred when={hidden(c)} inline>{c.from}</Blurred></Typography>
                   <Typography component="dt" variant="body2">{s.after}</Typography>
-                  <Typography component="dd" variant="body2" sx={{ m: 0, fontWeight: 600 }}>{c.to}</Typography>
+                  <Typography component="dd" variant="body2" sx={{ m: 0, fontWeight: 600 }}><Blurred when={hidden(c)} inline>{c.to}</Blurred></Typography>
                 </Box>
               </Box>
             ))}
