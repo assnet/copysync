@@ -47,6 +47,17 @@ describe('AccountsTab do Saver', () => {
     expect(row.getByRole('progressbar', { name: s.usage.aria(s.usage.scans, 3, 100) })).toHaveAttribute('aria-valuenow', '3');
   });
 
+  it('uso maior que o limite (limite reduzido depois) diz que está acima, sem passar de 100% na barra', async () => {
+    svc.listAccounts.mockResolvedValue({
+      items: [account({ usage: { groups: { used: 12, limit: 8 }, contacts: { used: null, limit: 10_000 }, scansLast24h: { used: 3, limit: 20 } } })],
+      nextCursor: null,
+    });
+    tab();
+    const row = within(await screen.findByTestId('saver-account-row'));
+    expect(row.getByText(`12 de 8 · ${s.usage.over}`)).toBeInTheDocument();
+    expect(row.getByRole('progressbar', { name: s.usage.aria(s.usage.groups, 12, 8) })).toHaveAttribute('aria-valuenow', '100');
+  });
+
   it('os filtros vão para a API e sobrevivem ao reload', async () => {
     const user = userEvent.setup();
     const first = tab();

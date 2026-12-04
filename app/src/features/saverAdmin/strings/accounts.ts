@@ -41,6 +41,7 @@ export const saverAccountsStrings = {
     aria: (label: string, used: number, limit: number | null) =>
       limit === null ? `${label}: ${n(used)}, sem limite` : `${label}: ${n(used)} de ${n(limit)}`,
     full: 'No limite',
+    over: 'Acima do limite',
     /** Contagem de contatos que a API não devolveu. */
     unavailable: 'Indisponível agora',
     calculating: 'Calculando…',

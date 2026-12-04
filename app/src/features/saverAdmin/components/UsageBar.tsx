@@ -22,13 +22,15 @@ interface Props {
 export function UsageBar({ label, usage, inactive }: Props) {
   const percent = inactive ? null : usagePercent(usage);
   const full = percent !== null && percent >= 100;
+  // Limite reduzido depois do uso: a conta guarda o que tinha e fica acima do teto.
+  const over = full && usage.limit !== null && usage.used > usage.limit;
   const color = full ? 'error' : percent !== null && percent >= 80 ? 'warning' : 'primary';
   return (
     <Box sx={{ minWidth: 0 }}>
       <Stack direction="row" justifyContent="space-between" alignItems="baseline" gap={1}>
         <Typography variant="caption" color="text.secondary" noWrap>{label}</Typography>
         <Typography variant="caption" sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', fontWeight: full ? 700 : 400 }} color={full ? 'error.main' : 'text.primary'}>
-          {inactive ? n(usage.used) : s.value(usage.used, usage.limit)}{full ? ` · ${s.full}` : ''}
+          {inactive ? n(usage.used) : s.value(usage.used, usage.limit)}{full ? ` · ${over ? s.over : s.full}` : ''}
         </Typography>
       </Stack>
       {percent !== null && (
