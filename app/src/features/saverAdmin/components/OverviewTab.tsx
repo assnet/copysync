@@ -31,7 +31,8 @@ function EngineBannerAlert({ engine }: { engine: SaverAdminOverview['engine'] })
       action={banner === 'paused' ? (
         <Button color="inherit" size="small" component={Link} to={saverAdminTabPath('settings')}>{O.engine.openSettings}</Button>
       ) : undefined}
-      sx={{ alignItems: 'center' }}
+      // Nome de variável do servidor não tem onde quebrar: sem isto o aviso rola de lado no celular.
+      sx={{ alignItems: 'center', '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere' } }}
     >
       <AlertTitle sx={{ mb: 0 }}>{O.engine[banner].title}</AlertTitle>
       {O.engine[banner].text}
