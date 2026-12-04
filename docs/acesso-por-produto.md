@@ -63,6 +63,10 @@ ilimitado). `SetTenantProductUseCase` e o provisionamento de produto novo logam 
 - **Super admin passa** (piloto no próprio tenant sem plano; no Aquecedor passa, mas conta sem o produto tem 0 vagas).
   Sem `tenantContext` (rota pública do plugin): passa.
 - No Aquecedor a audiência roda **antes** do `tenantHook` e deste gate: fechada = 404, sem revelar o produto.
+- No Saver a audiência roda **depois** deste gate (`saverAudienceHook`). Fechada ("Só super admin") = super admin e
+  contas com o produto `SAVER` ativo, como no Aquecedor: conta liberada pelo super admin vê e usa. Conta sem o produto
+  recebe o 403 `PRODUCT_UNAVAILABLE` daqui, como sempre. `GET /saver/access` (fora do gate): fechada, só membro de conta
+  com o produto ativo. Detalhe em [`saver.md`](saver.md), "Audiência".
 - **Falha de leitura**: produto legado segue em qualquer modo, com log `error` (pico de banco não derruba Afiliados de
   todo tenant); produto novo → 503 genérico `SERVICE_TEMPORARILY_UNAVAILABLE` (nunca libera às cegas).
 - Leitor: `CachedProductAccessReader` (cache por processo, TTL 45 s, só cache de leitura). Composição em
@@ -106,6 +110,9 @@ leitor com cache envolto em `FailOpenProductAccessReader` (falha = liberado + `w
 `SetTenantProductUseCase`: grava `source=ADMIN`, aplica o preset (sem compartilhadas), refaz o merge, `AuditLog`
 `TENANT_PRODUCT_CHANGED`, invalida o cache. `planSlug` obrigatório ao ligar produto novo e precisa ser do próprio
 produto. `CHAT` não é aceito. Serve para pilotos do Saver e do Aquecedor antes de os planos existirem na central.
+A tela de cada produto acha a conta por `SearchTenantsByProductUseCase` (`tenants`, ≥ 2 letras, até 20, qualquer conta,
+com `productActive`/`planSlug` do produto pedido): `GET /admin/warmer/tenants` e `GET /admin/saver/tenants/search`.
+Produto novo com tela de liberação reusa essa busca; não criar outra por módulo.
 
 ## Chaves compartilhadas
 
