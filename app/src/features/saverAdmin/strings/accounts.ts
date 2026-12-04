@@ -75,7 +75,7 @@ export const saverAccountsStrings = {
     manualTitle: 'A cobrança não corta o que o suporte libera',
     manual: 'O plano liberado aqui não tem prazo: continua valendo mesmo que o cliente pare de pagar, até alguém suspender. Use para cortesia, teste e correção.',
     billingTitle: 'Esta conta paga pela cobrança',
-    billing: 'Não troque o plano por aqui. A mudança passa a valer como liberação do suporte e a cobrança deixa de cortar o acesso. Para mudar o plano de quem paga, o cliente troca a assinatura.',
+    billing: 'Não troque o plano por aqui. Em até 1 hora a cobrança devolve o plano da assinatura, e a conta passa a valer como liberação do suporte: a cobrança deixa de cortar o acesso. Para mudar o plano de quem paga, o cliente troca a assinatura.',
     below: (label: string, used: number, limit: number) => `A conta usa ${n(used)} ${label} e o plano escolhido permite ${n(limit)}. Nada é apagado, mas ela não consegue salvar mais.`,
     belowLabels: { groups: 'grupos', contacts: 'contatos' },
     release: 'Liberar conta',
@@ -84,6 +84,8 @@ export const saverAccountsStrings = {
     suspend: 'Suspender',
     suspendTitle: 'Suspender o Saver desta conta?',
     suspendDescription: 'O cliente perde o acesso às telas do Saver e as extrações param. Nada é apagado: ao liberar de novo, os grupos e os contatos voltam.',
+    /** Assinatura ativa: a conferência da cobrança (1×/h) e a renovação ligam o produto de novo. */
+    suspendBillingDescription: 'Esta conta tem assinatura ativa: a cobrança liga o Saver de novo em até 1 hora. Para cortar de vez, a assinatura precisa ser cancelada. Nada é apagado.',
     done: {
       released: 'Conta liberada.',
       saved: 'Plano alterado.',

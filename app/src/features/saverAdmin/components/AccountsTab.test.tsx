@@ -125,6 +125,19 @@ describe('AccountsTab do Saver', () => {
     expect(await screen.findByText(r.done.suspended)).toBeInTheDocument();
   });
 
+  it('suspender conta que paga pela cobrança avisa que a assinatura liga o Saver de novo', async () => {
+    svc.getAccount.mockResolvedValue(accountDetail({
+      product: { status: 'ACTIVE', planSlug: 'SAVER_PRO', source: 'BILLING', expiresAt: null, inactiveSince: null, updatedAt: '2026-12-01T12:00:00.000Z' },
+    }));
+    const user = userEvent.setup();
+    tab('/admin/saver/accounts?release=t1');
+    const d = await dialog();
+    await user.click(await d.findByRole('button', { name: r.suspend }));
+    const confirm = within(screen.getByRole('dialog', { name: r.suspendTitle }));
+    expect(confirm.getByText(r.suspendBillingDescription)).toBeInTheDocument();
+    expect(confirm.queryByText(r.suspendDescription)).not.toBeInTheDocument();
+  });
+
   it('a busca por nome acha conta de fora e mostra a situação dela', async () => {
     svc.searchTenants.mockResolvedValue([{ id: 't9', name: 'Mercado Sol', slug: 'mercado-sol', status: 'ACTIVE', productActive: true, planSlug: 'SAVER_MAX' }]);
     svc.getAccount.mockImplementation(async (id: string) => accountDetail({ tenantId: id, name: id === 't9' ? 'Mercado Sol' : 'Conta Piloto' }));

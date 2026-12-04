@@ -150,7 +150,7 @@ function ReleaseForm({ tenantId, view, onDone, onClose }: FormProps) {
       <ConfirmDialog
         open={suspending}
         title={s.suspendTitle}
-        description={s.suspendDescription}
+        description={paidByBilling ? s.suspendBillingDescription : s.suspendDescription}
         confirmLabel={s.suspend}
         cancelLabel={S.common.cancel}
         confirmColor="error"
